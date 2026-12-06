@@ -57,7 +57,7 @@ function reconcileKnown(record,items,allRatings,keygen=newKey){
  for(const [h,group] of byHash){
   if(group.length!==1)continue;
   const p=group[0],existing=i.aliases[p.key],known=i.hashes[h];
-  if(existing){continue;}
+  if(existing){if(!known&&p.key.startsWith('["drive:')&&Object.values(i.hashes).includes(existing)){i.hashes[h]=existing;changed=true;}continue;}
   const k=known||keygen();
   if(items.some(q=>q.key!==p.key&&i.aliases[q.key]===k))continue;
   i.aliases[p.key]=k;i.hashes[h]=k;changed=true;
