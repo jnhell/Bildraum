@@ -22,7 +22,7 @@ function matchCandidates(local,remote){
  return {matches,rest};
 }
 function buildRecord(src,dst,matches,allRatings,keygen=newKey){
- const out=cleanTagRecord(src);out.identity||={aliases:Object.create(null),hashes:Object.create(null)};const tagMap=new Map();
+ const out=cleanTagRecord(src);out.identity||={aliases:Object.create(null),hashes:Object.create(null),fingerprints:Object.create(null)};out.identity.fingerprints||=Object.create(null);const tagMap=new Map();
  for(const t of dst.tags){let existing=out.tags.find(x=>x.name.toLocaleLowerCase('de')===t.name.toLocaleLowerCase('de'));if(!existing){existing={id:keygen(),name:t.name};out.tags.push(existing);}tagMap.set(t.id,existing.id);}
  for(const [k,ids] of Object.entries(dst.images)){const mapped=ids.map(t=>tagMap.get(t)).filter(Boolean);out.images[k]=[...new Set([...(out.images[k]||[]),...mapped])];}
  for(const [k,n] of Object.entries(dst.ratingStates))out.ratingStates[k]=n;
@@ -31,7 +31,7 @@ function buildRecord(src,dst,matches,allRatings,keygen=newKey){
   const av=own(src.ratingStates,a)?src.ratingStates[a]:allRatings[a],bv=own(dst.ratingStates,b)?dst.ratingStates[b]:allRatings[b];
   if(av!==undefined&&bv!==undefined&&av!==bv)conflicts.push({name:m.local.name,local:av,drive:bv});
   const val=bv!==undefined?bv:av;if(val!==undefined)out.ratingStates[k]=val;
-  if(m.verified&&hashOK(m.local.sha256))out.identity.hashes[m.local.sha256]=k;
+  if(m.verified&&hashOK(m.local.sha256)){out.identity.hashes[m.local.sha256]=k;out.identity.fingerprints[a]=m.local.sha256;out.identity.fingerprints[b]=m.local.sha256;}
  }
  out.include=[];out.exclude=[];out.noTags=false;out.updatedAt=Math.max(Date.now(),src.updatedAt+1,dst.updatedAt+1);return {out,conflicts};
 }
@@ -41,18 +41,47 @@ $('identityClose').onclick=cancel;dlg.addEventListener('cancel',e=>{e.preventDef
 $('identityFiles').onchange=()=>{selected=[...$('identityFiles').files].filter(f=>!f.webkitRelativePath||f.webkitRelativePath.split('/').length===2);invalidate();status(selected.length+' lokale Dateien ausgewählt.');};
 scan.onclick=async()=>{reset();const sid=source.value,tid=currentFolderId,s=folderTags[sid]||cleanTagRecord(null),t=folderTags[tid]||cleanTagRecord(null),epoch=selectionEpoch,job=++run;if(!s||!tid||!allPhotos.length||syncing||processing||loading||!allPhotos.every(p=>p.driveId&&p.driveSize!==undefined)){status('Bitte zuerst Drive aktualisieren und den Ordner vollständig abgleichen.');return;}
  scan.disabled=pick.disabled=source.disabled=true;const alive=()=>job===run&&epoch===selectionEpoch&&dlg.open;try{const cache=await readCache(sid);if(!alive())return;
- const keys=new Set([...Object.keys(s.images),...Object.keys(s.ratingStates),...cache.map(p=>p.key),...selected.map(fileKey).filter(k=>own(ratings,k))]);const loc=[];const exactFiles=new Map([...cache.filter(p=>p.file instanceof Blob).map(p=>[p.key,p.file]),...selected.map(f=>[fileKey(f),f])]);let n=0;
- for(const key of keys){const a=keyParts(key);if(!a||key.startsWith('[\"drive:')||key.startsWith('[\"bildraum:'))continue;const p={key,name:a[0],size:a[1],sha256:''};const f=exactFiles.get(key);if(f&&(s.images[key]?.length||own(s.ratingStates,key)||ratings[key])){status('Prüfe lokale Originale … '+(++n));p.sha256=await digest(f);if(!alive())return;}loc.push(p);}
- const result=matchCandidates(loc,allPhotos);const relevant=m=>!!(s.images[m.local.key]?.length||own(s.ratingStates,m.local.key)||ratings[m.local.key]);const verified=result.matches.filter(m=>m.verified&&relevant(m)),suggested=result.matches.filter(m=>!m.verified&&relevant(m)),unmatched=result.rest.filter(p=>s.images[p.key]?.length||own(s.ratingStates,p.key)||ratings[p.key]);plan={sid,tid,epoch,srcStamp:s.updatedAt,dstStamp:t.updatedAt,verified,suggested,unmatched,versions:new Map(allPhotos.map(p=>[p.key,p.driveVersion]))};status(verified.length+' per SHA-256 verifiziert\n'+suggested.length+' Vorschläge nach Name und Größe (nicht verifiziert)\n'+unmatched.length+' bewertete/getaggte Bilder ohne eindeutigen Treffer\n\n'+suggested.map(m=>m.local.name).join('\n'));backup.hidden=false;apply.hidden=false;apply.disabled=true;
+ const keys=new Set([...Object.keys(s.images),...Object.keys(s.ratingStates),...cache.map(p=>p.key),...selected.filter(isImage).map(fileKey)]);const loc=[];const exactFiles=new Map([...cache.filter(p=>p.file instanceof Blob).map(p=>[p.key,p.file]),...selected.map(f=>[fileKey(f),f])]);let n=0;
+ for(const key of keys){const a=keyParts(key);if(!a||key.startsWith('[\"drive:')||key.startsWith('[\"bildraum:'))continue;const p={key,name:a[0],size:a[1],sha256:''};const f=exactFiles.get(key);if(f){status('Prüfe lokale Originale … '+(++n));p.sha256=await digest(f);if(!alive())return;}loc.push(p);}
+ const result=matchCandidates(loc,allPhotos);const relevant=m=>!!(s.images[m.local.key]?.length||own(s.ratingStates,m.local.key)||ratings[m.local.key]);const verified=result.matches.filter(m=>m.verified),suggested=result.matches.filter(m=>!m.verified),unmatched=result.rest.filter(p=>s.images[p.key]?.length||own(s.ratingStates,p.key)||ratings[p.key]);plan={sid,tid,epoch,srcStamp:s.updatedAt,dstStamp:t.updatedAt,verified,suggested,unmatched,versions:new Map(allPhotos.map(p=>[p.key,p.driveVersion]))};status(verified.length+' per SHA-256 verifiziert\n'+suggested.length+' Vorschläge nach Name und Größe (nicht verifiziert)\n'+unmatched.length+' bewertete/getaggte Bilder ohne eindeutigen Treffer\n\n'+suggested.map(m=>m.local.name).join('\n'));backup.hidden=false;apply.hidden=false;apply.disabled=true;
  }catch(e){if(alive())status('Abgleich fehlgeschlagen: '+e.message);}finally{if(alive())scan.disabled=pick.disabled=source.disabled=false;}};
 backup.onclick=()=>{if(!plan)return;$('exportRatings').click();confirmedBackup=true;apply.disabled=false;status(report.textContent+'\n\nBitte prüfe, ob die JSON-Sicherung gespeichert wurde.');};
 apply.onclick=()=>{const p=plan;if(committing||!p||!confirmedBackup||p.epoch!==selectionEpoch||currentFolderId!==p.tid||syncing||processing)return;const s=folderTags[p.sid]||cleanTagRecord(null),t=folderTags[p.tid]||cleanTagRecord(null);if(!s||s.updatedAt!==p.srcStamp||t.updatedAt!==p.dstStamp||s.identity||t.linkedTo){status('Daten wurden geändert. Bitte Abgleich neu starten.');return;}if(!confirm('Ist die JSON-Sicherung gespeichert? Die Ordner werden dauerhaft verknüpft. Bestehende Tags werden vereinigt. Bei unterschiedlichen Sternen bleibt die Drive-Bewertung maßgeblich.'))return;let matches=p.verified.slice();if(p.suggested.length&&confirm(p.suggested.length+' nicht per Prüfsumme verifizierte, eindeutige Name-/Größen-Treffer übernehmen? Nur bestätigen, wenn dies wirklich derselbe synchronisierte Ordner ist.'))matches.push(...p.suggested);
  if(!matches.length){status('Keine Zuordnung übernommen.');return;}if(allPhotos.length!==p.versions.size||allPhotos.some(x=>p.versions.get(x.key)!==x.driveVersion)){status('Drive-Ordner wurde geändert. Bitte neu abgleichen.');return;}
  const result=buildRecord(s,t,matches,ratings);const nextTarget=cleanTagRecord(t);nextTarget.linkedTo=p.sid;nextTarget.updatedAt=result.out.updatedAt;
  const next={...folderTags,[p.sid]:result.out,[p.tid]:nextTarget};const done=async()=>{if(storageType==='local'){localStorage.setItem(tagStorageKey,JSON.stringify(next));}else if(storageType==='idb'){await tagQueue;await idbRequest('readwrite',st=>st.put(next,tagStorageKey));}else throw Error('Kein dauerhafter Speicher');folderTags[p.sid]=result.out;folderTags[p.tid]=nextTarget;applyFilter(false);renderTagSettings();reset();status(matches.length+' Bilder verknüpft. '+result.conflicts.length+' Bewertungskonflikte (Drive-Wert übernommen). Alte Schlüssel bleiben erhalten.');};committing=true;apply.disabled=scan.disabled=pick.disabled=source.disabled=$('identityClose').disabled=true;void done().catch(e=>{status('Verknüpfung nicht gespeichert: '+e.message);apply.disabled=scan.disabled=pick.disabled=source.disabled=false;}).finally(()=>{committing=false;$('identityClose').disabled=false;});};
-async function reconcile(){if(hashing||committing||dlg.open||atHome||active||loading||syncing||processing||document.hidden||!currentFolderId)return;const r=tagRecord();if(!r?.identity||!Object.keys(r.identity.hashes).length)return;const epoch=selectionEpoch;hashing=true;try{let changed=false;for(const p of allPhotos){if(epoch!==selectionEpoch||document.hidden||active||dlg.open)break;if(r.identity.aliases[p.key]||checked.has(p.key))continue;let h=p.sha256;if(!hashOK(h)&&p.file instanceof Blob&&typeof p.file.size==='number')h=await digest(p.file);if(epoch!==selectionEpoch||tagRecord()!==r)break;if(!hashOK(h))continue;checked.add(p.key);const k=r.identity.hashes[h];if(k&&!allPhotos.some(q=>q!==p&&(r.identity.aliases[q.key]===k||q.sha256===h))){r.identity.aliases[p.key]=k;changed=true;}}
- if(changed&&epoch===selectionEpoch&&tagRecord()===r){saveTags(false);applyFilter(false);}
- }finally{hashing=false;}}
+// Hashes are scoped to a logical folder; do not merge identical copies within one source.
+function reconcileKnown(record,items,allRatings,keygen=newKey){
+ const i=record.identity;i.fingerprints||=Object.create(null);let changed=false;
+ const byHash=uniqueIndex(items,p=>hashOK(p.hash)?p.hash:'');
+ for(const [h,group] of byHash){
+  if(group.length!==1)continue;
+  const p=group[0],existing=i.aliases[p.key],known=i.hashes[h];
+  if(existing){continue;}
+  const k=known||keygen();
+  if(items.some(q=>q.key!==p.key&&i.aliases[q.key]===k))continue;
+  i.aliases[p.key]=k;i.hashes[h]=k;changed=true;
+  const oldTags=record.images[p.key]||[],prior=record.images[k]||[];
+  if(oldTags.length)record.images[k]=[...new Set([...prior,...oldTags])];
+  if(!own(record.ratingStates,k)){const val=own(record.ratingStates,p.key)?record.ratingStates[p.key]:allRatings[p.key];if(val!==undefined)record.ratingStates[k]=val;}
+ }
+ return changed;
+}
+async function reconcile(){if(hashing||committing||dlg.open||atHome||active||loading||syncing||processing||document.hidden||!currentFolderId)return;const r=tagRecord();if(!r?.identity)return;const epoch=selectionEpoch;hashing=true;let pending=false;try{
+ const i=r.identity;i.fingerprints||=Object.create(null);let changed=false,work=0;const items=[];
+ // Local source keys encode size and modification time. A changed file is rehashed.
+ for(const p of allPhotos){
+  if(epoch!==selectionEpoch||document.hidden||active||dlg.open){pending=true;break;}
+  let h=hashOK(p.sha256)?p.sha256:i.fingerprints[p.key];
+  if(!hashOK(h)&&p.file instanceof Blob&&!checked.has(p.key)){if(work>=8){pending=true;continue;}work++;h=await digest(p.file);if(epoch!==selectionEpoch||tagRecord()!==r)return;if(!hashOK(h))checked.add(p.key);}
+  if(hashOK(h)){if(i.fingerprints[p.key]!==h){i.fingerprints[p.key]=h;changed=true;}items.push({key:p.key,hash:h});}else if(p.file instanceof Blob&&!checked.has(p.key))pending=true;
+ }
+ // Only assign after the currently readable batch is fully fingerprinted, avoiding duplicate ambiguity.
+ if(!pending&&epoch===selectionEpoch&&tagRecord()===r&&reconcileKnown(r,items,ratings))changed=true;
+ if(changed&&epoch===selectionEpoch&&tagRecord()===r){saveTags(false);if(!active&&!pending)applyFilter(false);}
+ }finally{hashing=false;if(pending&&!active&&!atHome&&!document.hidden)timer=setTimeout(()=>void reconcile().catch(()=>{}),1200);}}
 function schedule(){clearTimeout(timer);if(!atHome&&!active&&!loading&&!processing&&!syncing&&tagRecord()?.identity)timer=setTimeout(()=>void reconcile().catch(()=>{}),750);}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
+setInterval(()=>{if(!hashing&&!atHome&&!active&&!document.hidden&&tagRecord()?.identity)schedule();},10000);
 window.BildraumIdentity={schedule,cancel};
 })();
