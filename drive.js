@@ -84,5 +84,5 @@ async function preview(c,p){if(p.previewJob)return;const job=(async()=>{try{cons
 async function original(p){const c=ctx;if(!online(c)||!allPhotos.includes(p))return '';if(p.fullUrl)return p.fullUrl;if(p.originalJob)return p.originalJob;const job=(async()=>{try{const priority=active&&(photos[index]===p||photos[target]===p)?0:1;const blob=await media(c,p,priority);if(!online(c)||!allPhotos.includes(p))return '';if(!p.fullUrl){p.fullUrl=URL.createObjectURL(blob);fullURLPhotos.add(p);}if(!p.thumb)void makeThumb(c,p,blob).catch(()=>{});return p.fullUrl;}catch(e){if(belongs(c)&&e.name!=='AbortError')folderStatus(e.message);return '';}})();p.originalJob=job;try{return await job;}finally{delete p.originalJob;}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopObserving();if(ctx){ctx.pool?.cancelBackground();persist(ctx);}}else if(!active)observe();});
 window.addEventListener('pagehide',()=>{if(ctx)persist(ctx);});
-window.BildraumDrive={open:openFolder,refresh,leave,observe,stopObserving,original};
+window.BildraumDrive={open:openFolder,refresh,leave,observe,stopObserving,original,prepareAuth:loadGIS};
 })();
