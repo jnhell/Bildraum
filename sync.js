@@ -84,7 +84,7 @@ async function run(owner){
  const initial=snapshot(owner),seen=new Set(state.seen||[]),files=await list(owner);
  for(const f of files){if(seen.has(f.id))continue;if(!/^[A-Za-z0-9_-]{1,200}$/.test(f.id)||Number(f.size)>limit)throw Error('Synchronisationsdatei nicht lesbar');const p=await req(owner,'files/'+f.id,{alt:'media'});if(p?.format!==marker||p.owner!==owner||!p.entries||Array.isArray(p.entries))throw Error('Ungültige Synchronisationsdatei');merge(registers,p.entries,owner);seen.add(f.id);}
  session(owner);
- const now=snapshot(owner),id=device+'-'+crypto.randomUUID(),maxTime=Math.max(state.clock||0,...Object.values(registers).map(e=>e.t)),stamp=Math.max(Date.now(),maxTime+1);
+ const now=snapshot(owner),id=device+'-'+crypto.randomUUID(),maxTime=Object.values(registers).reduce((n,e)=>Math.max(n,e.t),state.clock||0),stamp=Math.max(Date.now(),maxTime+1);
  // First import is additive: never infer deletions from a device with no prior baseline.
  const seed=state.base===null?changes(map(),initial,0,id):changes(state.base,initial,stamp,id);
  const edits=changes(initial,now,stamp,id);Object.assign(seed,edits);
@@ -93,8 +93,8 @@ async function run(owner){
  // Capture any edits made while the network request was running; retry instead of overwriting.
  if(!equal(now,snapshot(owner))){again=true;return;}
  const prior=snapshot(owner);
- // Keep a recoverable local copy before applying remote changes.
- if(Object.keys(prior).length&&Object.keys(registers).length)await store(owner+':recovery',{at:Date.now(),data:prior});
+ // Preserve the first pre-sync state, rather than overwriting the recovery copy each cycle.
+ if(state.base===null&&Object.keys(prior).length&&!await store(owner+':recovery'))await store(owner+':recovery',{at:Date.now(),data:prior});
  session(owner);if(!equal(now,snapshot(owner))){again=true;return;}
  const remoteChanged=Object.entries(registers).some(([k,e])=>e.v===null?own(now,k):!equal(now[k],e.v));
  if(remoteChanged)apply(owner,registers);
@@ -111,7 +111,7 @@ async function sync(){
  catch(e){say('Lokal gespeichert · Synchronisation ausstehend.');console.warn('Bildraum sync:',e);}
  finally{running=false;if(again){again=false;schedule();}}
 }
-function schedule(delay=wait){clearTimeout(timer);timer=setTimeout(()=>{timer=0;void sync();},delay);}
+function schedule(delay=wait){if(timer&&delay!==0)return;clearTimeout(timer);timer=setTimeout(()=>{timer=0;void sync();},delay);}
 window.BildraumSync={schedule,status};
 window.addEventListener('online',()=>schedule(0));window.addEventListener('focus',()=>schedule(300));document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(300);});
 setInterval(()=>{if(!document.hidden&&window.BildraumDrive?.syncSession()?.canAppData)schedule(0);},60000);
