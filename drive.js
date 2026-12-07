@@ -2,7 +2,7 @@
 (() => {
 const scope='https://www.googleapis.com/auth/drive.readonly', writeScope='https://www.googleapis.com/auth/drive.file', root='https://www.googleapis.com/drive/v3/', clientKey='bildraum.drive.client.v1', ownerKey='bildraum.drive.owner.v1';
 // Public OAuth web client ID: set once for the deployed app, never put a client secret here.
-const publicClientId='';
+const publicClientId='539112242363-ucrokqu2uigsge3hehb8cantf0k6tg0f.apps.googleusercontent.com';
 let rememberedOwner='';try{rememberedOwner=localStorage.getItem(ownerKey)||'';}catch{}
 const d=$('driveDialog'), input=$('driveClient'), status=$('driveStatus'), browser=$('driveBrowser'), connect=$('driveConnect'), disconnect=$('driveDisconnect'), folders=$('driveFolders');
 const placeholder='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%224%22 height=%224%22%3E%3Cpath fill=%22%23191b1e%22 d=%22M0 0h4v4H0z%22/%3E%3C/svg%3E';
