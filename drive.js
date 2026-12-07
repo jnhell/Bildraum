@@ -69,9 +69,9 @@ async function openFolder(rec){if(loading||!atHome)return;const attempt=selectio
  else{loading=false;atHome=false;applyFilter(false);}
  if(!belongs(c))return;if(online(c)){if(cacheOn.checked&&!cached.length)await loadCloud(c,true);await sync(c);}else{folderStatus('Google Drive · Über Aktualisieren verbinden.');if(!cached.length)openDialog(rec);}
  }catch(e){if(attempt===selectionEpoch){loading=false;atHome=true;syncScreen();$('message').textContent='Drive-Ordner konnte nicht geöffnet werden.';}else if(ctx?.record.id===rec.id){loading=false;atHome=false;syncScreen();folderStatus(e.message);}}}
-async function sync(c){if(!online(c)||c.busy||c.cloudSaving||c.cacheBuilding)return;c.synced=false;c.busy=true;syncing=true;updateRefresh();folderStatus('Google Drive · Metadaten werden geladen …');try{const rows=await pages("'"+c.record.driveId+"' in parents and trashed = false and mimeType contains 'image/'","id,name,size,sha256Checksum,version,modifiedTime,thumbnailLink,imageMediaMetadata(width,height,rotation)",c.abort.signal);if(!online(c))return;const before=new Map(allPhotos.map(p=>[p.key,p])),unique=new Map();for(const m of rows)if(validId(m.id)&&typeof m.name==='string'){const key=JSON.stringify(['drive:'+c.record.driveAccount+':'+m.id,0,0]);unique.set(key,asPhoto(m,before.get(key),c.record.driveAccount));}const items=[...unique.values()];while(online(c)&&active)await new Promise(r=>setTimeout(r,200));if(!online(c))return;if(!publish(c,items))return;c.synced=true;c.offlineComplete=false;c.offlineBlocked=false;c.offlineCursor=0;folderStatus(items.length?'Google Drive · Bilder werden bei Bedarf geladen.':'Keine Bilder in diesem Drive-Ordner.');observe();if(cacheOn.checked){await loadCloud(c);scheduleCloud(c);}}catch(e){if(belongs(c)&&e.name!=='AbortError')folderStatus(e.message+' · Cache bleibt erhalten.');}finally{c.busy=false;if(belongs(c)){syncing=false;loading=false;syncScreen();updateRefresh();cacheControls();scheduleFill(c);scheduleCloud(c);}}}
+async function sync(c){if(!online(c)||c.busy||c.cloudSaving||c.cacheBuilding)return;c.synced=false;c.busy=true;syncing=true;updateRefresh();folderStatus('Google Drive · Metadaten werden geladen …');try{const rows=await pages("'"+c.record.driveId+"' in parents and trashed = false and mimeType contains 'image/'","id,name,size,sha256Checksum,version,modifiedTime,thumbnailLink,imageMediaMetadata(width,height,rotation)",c.abort.signal);if(!online(c))return;const before=new Map(allPhotos.map(p=>[p.key,p])),unique=new Map();for(const m of rows)if(validId(m.id)&&typeof m.name==='string'){const key=JSON.stringify(['drive:'+c.record.driveAccount+':'+m.id,0,0]);unique.set(key,asPhoto(m,before.get(key),c.record.driveAccount));}const items=[...unique.values()];while(online(c)&&active)await new Promise(r=>setTimeout(r,200));if(!online(c))return;if(!publish(c,items))return;c.synced=true;c.offlineComplete=false;c.offlineBlocked=false;c.offlineCursor=0;void window.BildraumMedia?.reconcile(c.record.id,items);folderStatus(items.length?'Google Drive · Bilder werden bei Bedarf geladen.':'Keine Bilder in diesem Drive-Ordner.');observe();if(cacheOn.checked){await loadCloud(c);scheduleCloud(c);}}catch(e){if(belongs(c)&&e.name!=='AbortError')folderStatus(e.message+' · Cache bleibt erhalten.');}finally{c.busy=false;if(belongs(c)){syncing=false;loading=false;syncScreen();updateRefresh();cacheControls();scheduleFill(c);scheduleCloud(c);}}}
 function refresh(){const c=ctx;if(!belongs(c))return;if(!online(c)){openDialog(c.record);return;}c.revision=cacheRevision;void sync(c);}
-function leave(){const c=ctx;if(c){persist(c);c.abort.abort();clearTimeout(c.saveTimer);clearTimeout(c.cloudTimer);clearTimeout(c.fillTimer);}ctx=null;stopObserving();$('driveCacheProgress').hidden=true;$('offlineFolderSettings').hidden=true;cacheControls();cacheSay('Öffne einen Drive-Ordner, um den Cache zu verwalten.');}
+function leave(){clearTimeout(offlineUITimer);offlineUITimer=0;++offlineUIRun;const c=ctx;if(c){persist(c);c.abort.abort();clearTimeout(c.saveTimer);clearTimeout(c.cloudTimer);clearTimeout(c.fillTimer);}ctx=null;stopObserving();$('driveCacheProgress').hidden=true;$('offlineFolderSettings').hidden=true;cacheControls();cacheSay('Öffne einen Drive-Ordner, um den Cache zu verwalten.');}
 function stopObserving(){obs?.disconnect();obs=null;queue.clear();}
 function observe(){stopObserving();const c=ctx;scheduleFill(c);if(!online(c)||active||atHome||document.hidden)return;
  if(typeof IntersectionObserver!=='function'){for(const p of photos.slice(0,10))if(!p.thumb)queue.add(p);pump();return;}
@@ -185,7 +185,7 @@ function updateOffline(c){
  if(!belongs(c))return;const box=$('offlineFolderSettings');box.hidden=false;
  const pinned=window.BildraumMedia?.pinned(c.record.id);$('offlineFolderToggle').checked=!!pinned;
  $('offlineFolderToggle').disabled=!online(c)&&!pinned;
- if(offlineUITimer)return;
+ if(offlineUITimer)clearTimeout(offlineUITimer);
  offlineUITimer=setTimeout(async()=>{offlineUITimer=0;if(!belongs(c))return;const run=++offlineUIRun,total=allPhotos.length;
  const n=await window.BildraumMedia?.count(c.record.id,allPhotos)||0;
  if(run!==offlineUIRun||!belongs(c))return;
@@ -200,7 +200,7 @@ async function fillOffline(c){
  try{if(!online(c)||!mediaCache.pinned(c.record.id))return;
  const src=await media(c,p);if(!online(c)||!mediaCache.pinned(c.record.id))return;
  const blob=await mediaCache.resize(src);
- if(!blob||!await mediaCache.put(c.record.id,p,blob)){c.offlineBlocked=true;break;}
+ if(!online(c)||!mediaCache.pinned(c.record.id)||c.revision!==cacheRevision)return;if(!blob||!await mediaCache.put(c.record.id,p,blob)){c.offlineBlocked=true;break;}
  if(!p.thumb)await makeThumb(c,p,src);
  }catch{if(online(c))c.offlineBlocked=true;}
  break;
@@ -218,6 +218,7 @@ $('offlineFolderToggle').onchange=()=>{
 
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopObserving();if(ctx){persist(ctx);clearTimeout(ctx.fillTimer);ctx.fillTimer=0;clearTimeout(ctx.cloudTimer);ctx.cloudTimer=0;}}else{if(!active)observe();if(ctx){scheduleFill(ctx);scheduleCloud(ctx);}}});
 window.addEventListener('pagehide',()=>{if(ctx)persist(ctx);});
+window.addEventListener('online',()=>{if(ctx&&online(ctx)){for(const p of allPhotos)p.previewFailed=false;ctx.offlineBlocked=false;ctx.offlineCursor=0;observe();scheduleFill(ctx);}});
 window.addEventListener('focus',updateAccount);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateAccount();});
 window.BildraumDrive={open:openFolder,refresh,leave,observe,stopObserving,original,screen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
 })();
