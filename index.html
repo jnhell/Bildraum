@@ -658,7 +658,7 @@ $('createAlbum').onclick=()=>$('albumSource').showModal();$('closeAlbumSource').
 for(const id of ['chooseFiles','chooseFolder','chooseDrive'])$(id).addEventListener('click',()=>$('albumSource').close(),{capture:true});
 async function rememberFolder(name,handle=null,requestedId=null){if(!name)return null;await recentReady;let match=requestedId?recentFolders.find(r=>r.id===requestedId&&r.name===name):null;for(const r of recentFolders){if(match)break;if(handle&&r.handle){try{if(await handle.isSameEntry(r.handle)){match=r;break;}}catch{}}}const id=match?.id||globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random()}`;const record={id,name,handle,prefs:match?.prefs||null,count:validCount(match?.count),...(match?.selection?{selection:true}:{})};recentFolders=[record,...recentFolders.filter(r=>r.id!==id)];renderRecents();void persistRecents();return record;}
 function retryFolder(r,message){loading=false;atHome=true;pendingFolderId=r?.id||currentFolderId||null;syncScreen();$('message').textContent=message; $('retryFolder').hidden=false;updateRefresh();}
-$('retryFolder').onclick=()=>pickFolder();
+$('retryFolder').onclick=()=>{if(recentFolders.find(r=>r.id===pendingFolderId)?.selection){$('files').value='';beforePicker();$('files').click();}else pickFolder();};
 // The persistent gallery is independent of permission to read the originals.
 function showCachedFolder(r,items){
  const usable=items.filter(p=>p.thumb instanceof Blob&&p.thumb.size>0||p.file instanceof Blob);
@@ -667,7 +667,7 @@ function showCachedFolder(r,items){
  lastScanKeys=JSON.stringify(allPhotos.map(p=>p.key).sort());photos=allPhotos.slice();atHome=false;loading=false;applyFilter(false);
  const found=photos.findIndex(p=>p.key===r.prefs?.last);if(found>=0)index=found;
  renderCount();window.scrollTo(0,r.prefs?.scroll||0);setMenu(true);updateRefresh();tryOpenHero();
- if(sourceMode==='cached')folderStatus('Gespeicherte Vorschauen · Originale und Ordnerabgleich über Aktualisieren freigeben.');
+ if(sourceMode==='cached')folderStatus('Gespeicherte Vorschauen · Originale und Ordnerabgleich über Aktualisieren freigeben.');else if(r.selection&&!items.some(p=>p.file instanceof Blob))folderStatus('Gespeicherte Vorschauen · Originalbilder über Aktualisieren erneut auswählen.');
  return true;
 }
 async function openRecent(r){
@@ -682,7 +682,7 @@ async function openRecent(r){
   if(attempt!==selectionEpoch)return;
   const cached=await readCache(r.id);if(attempt!==selectionEpoch)return;
   const hasFiles=cached.length>0&&cached.every(p=>p.file instanceof Blob);
-  if(r.selection&&!cached.length){loading=false;pendingFolderId=r.id;syncScreen();$('files').value='';beforePicker();$('files').click();return;}if(!granted&&!cached.length){loading=false;retryFolder(r,`Bitte „${r.name}“ erneut auswählen.`);if(navigator.userActivation?.isActive)void pickFolder();return;}
+  if(r.selection&&!cached.length){retryFolder(r,'Bitte die Bilder dieses Albums erneut auswählen.');return;}if(!granted&&!cached.length){loading=false;retryFolder(r,`Bitte „${r.name}“ erneut auswählen.`);if(navigator.userActivation?.isActive)void pickFolder();return;}
   const mode=r.selection?'files':granted?'live':hasFiles?'snapshot':'cached';
   if(!await activateFolder(r,granted?handle:null,mode,attempt))return;
   const epoch=selectionEpoch;
@@ -1019,14 +1019,14 @@ function queueHomeArtwork(){if(!atHome||loading){if(artworkURLs.size||artworkSig
 function chooseDifferent(items,previous,keyOf=p=>p.key){const alternatives=items.filter(p=>keyOf(p)!==previous);const pool=alternatives.length?alternatives:items;return pool.length?pool[Math.floor(Math.random()*pool.length)]:null;}
 async function loadHomeArtwork(token){
  const alive=()=>token===artworkToken&&atHome&&!loading;const records=recentFolders.slice(),candidates=[];
- for(const r of records){if(!alive())return;try{const items=(await readCache(r.id)).filter(p=>p.thumb instanceof Blob&&p.thumb.size>0);if(!alive())return;if(items.length){const cover=chooseDifferent(items,lastCoverKeys.get(r.id));if(artworkURLs.has(r.id))URL.revokeObjectURL(artworkURLs.get(r.id));artworkURLs.set(r.id,URL.createObjectURL(cover.thumb));lastCoverKeys.set(r.id,cover.key);let granted=false;if(r.handle&&typeof r.handle.getFileHandle==='function'){try{granted=typeof r.handle.queryPermission!=='function'||await r.handle.queryPermission({mode:'read'})==='granted';}catch{}}for(const item of items)if(item.file instanceof Blob||granted)candidates.push({folderId:r.id,item,handle:granted?r.handle:null});}}catch{}await new Promise(resolve=>setTimeout(resolve,0));}
+ for(const r of records){if(!alive())return;try{const items=(await readCache(r.id)).filter(p=>p.thumb instanceof Blob&&p.thumb.size>0);if(!alive())return;if(items.length){const cover=chooseDifferent(items,lastCoverKeys.get(r.id));if(artworkURLs.has(r.id))URL.revokeObjectURL(artworkURLs.get(r.id));artworkURLs.set(r.id,URL.createObjectURL(cover.thumb));lastCoverKeys.set(r.id,cover.key);let granted=false;if(r.handle&&typeof r.handle.getFileHandle==='function'){try{granted=typeof r.handle.queryPermission!=='function'||await r.handle.queryPermission({mode:'read'})==='granted';}catch{}}for(const item of items)candidates.push({folderId:r.id,item,drive:!!r.driveId,handle:granted?r.handle:null});}}catch{}await new Promise(resolve=>setTimeout(resolve,0));}
  if(!alive())return;const ids=new Set(records.map(r=>r.id));for(const [id,url] of artworkURLs){if(!ids.has(id)){URL.revokeObjectURL(url);artworkURLs.delete(id);}}
  const old=heroURL;heroURL='';heroChoice=null;paintHomeArtwork();if(old)URL.revokeObjectURL(old);
- // No low-resolution substitute or permission prompt on the home screen.
+ // Use local originals or stored screen images, with a cached thumbnail as fallback. No network request or permission prompt.
  const remaining=candidates.slice();const keyOf=p=>JSON.stringify([p.folderId,p.item.key]);
  for(let attempt=0;attempt<8&&remaining.length;attempt++){
   const choice=chooseDifferent(remaining,lastHeroKey,keyOf);remaining.splice(remaining.indexOf(choice),1);let file=choice.item.file;
-  try{if(!(file instanceof Blob)&&choice.handle){file=await (await choice.handle.getFileHandle(choice.item.name)).getFile();if(fileKey(file)!==choice.item.key)continue;}if(!(file instanceof Blob)||!alive())continue;const full=URL.createObjectURL(file),probe=new Image();probe.src=full;try{await probe.decode();}catch{URL.revokeObjectURL(full);continue;}if(!alive()){URL.revokeObjectURL(full);return;}heroURL=full;lastHeroKey=keyOf(choice);heroChoice={folderId:choice.folderId,key:choice.item.key};paintHomeArtwork();return;}catch{}
+  try{if(!(file instanceof Blob)&&choice.drive)file=await window.BildraumMedia?.get(choice.folderId,choice.item);if(!(file instanceof Blob)&&choice.handle){try{file=await (await choice.handle.getFileHandle(choice.item.name)).getFile();if(fileKey(file)!==choice.item.key)file=null;}catch{file=null;}}if(!(file instanceof Blob))file=choice.item.thumb;if(!(file instanceof Blob)||!alive())continue;const full=URL.createObjectURL(file),probe=new Image();probe.src=full;try{await probe.decode();}catch{URL.revokeObjectURL(full);continue;}if(!alive()){URL.revokeObjectURL(full);return;}heroURL=full;lastHeroKey=keyOf(choice);heroChoice={folderId:choice.folderId,key:choice.item.key};paintHomeArtwork();return;}catch{}
  }
 }
 $('showHero').onclick=()=>{if(!heroChoice||loading)return;const r=recentFolders.find(r=>r.id===heroChoice.folderId);if(!r)return;pendingHero={...heroChoice};void openRecent(r);};
