@@ -1,7 +1,7 @@
 'use strict';
-const VERSION='6.8', PREFIX='bildraum-app-', CACHE=PREFIX+VERSION;
+const VERSION='6.9', PREFIX='bildraum-app-', CACHE=PREFIX+VERSION;
 const root=self.registration.scope, url=p=>new URL(p,root).href;
-const files=['index.html','manifest.json','pwa.js','icon-192.png','icon-512.png','thumbnail-worker.js','drive.js','sync.js','identity.js'];
+const files=['index.html','manifest.json','pwa.js','icon-192.png','icon-512.png','thumbnail-worker.js','media-cache.js','drive.js','sync.js','identity.js'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);for(const file of files){const response=await fetch(url(file),{cache:'reload',credentials:'same-origin'});if(!response.ok)throw Error('App-Datei fehlt: '+file);if(file==='index.html'&&!(await response.clone().text()).includes('<meta name="bildraum-version" content="'+VERSION+'">'))throw Error('App-Version stimmt nicht überein');await cache.put(url(file),response);}})()));
 self.addEventListener('message',e=>{if(e.data?.type==='BILDRAUM_ACTIVATE')e.waitUntil(self.skipWaiting());});
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith(PREFIX)&&key!==CACHE)await caches.delete(key);await self.clients.claim();})()));
