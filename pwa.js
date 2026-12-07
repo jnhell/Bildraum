@@ -1,11 +1,11 @@
 'use strict';
 (() => {
  const el=id=>document.getElementById(id), status=el('pwaStatus'), home=el('pwaHomeUpdate'), apply=el('pwaApply'), check=el('pwaCheck');
- let reg=null, installPrompt=null, updating=false, lastCheck=0, pendingReload=false, lastInteraction=Date.now(), autoTimer=0;
+ let reg=null, installPrompt=null, updating=false, lastCheck=0, pendingReload=false, lastInteraction=Date.now(), autoTimer=0, deferredUntil=0;
  const say=s=>{status.textContent=s;};
  const hasUpdate=()=>!!reg?.waiting;
  const safe=()=>atHome&&!loading&&!processing&&!active&&!syncing&&!pickerInProgress&&!document.hidden&&el('filterPanel').hidden&&!document.querySelector('dialog[open]')&&!window.BildraumSync?.busy?.();
- function arm(){clearTimeout(autoTimer);if(!hasUpdate()||updating||document.hidden)return;autoTimer=setTimeout(()=>{if(safe()&&Date.now()-lastInteraction>=4000)void activate(true);else arm();},4000);}
+ function arm(){clearTimeout(autoTimer);if(!hasUpdate()||updating||document.hidden)return;autoTimer=setTimeout(()=>{if(safe()&&Date.now()>=deferredUntil&&Date.now()-lastInteraction>=4000)void activate(true);else arm();},4000);}
  for(const event of ['pointerdown','keydown','input'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{capture:true,passive:true});
  function display(){const ready=hasUpdate();home.hidden=!ready;apply.hidden=!ready;if(ready&&!updating){say('Neue Version verfügbar. Automatische Installation auf der Startseite.');arm();}}
  async function search(manual=false){if(!reg){if(manual)say('Offline-Funktion noch nicht verfügbar.');return;}if(!navigator.onLine){if(manual)say('Keine Internetverbindung.');return;}if(!manual&&Date.now()-lastCheck<300000)return;lastCheck=Date.now();check.disabled=true;if(manual)say('Suche nach Updates …');try{await reg.update();display();if(!hasUpdate()&&!reg.installing&&manual)say('Keine neue Version gefunden.');}catch{if(manual)say('Update-Prüfung fehlgeschlagen. Bitte später erneut versuchen.');}finally{check.disabled=false;}}
@@ -15,6 +15,7 @@
  navigator.storage?.persisted?.().then(ok=>{el('pwaStorage').textContent=ok?'Dauerhafter Speicher gewährt.':'Lokaler Speicher ist browserabhängig. JSON-Sicherungen empfohlen.';}).catch(()=>{});
  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;el('pwaInstall').hidden=false;});el('pwaInstall').onclick=async()=>{if(!installPrompt)return;const p=installPrompt;installPrompt=null;el('pwaInstall').hidden=true;try{await p.prompt();}catch{}};window.addEventListener('appinstalled',()=>{el('pwaInstall').hidden=true;});
  if(!('serviceWorker' in navigator)){say('Dieser Browser unterstützt den Offline-Modus nicht.');check.disabled=true;return;}
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='BILDRAUM_ACTIVATION_DEFERRED'&&pendingReload){pendingReload=false;updating=false;deferredUntil=Date.now()+60000;el('empty').inert=!el('filterPanel').hidden;el('navigation').inert=!menuVisible;apply.disabled=false;el('pwaHomeApply').disabled=false;say('Update bereit · bitte weitere Bildraum-Fenster schließen.');arm();}});
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(pendingReload){pendingReload=false;location.reload();}else if(reg){say('App-Code aktualisiert. Beim nächsten Start wird die neue Version geladen.');}});
  function watch(worker){if(!worker)return;worker.addEventListener('statechange',()=>{if(worker.state==='installed'){display();if(!hasUpdate())say('App offline verfügbar.');}else if(worker.state==='redundant'&&!hasUpdate()){say('App-Update konnte nicht vorbereitet werden.');}});}
  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(r=>{reg=r;reg.addEventListener('updatefound',()=>watch(reg.installing));watch(reg.installing);display();if(!hasUpdate())say(reg.active?'App offline verfügbar.':'Offline-Funktion wird vorbereitet …');search(false);}).catch(()=>{say('Offline-Funktion konnte nicht eingerichtet werden. Bitte HTTPS und Browser prüfen.');check.disabled=true;});
