@@ -10,7 +10,7 @@ const device=(()=>{try{let d=localStorage.getItem('bildraum.sync.device.v1');if(
 const dbReady=new Promise((resolve,reject)=>{const r=indexedDB.open('bildraum-sync-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('accounts');r.onsuccess=()=>resolve(r.result);r.onerror=r.onblocked=()=>reject(Error('Lokaler Synchronisationsspeicher nicht verfügbar'));});dbReady.catch(()=>{});
 async function store(owner,value){const db=await dbReady;return new Promise((resolve,reject)=>{const tx=db.transaction('accounts',value===undefined?'readonly':'readwrite'),s=tx.objectStore('accounts'),r=value===undefined?s.get(owner):s.put(value,owner);tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(tx.error||Error('Synchronisationsspeicher nicht verfügbar'));});}
 function status(){const session=window.BildraumDrive?.syncSession();if(!session)return lastOwner?'Lokal gespeichert · bei Verbindung wird synchronisiert.':'Tags und Bewertungen werden lokal gespeichert.';if(!session.canAppData)return 'Automatische Sicherung erlauben · bisher lokal gespeichert.';return message;}
-function say(s){message=s;$('accountStorageNote').textContent=status();const el=$('syncStatus');if(el)el.textContent=status();}
+function say(s){message=s;$('accountStorageNote').textContent=status();}
 function snapshot(owner){
  const out=map(),prefix='drive:'+owner+':',ids=new Set(recentFolders.filter(r=>r.driveAccount===owner&&r.id===prefix+r.driveId).map(r=>r.id));
  for(const id of Object.keys(folderTags))if(id.startsWith(prefix))ids.add(id);
@@ -53,10 +53,10 @@ function apply(owner,registers){
   let rec=recentFolders.find(x=>x.id===id),folderChange=rows.find(x=>x[0]==='folder');
   if(folderChange){const v=folderChange[3];if(v===null){if(id!==currentFolderId)recentFolders=recentFolders.filter(x=>x.id!==id);}else if(!rec){rec={id,name:v.name,driveId:v.driveId,driveAccount:owner,handle:null,prefs:null,count:null};recentFolders.push(rec);}else rec.name=v.name;}
   for(const [kind,a,b,v] of rows){
-   if(kind==='prefs'&&rec&&v){const p={};if(['newest','oldest','name','name-desc','random'].includes(v.sort))p.sort=v.sort;if(Number.isInteger(v.randomSeed))p.randomSeed=v.randomSeed;if(['all','eq','min','max'].includes(v.filter))p.filter=v.filter;if(/^[0-5]$/.test(String(v.threshold)))p.threshold=String(v.threshold);if(['all','portrait','landscape'].includes(v.orientation))p.orientation=v.orientation;if(typeof v.dates==='boolean')p.dates=v.dates;if(typeof v.single==='boolean')p.single=v.single;if(Number.isFinite(v.gap))p.gap=Math.max(0,Math.min(48,v.gap));rec.prefs={...rec.prefs,...p};}
+   if(kind==='prefs'&&rec&&v){const p={};if(['newest','oldest','nameAsc','nameDesc','random'].includes(v.sort))p.sort=v.sort;if(Number.isInteger(v.randomSeed))p.randomSeed=v.randomSeed;if(['all','eq','min','max'].includes(v.filter))p.filter=v.filter;if(/^[0-5]$/.test(String(v.threshold)))p.threshold=String(v.threshold);if(['all','portrait','landscape'].includes(v.orientation))p.orientation=v.orientation;if(typeof v.dates==='boolean')p.dates=v.dates;if(typeof v.single==='boolean')p.single=v.single;if(Number.isFinite(v.gap))p.gap=Math.max(0,Math.min(48,v.gap));rec.prefs={...rec.prefs,...p};}
    if(kind==='tag'){if(v===null)tagMap.delete(a);else tagMap.set(a,v);}
    if(kind==='assign'){if(!assign[a])assign[a]=new Set();if(v===null)assign[a].delete(b);else assign[a].add(b);}
-   if(kind==='rating'){if(v===null){delete r.ratingStates[a];delete ratings[a];}else{r.ratingStates[a]=v;if(v)ratings[a]=v;else delete ratings[a];}}
+   if(kind==='rating'){const ownReg=registers[key('rating',id,a)],directReg=registers[key('direct',a)];const value=directReg&&newer(directReg,ownReg)?directReg.v:v;if(value===null){delete r.ratingStates[a];delete ratings[a];}else{r.ratingStates[a]=value;if(value)ratings[a]=value;else delete ratings[a];}}
    if(kind==='alias'||kind==='hash'){r.identity ||= {aliases:map(),hashes:map()};const target=kind==='alias'?r.identity.aliases:r.identity.hashes;if(v===null)delete target[a];else target[a]=v;}
   }
   // Coalesce independently created tags of the same name without losing their assignments.
@@ -96,7 +96,7 @@ async function run(owner){
  // Preserve the first pre-sync state, rather than overwriting the recovery copy each cycle.
  if(state.base===null&&Object.keys(prior).length&&!await store(owner+':recovery'))await store(owner+':recovery',{at:Date.now(),data:prior});
  session(owner);if(!equal(now,snapshot(owner))){again=true;return;}
- const remoteChanged=Object.entries(registers).some(([k,e])=>e.v===null?own(now,k):!equal(now[k],e.v));
+ const remoteChanged=Object.entries(registers).some(([k,e])=>!equal(state.registers?.[k],e)&& (e.v===null?own(now,k):!equal(now[k],e.v)));
  if(remoteChanged)apply(owner,registers);
  const base=snapshot(owner);
  await Promise.all([saveQueue.catch(()=>{}),tagQueue.catch(()=>{}),recentQueue.catch(()=>{})]);
