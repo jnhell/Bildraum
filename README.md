@@ -1,4 +1,4 @@
-# Bildraum 7.0
+# Bildraum 7.1
 
 Deine Bilder. Sonst nichts.
 
@@ -8,7 +8,9 @@ Bildraum ist eine installierbare, serverlose Progressive Web App für lokale Fot
 
 ## Benutzung
 
-- Einzelne Bilder oder einen lokalen Ordner auswählen, alternativ Google Drive verbinden.
+- Über Album erstellen einzelne Bilder, einen lokalen Ordner oder Google Drive auswählen.
+- Alben über das Dreipunktmenü umbenennen, in eigene Bibliotheksordner verschieben oder entfernen. Diese Namen und Gruppen sind lokale Organisationsdaten und werden in der manuellen JSON-Sicherung mitgeführt. Die Quellordner werden nicht umbenannt oder verschoben.
+- Einzelbild-Alben behalten ihre gespeicherten Vorschauen; nach einem Neustart können Originaldateien eine erneute Auswahl erfordern.
 - Die Galerie als Masonry-Grid, einspaltig oder in der Detailansicht betrachten.
 - In der Detailansicht wischen, zum Bewerten oder Taggen auf das Bild tippen, zum Vergrößern zoomen.
 - Tags gehören zum jeweiligen Ordner. Sortierung und Filter stehen in den Einstellungen zur Verfügung.
@@ -21,7 +23,7 @@ Google Drive wird per Google Identity Services mit den Berechtigungen `drive.rea
 
 Bewertungen, Tags und Zuordnungen für Drive-Ordner werden lokal gespeichert und bei gültiger Verbindung über den privaten Google-Drive-Anwendungsspeicher synchronisiert. Die optionalen privaten Vorschaupakete nutzen ebenfalls diesen Speicher. Originalbilder werden nicht verändert. Rein lokale Ordner nutzen die bisherige lokale Speicherlogik. Bereits vorhandene sichtbare Cache-Ordner aus älteren Versionen werden nicht automatisch gelöscht.
 
-Der Browser kann lokale Daten entfernen, insbesondere bei Speicherknappheit oder beim Löschen von Website-Daten. Die manuelle JSON-Sicherung bleibt deshalb unter Einstellungen → Erweitert verfügbar. Eine gemeinsame Browser-Installation ist nicht als getrennte Mehrbenutzerumgebung vorgesehen; lokale Vorschauen können auch nach Trennen der Google-Verbindung verbleiben.
+Der Browser kann lokale Daten entfernen, insbesondere bei Speicherknappheit oder beim Löschen von Website-Daten. Die manuelle JSON-Sicherung (inklusive Bibliotheksorganisation) bleibt deshalb unter Einstellungen → Erweitert verfügbar. Eine gemeinsame Browser-Installation ist nicht als getrennte Mehrbenutzerumgebung vorgesehen; lokale Vorschauen können auch nach Trennen der Google-Verbindung verbleiben.
 
 Die Google-Anmeldung für weitere Nutzer hängt von der OAuth-Konfiguration und den Google-Freigaben des Projekts ab. Ein öffentlich erreichbarer Link allein garantiert keine Anmeldung für beliebige Google-Konten.
 
