@@ -781,7 +781,7 @@ async function pickFolder(){if(loading)return;beforePicker();const attempt=selec
 for(const input of [$('dir'),$('files')])input.addEventListener('cancel',()=>{if(!loading)$('message').textContent='';pendingFolderId=null;pendingHero=null;afterPicker();});
 $('folderBtn').onclick=goHome; $('chooseFolder').onclick=()=>{pendingHero=null;pendingFolderId=null;pickFolder();}; $('chooseFiles').onclick=()=>{pendingHero=null;pendingFolderId=null;$('files').value='';beforePicker();$('files').click();};
 for(const input of [$('dir'),$('files')]) input.addEventListener('change',async()=>{afterPicker();const files=[...input.files];if(!files.length){pendingFolderId=null;pendingHero=null;return;}const attempt=selectionEpoch;const isDir=input===$('dir');let record=null;loading=true;beginProgress(isDir?'Ordner wird vorbereitet …':'Dateiauswahl wird vorbereitet …');$('loadCount').textContent='Dateien werden abgeglichen';await paint();if(attempt!==selectionEpoch)return;try{if(isDir){const root=files.find(f=>f.webkitRelativePath)?.webkitRelativePath.split('/')[0];if(root)record=await rememberFolder(root,null,pendingFolderId||(['snapshot','cached'].includes(sourceMode)?currentFolderId:null));}else{const existing=recentFolders.find(r=>r.id===pendingFolderId&&r.selection);record=existing||{id:crypto.randomUUID(),name:'Bilderauswahl',selection:true,handle:null,prefs:null,count:null};}if(!await activateFolder(record,null,isDir?'snapshot':'files',attempt,files))return;await load(files,isDir,{restore:true});}catch(e){if(attempt!==selectionEpoch&&!(record&&currentFolderId===record.id))return;if(isDir)retryFolder(record,'Ordner konnte nicht geöffnet werden. Bitte erneut auswählen.');else{loading=false;atHome=true;syncScreen();$('message').textContent='Bilder konnten nicht geöffnet werden. Bitte erneut auswählen.';updateRefresh();}}});
-$('refresh').onclick=()=>{stopSlideshow();if(sourceMode==='drive'){window.BildraumDrive?.refresh();return;}if(sourceMode!=='live')beforePicker();if(sourceMode==='live')refreshFolder(true);else if(sourceMode==='cached'){pendingFolderId=currentFolderId;pickFolder();}else if(sourceMode==='snapshot'){pendingFolderId=currentFolderId;$('dir').value='';$('dir').click();}else {pendingFolderId=currentFolderId;$('files').value='';$('files').click();}};
+$('refresh').onclick=()=>{stopSlideshow();if(sourceMode==='drive'){window.BildraumDrive?.refresh(true);return;}if(sourceMode!=='live')beforePicker();if(sourceMode==='live')refreshFolder(true);else if(sourceMode==='cached'){pendingFolderId=currentFolderId;pickFolder();}else if(sourceMode==='snapshot'){pendingFolderId=currentFolderId;$('dir').value='';$('dir').click();}else {pendingFolderId=currentFolderId;$('files').value='';$('files').click();}};
 const fileKey=f=>JSON.stringify([f.name,f.size,f.lastModified]);
 async function refreshFolder(force=false,epoch=selectionEpoch){
  if(!folderHandle)return;if(syncing||loading||processing){if(force&&atHome)setTimeout(()=>{if(epoch===selectionEpoch)refreshFolder(true,epoch);},150);return;}
@@ -1066,12 +1066,12 @@ async function loadHomeArtwork(token){
  const controller=new AbortController();artworkAbort=controller;
  const alive=()=>token===artworkToken&&atHome&&!loading&&!controller.signal.aborted;
  const records=recentFolders.slice(),candidates=[],media=window.BildraumMedia,drive=window.BildraumDrive;
- let stored=new Set();try{stored=await media?.available?.()||new Set();}catch{}
+ const storedJob=Promise.resolve().then(()=>media?.available?.()).catch(()=>null);let stored=null;
  for(const r of records){if(!alive())return;try{
  const items=await readCache(r.id);if(!alive())return;
  const thumbs=items.filter(p=>p.thumb instanceof Blob&&p.thumb.size>0);
  if(thumbs.length){const cover=chooseDifferent(thumbs,lastCoverKeys.get(r.id));if(artworkURLs.has(r.id))URL.revokeObjectURL(artworkURLs.get(r.id));artworkURLs.set(r.id,URL.createObjectURL(cover.thumb));lastCoverKeys.set(r.id,cover.key);paintHomeArtwork();}
- let granted=false;if(r.handle&&typeof r.handle.getFileHandle==='function'){try{granted=typeof r.handle.queryPermission!=='function'||await r.handle.queryPermission({mode:'read'})==='granted';}catch{}}
+ if(stored===null)stored=await storedJob||new Set();if(!alive())return;let granted=false;if(r.handle&&typeof r.handle.getFileHandle==='function'){try{granted=typeof r.handle.queryPermission!=='function'||await r.handle.queryPermission({mode:'read'})==='granted';}catch{}}
  const eligible=items.filter(p=>p&&typeof p.key==='string');
  const ready=eligible.filter(p=>p.file instanceof Blob||stored.has(media?.key?.(r.id,p))||granted);
  const pool=ready.length?ready:eligible.filter(p=>r.driveId&&drive?.canHomeScreen?.(r,p));
