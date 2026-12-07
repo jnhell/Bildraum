@@ -5,7 +5,7 @@ let pins=Object.create(null),queue=Promise.resolve(),revision=0;
 try{pins=JSON.parse(localStorage.getItem('bildraum.offline.folders.v1')||'{}')||{};}catch{}
 const dbReady=new Promise((resolve,reject)=>{const r=indexedDB.open('bildraum-screen-v1',1);r.onupgradeneeded=()=>{r.result.createObjectStore('images',{keyPath:'key'});r.result.createObjectStore('meta',{keyPath:'key'});};r.onsuccess=()=>resolve(r.result);r.onerror=r.onblocked=()=>reject(Error('Bildspeicher nicht verfügbar'));});dbReady.catch(()=>{});
 function tx(mode,fn){return dbReady.then(db=>new Promise((resolve,reject)=>{const t=db.transaction(['images','meta'],mode),s=t.objectStore('images'),m=t.objectStore('meta');let r;try{r=fn(s,m);}catch(e){reject(e);return;}t.oncomplete=()=>resolve(r?.result);t.onerror=t.onabort=()=>reject(t.error||Error('Bildspeicher nicht verfügbar'));}));}
-const key=(folder,p)=>JSON.stringify([folder,p.driveId,p.driveVersion]);
+const key=(folder,p)=>p.driveId?JSON.stringify([folder,p.driveId,p.driveVersion]):JSON.stringify([folder,'local',p.key]);
 function pinned(folder){return Object.prototype.hasOwnProperty.call(pins,folder)&&pins[folder]===true;}
 function pin(folder,on){if(on)pins[folder]=true;else delete pins[folder];try{localStorage.setItem('bildraum.offline.folders.v1',JSON.stringify(pins));}catch{}}
 async function get(folder,p){try{const k=key(folder,p),r=await tx('readonly',s=>s.get(k));if(!(r?.blob instanceof Blob)||!r.blob.size)return null;if(Date.now()-r.used>3600000){void tx('readwrite',(s,m)=>{const req=m.get(k);req.onsuccess=()=>{if(req.result){req.result.used=Date.now();m.put(req.result);}};return req;}).catch(()=>{});}return r.blob;}catch{return null;}}
@@ -25,5 +25,6 @@ async function clear(folder){revision++;const task=queue.catch(()=>{}).then(asyn
 async function count(folder,items){try{const rows=await inventory(),keys=new Set(rows.filter(r=>r.folder===folder).map(r=>r.key));return items.filter(p=>keys.has(key(folder,p))).length;}catch{return 0;}}
 async function size(){try{return (await inventory()).reduce((n,r)=>n+r.bytes,0);}catch{return 0;}}
 function reconcile(folder,items){const keys=new Set(items.map(p=>key(folder,p))),rev=revision;const task=queue.catch(()=>{}).then(async()=>{if(rev!==revision)return;const rows=await inventory();if(rev!==revision)return;await tx('readwrite',(s,m)=>{for(const r of rows)if(r.folder===folder&&!keys.has(r.key)){s.delete(r.key);m.delete(r.key);}});}).catch(()=>{});queue=task;return task;}
-window.BildraumMedia={get,put,resize,clear,count,size,pinned,pin,reconcile};
+async function available(){try{return new Set((await inventory()).map(r=>r.key));}catch{return new Set();}}
+window.BildraumMedia={get,put,resize,clear,count,size,pinned,pin,reconcile,available,key};
 })();
