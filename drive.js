@@ -225,5 +225,17 @@ window.addEventListener('pagehide',()=>{if(ctx)persist(ctx);});
 function resume(){const c=ctx;if(!online(c)||document.hidden)return;for(const p of allPhotos){p.previewFailed=false;p.retryCount=0;}c.offlineBlocked=false;c.offlineCursor=0;c.offlineRetries=0;c.cloudRetry=0;if(!c.synced&&!c.busy)void sync(c);else{observe();scheduleFill(c);scheduleCloud(c);}}
 window.addEventListener('online',resume);navigator.connection?.addEventListener?.('change',()=>{if(ctx&&online(ctx)){pump();scheduleFill(ctx);scheduleCloud(ctx);}});
 window.addEventListener('focus',updateAccount);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateAccount();});
-window.BildraumDrive={open:openFolder,refresh,leave,observe,stopObserving,original,screen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
+// Home artwork uses a verified cached record, never the active-folder context.
+function canHomeScreen(rec,p){return !!(connected()&&navigator.onLine&&!slowConnection()&&rec?.driveAccount===account&&rec.id==='drive:'+account+':'+rec.driveId&&validId(rec.driveId)&&validId(p?.driveId)&&p.key===JSON.stringify(['drive:'+account+':'+p.driveId,0,0])&&Number(p.driveSize)>0&&Number(p.driveSize)<=32*1048576);}
+async function homeScreen(rec,p,signal){
+ if(!canHomeScreen(rec,p)||signal?.aborted)return null;
+ const owner=account,rev=cacheRevision,valid=()=>!signal?.aborted&&atHome&&!loading&&cacheRevision===rev&&connected()&&account===owner&&recentFolders.some(r=>r.id===rec.id);
+ try{const m=await request('files/'+p.driveId,{fields:'id,parents,version,modifiedTime,size,mimeType,trashed'},signal);
+ if(!valid()||m.trashed||!m.parents?.includes(rec.driveId)||!m.mimeType?.startsWith('image/')||!Number(m.size)||Number(m.size)>32*1048576||String(m.version||m.modifiedTime||'')+':'+String(m.size||'')!==p.driveVersion)return null;
+ const original=await request('files/'+p.driveId,{alt:'media'},signal,true);if(!valid()||!original.size||original.size>32*1048576)return null;
+ const blob=await window.BildraumMedia?.resize(original);if(!blob||!valid())return null;
+ await window.BildraumMedia.put(rec.id,p,blob);return valid()?blob:null;
+ }catch{return null;}
+}
+window.BildraumDrive={open:openFolder,refresh,leave,observe,stopObserving,original,screen,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
 })();
