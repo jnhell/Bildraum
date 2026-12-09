@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const marker='bildraum-metadata-v1', limit=12*1024*1024, wait=1800;
+const marker='bildraum-metadata-v1', groupMarker='bildraum-metadata-groups-v2', checkpointMarker='bildraum-metadata-checkpoint-v2', limit=12*1024*1024, wait=1800;
 let timer=0,running=false,again=false,retries=0,retryTimer=0,message='Tags und Bewertungen werden lokal gespeichert.', lastOwner='', lastError='';
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -20,6 +20,8 @@ function snapshot(owner){
   if(rec){out[key('folder',id)]={name:rec.name,driveId:rec.driveId};if(rec.prefs){const {sort,randomSeed,filter,threshold,orientation,dates,single,gap}=rec.prefs;out[key('prefs',id)]={sort,randomSeed,filter,threshold,orientation,dates,single,gap};}}
   if(!r)continue;
   for(const t of r.tags)out[key('tag',id,t.id)]=t.name;
+  for(const [order,g] of (r.tagGroups||[]).entries())out[key('group',id,g.id)]={name:g.name,order};
+  for(const [t,g] of Object.entries(r.tagGroupOf||{}))out[key('groupOf',id,t)]=g;
   for(const [k,ts] of Object.entries(r.images))for(const t of ts)out[key('assign',id,k,t)]=true;
   for(const [k,n] of Object.entries(r.ratingStates))out[key('rating',id,k)]=n;
   if(r.identity){for(const [k,v] of Object.entries(r.identity.aliases||{}))out[key('alias',id,k)]=v;for(const [k,v] of Object.entries(r.identity.hashes||{}))out[key('hash',id,k)]=v;}
@@ -35,6 +37,8 @@ function validEntry(k,v,owner){
  if(kind==='folder')return n===2&&(v===null||v&&typeof v.name==='string'&&v.name.length<=1024&&v.driveId===id.slice(prefix.length));
  if(kind==='prefs')return n===2&&(v===null||v&&typeof v==='object'&&!Array.isArray(v));
  if(kind==='tag')return n===3&&(v===null||typeof v==='string'&&!!normalTag(v));
+ if(kind==='group')return n===3&&(v===null||v&&typeof v.name==='string'&&!!normalTag(v.name)&&Number.isSafeInteger(v.order)&&v.order>=0);
+ if(kind==='groupOf')return n===3&&(v===null||typeof v==='string'&&v.length>0&&v.length<=4096);
  if(kind==='assign')return n===4&&validRatingKey(p[2])&&(v===null||v===true);
  if(kind==='rating')return n===3&&validRatingKey(p[2])&&(v===null||Number.isInteger(v)&&v>=0&&v<=5);
  if(kind==='alias')return n===3&&validRatingKey(p[2])&&(v===null||validRatingKey(v)&&v.startsWith('["bildraum:'));
@@ -61,13 +65,15 @@ function apply(owner,registers){
  for(const [k,e] of Object.entries(registers)){const [kind,id,a,b]=JSON.parse(k),v=e.v;if(kind==='direct'){direct[id]=v;continue;}if(!byFolder.has(id))byFolder.set(id,[]);byFolder.get(id).push([kind,a,b,v]);}
  for(const [k,v] of Object.entries(direct)){if(v===null)delete ratings[k];else ratings[k]=v;}
  for(const [id,rows] of byFolder){
-  const old=folderTags[metadataFolder(id)],r=cleanTagRecord(old),tagMap=new Map(r.tags.map(t=>[t.id,t.name])),assign=map();
+  const old=folderTags[metadataFolder(id)],r=cleanTagRecord(old),tagMap=new Map(r.tags.map(t=>[t.id,t.name])),groupMap=new Map(r.tagGroups.map((g,order)=>[g.id,{name:g.name,order}])),groupOf={...r.tagGroupOf},assign=map();
   for(const [k,ts] of Object.entries(r.images))assign[k]=new Set(ts);
   let rec=recentFolders.find(x=>x.id===id),folderChange=rows.find(x=>x[0]==='folder');
   if(folderChange){const v=folderChange[3];if(v===null){if(id!==currentFolderId)recentFolders=recentFolders.filter(x=>x.id!==id);}else if(!rec){rec={id,name:v.name,driveId:v.driveId,driveAccount:owner,handle:null,prefs:null,count:null};recentFolders.push(rec);}else rec.name=v.name;}
   for(const [kind,a,b,v] of rows){
    if(kind==='prefs'&&rec&&v){const p={};if(['newest','oldest','nameAsc','nameDesc','random'].includes(v.sort))p.sort=v.sort;if(Number.isInteger(v.randomSeed))p.randomSeed=v.randomSeed;if(['all','eq','min','max'].includes(v.filter))p.filter=v.filter;if(/^[0-5]$/.test(String(v.threshold)))p.threshold=String(v.threshold);if(['all','portrait','landscape'].includes(v.orientation))p.orientation=v.orientation;if(typeof v.dates==='boolean')p.dates=v.dates;if(typeof v.single==='boolean')p.single=v.single;if(Number.isFinite(v.gap))p.gap=Math.max(0,Math.min(48,v.gap));rec.prefs={...rec.prefs,...p};}
    if(kind==='tag'){if(v===null)tagMap.delete(a);else tagMap.set(a,v);}
+   if(kind==='group'){if(v===null)groupMap.delete(a);else groupMap.set(a,v);}
+   if(kind==='groupOf'){if(v===null)delete groupOf[a];else groupOf[a]=v;}
    if(kind==='assign'){if(!assign[a])assign[a]=new Set();if(v===null)assign[a].delete(b);else assign[a].add(b);}
    if(kind==='rating'){const ownReg=registers[key('rating',id,a)],directReg=registers[key('direct',a)];const value=directReg&&newer(directReg,ownReg)?directReg.v:v;if(value===null){delete r.ratingStates[a];delete ratings[a];}else{r.ratingStates[a]=value;if(value)ratings[a]=value;else delete ratings[a];}}
    if(kind==='alias'||kind==='hash'){r.identity ||= {aliases:map(),hashes:map()};const target=kind==='alias'?r.identity.aliases:r.identity.hashes;if(v===null)delete target[a];else target[a]=v;}
@@ -76,36 +82,47 @@ function apply(owner,registers){
   const names=new Map(),remap=new Map();r.tags=[];
   for(const [id,name] of [...tagMap].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)){const norm=normalTag(name).toLocaleLowerCase('de');if(names.has(norm))remap.set(id,names.get(norm));else{names.set(norm,id);r.tags.push({id,name:normalTag(name)});}}
   const valid=new Set(r.tags.map(t=>t.id));
+  const groupNames=new Map(),groupRemap=new Map();r.tagGroups=[];for(const [gid,g] of [...groupMap].sort((a,b)=>a[1].order-b[1].order||(a[0]<b[0]?-1:1))){const name=normalTag(g.name),norm=name.toLocaleLowerCase('de');if(groupNames.has(norm)){groupRemap.set(gid,groupNames.get(norm));continue;}groupNames.set(norm,gid);r.tagGroups.push({id:gid,name});}r.tagGroupOf=map();for(const [tid,gid] of Object.entries(groupOf)){const dest=remap.get(tid)||tid;if(valid.has(dest)&&groupMap.has(gid)&&(!r.tagGroupOf[dest]||dest===tid))r.tagGroupOf[dest]=groupRemap.get(gid)||gid;}
   // Keep the device's tag grouping when an equivalent ID is retired by reconciliation.
-  for(const t of old?.tags||[]){if(valid.has(t.id))continue;const dest=remap.get(t.id)||names.get(normalTag(t.name).toLocaleLowerCase('de')),group=r.tagGroupOf?.[t.id];if(dest&&group&&!r.tagGroupOf[dest])r.tagGroupOf[dest]=group;}
+  for(const t of old?.tags||[]){if(valid.has(t.id))continue;const dest=remap.get(t.id)||names.get(normalTag(t.name).toLocaleLowerCase('de')),group=groupRemap.get(groupOf[t.id])||groupOf[t.id];if(dest&&group&&!r.tagGroupOf[dest])r.tagGroupOf[dest]=group;}
   r.images=map();for(const [k,ts] of Object.entries(assign)){const a=[...new Set([...ts].map(t=>remap.get(t)||t).filter(t=>valid.has(t)))];if(a.length)r.images[k]=a;}
   r.include=r.include.map(t=>remap.get(t)||t).filter(t=>valid.has(t));r.exclude=r.exclude.map(t=>remap.get(t)||t).filter(t=>valid.has(t));r.updatedAt=Math.max(r.updatedAt,Date.now());
-  if(rows.some(x=>['tag','assign','rating','alias','hash'].includes(x[0])))folderTags[metadataFolder(id)]=cleanTagRecord(r);
+  if(rows.some(x=>['tag','assign','rating','alias','hash','group','groupOf'].includes(x[0])))folderTags[metadataFolder(id)]=cleanTagRecord(r);
  }
  saveRatings(false);persistTags(false);void persistRecents();renderRecents();if(!atHome&&!loading&&!active)applyFilter(false);if(active)updateRatingPanel();if(!$('filterPanel').hidden)renderTagSettings();
 }
 function session(owner){const s=window.BildraumDrive?.syncSession();if(!s||s.owner!==owner||!s.canAppData||!navigator.onLine)throw Error('Verbindung erneuern');return s;}
-async function req(owner,path,params={},options={}){session(owner);const r=await window.BildraumDrive.syncRequest(path,params,undefined,false,options);session(owner);return r;}
-async function list(owner){let pageToken='',files=[];do{const r=await req(owner,'files',{spaces:'appDataFolder',q:"appProperties has { key='bildraumSync' and value='"+marker+"' }",fields:'nextPageToken,files(id,size,appProperties)',pageSize:1000,...(pageToken?{pageToken}:{})});files.push(...(r.files||[]));pageToken=r.nextPageToken||'';}while(pageToken);return files;}
-async function upload(owner,entries,eventId){
- const payload=JSON.stringify({format:marker,owner,entries});if(new Blob([payload]).size>limit)throw Error('Änderungspaket zu groß');
- const boundary='bildraum_'+crypto.randomUUID().replaceAll('-',''),meta={name:'bildraum-sync-'+eventId+'.json',parents:['appDataFolder'],mimeType:'application/json',appProperties:{bildraumSync:marker,event:eventId}};
- const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(meta),'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n',payload,'\r\n--'+boundary+'--\r\n']);
- await req(owner,'https://www.googleapis.com/upload/drive/v3/files',{uploadType:'multipart',fields:'id'},{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
+async function req(owner,path,params={},options={}){session(owner);const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);try{const r=await window.BildraumDrive.syncRequest(path,params,controller.signal,false,options);session(owner);return r;}catch(e){if(controller.signal.aborted)throw Error('Zeitlimit beim Drive-Abgleich erreicht.');throw e;}finally{clearTimeout(timer);}}
+async function list(owner){let pageToken='',files=[];const q=[marker,groupMarker,checkpointMarker].map(m=>"appProperties has { key='bildraumSync' and value='"+m+"' }").join(' or ');do{const r=await req(owner,'files',{spaces:'appDataFolder',q,fields:'nextPageToken,files(id,size,createdTime,appProperties)',pageSize:1000,...(pageToken?{pageToken}:{})});files.push(...(r.files||[]));pageToken=r.nextPageToken||'';}while(pageToken);return files;}
+async function upload(owner,entries,eventId,format=marker,covered=[]){
+ const payload=JSON.stringify({format,owner,entries,...(format===checkpointMarker?{covered}:{})});if(new Blob([payload]).size>limit)throw Error('Änderungspaket zu groß');
+ const boundary='bildraum_'+crypto.randomUUID().replaceAll('-',''),meta={name:'bildraum-sync-'+eventId+'.json',parents:['appDataFolder'],mimeType:'application/json',appProperties:{bildraumSync:format,event:eventId}};
+ const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(meta),'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',payload,'\r\n--'+boundary+'--\r\n']);
+ const result=await req(owner,'https://www.googleapis.com/upload/drive/v3/files',{uploadType:'multipart',fields:'id'},{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});return result?.id;
+}
+const isFileId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,200}$/.test(id);
+function isGroupEntry(k){return ['group','groupOf'].includes(JSON.parse(k)[0]);}
+async function sendChanges(owner,entries,eventId,registers,seen){for(const [format,group] of [[marker,false],[groupMarker,true]]){const part=Object.fromEntries(Object.entries(entries).filter(([k])=>isGroupEntry(k)===group));if(!Object.keys(part).length)continue;const id=await upload(owner,part,eventId+(group?'-g':''),format);merge(registers,part,owner);if(isFileId(id))seen.add(id);}}
+async function readPacket(owner,f,format){if(!isFileId(f.id)||Number(f.size)>limit)throw Error('Synchronisationsdatei nicht lesbar');const p=await req(owner,'files/'+f.id,{alt:'media'});if(p?.format!==format||p.owner!==owner||!p.entries||Array.isArray(p.entries))throw Error('Ungültige Synchronisationsdaten');return p;}
+async function readCloud(owner,registers,seen,files){
+ const checkpoints=files.filter(f=>f.appProperties?.bildraumSync===checkpointMarker).sort((a,b)=>(b.createdTime||'').localeCompare(a.createdTime||'')||b.id.localeCompare(a.id));let covered=new Set();
+ const latest=checkpoints[0];if(latest){try{say('Aktueller Metadatenstand wird geladen …');const p=await readPacket(owner,latest,checkpointMarker);if(!Array.isArray(p.covered)||!p.covered.every(isFileId))throw Error('Ungültiger Datenstand');const validated=merge(map(),p.entries,owner);merge(registers,validated,owner);covered=new Set(p.covered);for(const id of covered)seen.add(id);}catch(e){console.warn('Bildraum checkpoint fallback:',e);}}
+ const pending=files.filter(f=>[marker,groupMarker].includes(f.appProperties?.bildraumSync)&&!seen.has(f.id));let done=0;
+ for(let i=0;i<pending.length;i+=4){say('Metadaten laden · '+done+' / '+pending.length+' Änderungspakete');const batch=pending.slice(i,i+4),packets=await Promise.all(batch.map(f=>readPacket(owner,f,f.appProperties.bildraumSync)));for(let j=0;j<batch.length;j++){merge(registers,packets[j].entries,owner);seen.add(batch[j].id);done++;}}
+ return {covered,hasCheckpoint:!!latest&&covered.size>0};
 }
 async function run(owner){
  await Promise.all([storageReady,tagsReady,recentReady]);session(owner);
  const state=await store(owner)||{base:null,registers:map(),seen:[],clock:0};
  const registers=map();merge(registers,state.registers,owner);
- const initial=snapshot(owner),seen=new Set(state.seen||[]),files=await list(owner);
- for(const f of files){if(seen.has(f.id))continue;if(!/^[A-Za-z0-9_-]{1,200}$/.test(f.id)||Number(f.size)>limit)throw Error('Synchronisationsdatei nicht lesbar');const p=await req(owner,'files/'+f.id,{alt:'media'});if(p?.format!==marker||p.owner!==owner||!p.entries||Array.isArray(p.entries))throw Error('Ungültige Synchronisationsdatei');merge(registers,p.entries,owner);seen.add(f.id);}
+ const initial=snapshot(owner),seen=new Set(state.seen||[]);say('Synchronisationsdateien werden gesucht …');const files=await list(owner);const cloud=await readCloud(owner,registers,seen,files);
  session(owner);
  const now=snapshot(owner),id=device+'-'+crypto.randomUUID(),maxTime=Object.values(registers).reduce((n,e)=>Math.max(n,e.t),state.clock||0),stamp=Math.max(Date.now(),maxTime+1);
  // First import is additive: never infer deletions from a device with no prior baseline.
  const seed=state.base===null?changes(map(),initial,0,id):changes(state.base,initial,stamp,id);
  const edits=changes(initial,now,stamp,id);Object.assign(seed,edits);
- if(Object.keys(seed).length){await upload(owner,seed,id);merge(registers,seed,owner);}
- session(owner);const cleanupId=device+'-'+crypto.randomUUID(),cleanup=normalizeDuplicates(owner,registers,stamp+1,cleanupId);if(Object.keys(cleanup).length){await upload(owner,cleanup,cleanupId);merge(registers,cleanup,owner);}
+ if(Object.keys(seed).length){say('Lokale Änderungen werden gesichert …');await sendChanges(owner,seed,id,registers,seen);}
+ session(owner);const cleanupId=device+'-'+crypto.randomUUID(),cleanup=normalizeDuplicates(owner,registers,stamp+1,cleanupId);if(Object.keys(cleanup).length)await sendChanges(owner,cleanup,cleanupId,registers,seen);
  session(owner);
  // Capture any edits made while the network request was running; retry instead of overwriting.
  if(!equal(now,snapshot(owner))){again=true;return;}
@@ -113,18 +130,19 @@ async function run(owner){
  // Preserve the first pre-sync state, rather than overwriting the recovery copy each cycle.
  if(state.base===null&&Object.keys(prior).length&&!await store(owner+':recovery'))await store(owner+':recovery',{at:Date.now(),data:prior});
  session(owner);if(!equal(now,snapshot(owner))){again=true;return;}
- const remoteChanged=Object.entries(registers).some(([k,e])=>!equal(state.registers?.[k],e)&& (e.v===null?own(now,k):!equal(now[k],e.v)));
+ say('Metadaten werden übernommen …');const remoteChanged=Object.entries(registers).some(([k,e])=>e.v===null?own(now,k):!equal(now[k],e.v));
  if(remoteChanged)apply(owner,registers);
  const base=snapshot(owner);
  await Promise.all([saveQueue.catch(()=>{}),tagQueue.catch(()=>{}),recentQueue.catch(()=>{})]);
  if(storageType==='none'||tagWriteFailed)throw Error('Lokaler Speicher nicht verfügbar');
  await store(owner,{base,registers,seen:[...seen],clock:stamp+1});
+ const uncovered=[...seen].filter(x=>!cloud.covered.has(x)).length;if(Object.keys(registers).length&&seen.size&&(!cloud.hasCheckpoint||uncovered>=20)){say('Aktueller Metadatenstand wird gesichert …');try{await upload(owner,registers,device+'-'+crypto.randomUUID(),checkpointMarker,[...seen]);}catch(e){console.warn('Bildraum checkpoint not saved:',e);}}
  retries=0;lastError='';clearTimeout(retryTimer);say('Alles synchronisiert · '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));
 }
 async function sync(){
  if(running){again=true;return;}const s=window.BildraumDrive?.syncSession();if(!s||!s.canAppData||!navigator.onLine){say(status());return;}
  lastOwner=s.owner;running=true;say('Wird synchronisiert …');
- try{if(navigator.locks?.request)await navigator.locks.request('bildraum-sync-'+s.owner,()=>run(s.owner));else await run(s.owner);}
+ try{if(navigator.locks?.request)await navigator.locks.request('bildraum-sync-'+s.owner,{ifAvailable:true},lock=>{if(!lock)throw Error('Abgleich läuft in einem anderen Fenster.');return run(s.owner);});else await run(s.owner);}
  catch(e){lastError=String(e?.message||'Unbekannter Fehler').slice(0,180);say('Lokal gespeichert · Synchronisation ausstehend.');console.warn('Bildraum sync:',e);if(navigator.onLine&&window.BildraumDrive?.syncSession()?.canAppData&&!document.hidden){clearTimeout(retryTimer);retries++;retryTimer=setTimeout(()=>schedule(0),Math.min(60000,3000*2**Math.min(retries,5)));}}
  finally{running=false;render();if(again){again=false;schedule();}}
 }
