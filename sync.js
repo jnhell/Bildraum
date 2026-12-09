@@ -7,7 +7,7 @@ const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const map=()=>Object.create(null);
 const key=(...parts)=>JSON.stringify(parts);
 const device=(()=>{try{let d=localStorage.getItem('bildraum.sync.device.v1');if(!d){d=crypto.randomUUID();localStorage.setItem('bildraum.sync.device.v1',d);}return d;}catch{return crypto.randomUUID();}})();
-const dbReady=new Promise((resolve,reject)=>{const r=indexedDB.open('bildraum-sync-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('accounts');r.onsuccess=()=>resolve(r.result);r.onerror=r.onblocked=()=>reject(Error('Lokaler Synchronisationsspeicher nicht verfügbar'));});dbReady.catch(()=>{});
+const dbReady=new Promise((resolve,reject)=>{const r=indexedDB.open('bildraum-sync-v1',1),timer=setTimeout(()=>reject(Error('Lokaler Synchronisationsspeicher antwortet nicht.')),15000);r.onupgradeneeded=()=>r.result.createObjectStore('accounts');r.onsuccess=()=>{clearTimeout(timer);resolve(r.result);};r.onerror=r.onblocked=()=>{clearTimeout(timer);reject(Error('Lokaler Synchronisationsspeicher nicht verfügbar'));};});dbReady.catch(()=>{});
 async function store(owner,value){const db=await dbReady;return new Promise((resolve,reject)=>{const tx=db.transaction('accounts',value===undefined?'readonly':'readwrite'),s=tx.objectStore('accounts'),r=value===undefined?s.get(owner):s.put(value,owner);tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(tx.error||Error('Synchronisationsspeicher nicht verfügbar'));});}
 function status(){const session=window.BildraumDrive?.syncSession();if(!navigator.onLine)return 'Offline · Änderungen bleiben lokal gespeichert.';if(!session)return lastOwner?'Lokal gespeichert · bei Verbindung wird synchronisiert.':'Tags und Bewertungen werden lokal gespeichert.';if(!session.canAppData)return 'Automatische Sicherung erlauben · bisher lokal gespeichert.';return message;}
 function render(){const el=$('syncNavStatus'),text=status(),session=window.BildraumDrive?.syncSession();$('accountStorageNote').textContent=text;const manual=$('syncNow');if(manual){manual.disabled=running||!session?.canAppData||!navigator.onLine;manual.textContent=running?'Wird synchronisiert …':'Jetzt synchronisieren';}const detail=$('syncDetail');if(detail){detail.textContent=lastError;detail.hidden=!lastError;}if(el){const known=!!session||recentFolders.some(r=>r.driveId);el.hidden=!known;el.textContent=!navigator.onLine?'Offline · lokal gespeichert':running?'Synchronisiere …':text.startsWith('Alles synchronisiert')?'Synchronisiert':!session?'Lokal · Drive getrennt':!session.canAppData?'Lokal gespeichert':text.startsWith('Lokal gespeichert')?'Abgleich ausstehend':'Lokal gespeichert';el.title=text;}}
@@ -55,7 +55,9 @@ function normalizeDuplicates(owner,registers,stamp,eventId){
  for(const [k,e] of Object.entries(registers)){const [kind,folder,id]=JSON.parse(k);if(kind!=='tag'||!folder.startsWith(prefix)||e.v===null)continue;const norm=key(folder,normalTag(e.v).toLocaleLowerCase('de'));if(!byName.has(norm))byName.set(norm,[]);byName.get(norm).push(id);}
  for(const [k,ids] of byName){if(ids.length<2)continue;const [folder]=JSON.parse(k);ids.sort((a,b)=>a<b?-1:a>b?1:0);const canonical=ids[0];for(const id of ids){remaps.set(key(folder,id),canonical);if(id!==canonical)out[key('tag',folder,id)]={v:null,t:stamp,id:eventId};}}
  if(!remaps.size)return out;
- const best=new Map();
+ const best=new Map(),bestGroup=new Map();
+ for(const [k,e] of Object.entries(registers)){const [kind,folder,tag]=JSON.parse(k);if(kind!=='groupOf')continue;const canonical=remaps.get(key(folder,tag));if(!canonical)continue;const target=key('groupOf',folder,canonical);if(newer(e,bestGroup.get(target)))bestGroup.set(target,e);if(tag!==canonical&&e.v!==null)out[k]={v:null,t:stamp,id:eventId};}
+ for(const [k,e] of bestGroup){if((registers[k]?.v??null)!==e.v)out[k]={v:e.v,t:stamp,id:eventId};}
  for(const [k,e] of Object.entries(registers)){const [kind,folder,photo,tag]=JSON.parse(k);if(kind!=='assign')continue;const canonical=remaps.get(key(folder,tag));if(!canonical)continue;const target=key('assign',folder,photo,canonical);if(newer(e,best.get(target)))best.set(target,e);if(tag!==canonical&&e.v!==null)out[k]={v:null,t:stamp,id:eventId};}
  for(const [k,e] of best){const current=registers[k];if((current?.v??null)!==e.v)out[k]={v:e.v,t:stamp,id:eventId};}
  return out;
@@ -84,7 +86,7 @@ function apply(owner,registers){
   const valid=new Set(r.tags.map(t=>t.id));
   const groupNames=new Map(),groupRemap=new Map();r.tagGroups=[];for(const [gid,g] of [...groupMap].sort((a,b)=>a[1].order-b[1].order||(a[0]<b[0]?-1:1))){const name=normalTag(g.name),norm=name.toLocaleLowerCase('de');if(groupNames.has(norm)){groupRemap.set(gid,groupNames.get(norm));continue;}groupNames.set(norm,gid);r.tagGroups.push({id:gid,name});}r.tagGroupOf=map();for(const [tid,gid] of Object.entries(groupOf)){const dest=remap.get(tid)||tid;if(valid.has(dest)&&groupMap.has(gid)&&(!r.tagGroupOf[dest]||dest===tid))r.tagGroupOf[dest]=groupRemap.get(gid)||gid;}
   // Keep the device's tag grouping when an equivalent ID is retired by reconciliation.
-  for(const t of old?.tags||[]){if(valid.has(t.id))continue;const dest=remap.get(t.id)||names.get(normalTag(t.name).toLocaleLowerCase('de')),group=groupRemap.get(groupOf[t.id])||groupOf[t.id];if(dest&&group&&!r.tagGroupOf[dest])r.tagGroupOf[dest]=group;}
+  for(const t of old?.tags||[]){if(valid.has(t.id))continue;const dest=remap.get(t.id)||names.get(normalTag(t.name).toLocaleLowerCase('de')),group=groupRemap.get(groupOf[t.id])||groupOf[t.id];if(dest&&group&&groupMap.has(group)&&!r.tagGroupOf[dest])r.tagGroupOf[dest]=group;}
   r.images=map();for(const [k,ts] of Object.entries(assign)){const a=[...new Set([...ts].map(t=>remap.get(t)||t).filter(t=>valid.has(t)))];if(a.length)r.images[k]=a;}
   r.include=r.include.map(t=>remap.get(t)||t).filter(t=>valid.has(t));r.exclude=r.exclude.map(t=>remap.get(t)||t).filter(t=>valid.has(t));r.updatedAt=Math.max(r.updatedAt,Date.now());
   if(rows.some(x=>['tag','assign','rating','alias','hash','group','groupOf'].includes(x[0])))folderTags[metadataFolder(id)]=cleanTagRecord(r);
@@ -104,18 +106,18 @@ const isFileId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,200}$/.test(id);
 function isGroupEntry(k){return ['group','groupOf'].includes(JSON.parse(k)[0]);}
 async function sendChanges(owner,entries,eventId,registers,seen){for(const [format,group] of [[marker,false],[groupMarker,true]]){const part=Object.fromEntries(Object.entries(entries).filter(([k])=>isGroupEntry(k)===group));if(!Object.keys(part).length)continue;const id=await upload(owner,part,eventId+(group?'-g':''),format);merge(registers,part,owner);if(isFileId(id))seen.add(id);}}
 async function readPacket(owner,f,format){if(!isFileId(f.id)||Number(f.size)>limit)throw Error('Synchronisationsdatei nicht lesbar');const p=await req(owner,'files/'+f.id,{alt:'media'});if(p?.format!==format||p.owner!==owner||!p.entries||Array.isArray(p.entries))throw Error('Ungültige Synchronisationsdaten');return p;}
-async function readCloud(owner,registers,seen,files){
+async function readCloud(owner,registers,seen,files,priorCheckpoint){
  const checkpoints=files.filter(f=>f.appProperties?.bildraumSync===checkpointMarker).sort((a,b)=>(b.createdTime||'').localeCompare(a.createdTime||'')||b.id.localeCompare(a.id));let covered=new Set();
- const latest=checkpoints[0];if(latest){try{say('Aktueller Metadatenstand wird geladen …');const p=await readPacket(owner,latest,checkpointMarker);if(!Array.isArray(p.covered)||!p.covered.every(isFileId))throw Error('Ungültiger Datenstand');const validated=merge(map(),p.entries,owner);merge(registers,validated,owner);covered=new Set(p.covered);for(const id of covered)seen.add(id);}catch(e){console.warn('Bildraum checkpoint fallback:',e);}}
+ const latest=checkpoints[0];let checkpointId='';if(latest&&priorCheckpoint?.id===latest.id&&Array.isArray(priorCheckpoint.covered)&&priorCheckpoint.covered.every(id=>seen.has(id))){covered=new Set(priorCheckpoint.covered);checkpointId=latest.id;}else if(latest){try{say('Aktueller Metadatenstand wird geladen …');const p=await readPacket(owner,latest,checkpointMarker);if(!Array.isArray(p.covered)||!p.covered.every(isFileId))throw Error('Ungültiger Datenstand');const validated=merge(map(),p.entries,owner);merge(registers,validated,owner);covered=new Set(p.covered);for(const id of covered)seen.add(id);checkpointId=latest.id;}catch(e){console.warn('Bildraum checkpoint fallback:',e);}}
  const pending=files.filter(f=>[marker,groupMarker].includes(f.appProperties?.bildraumSync)&&!seen.has(f.id));let done=0;
  for(let i=0;i<pending.length;i+=4){say('Metadaten laden · '+done+' / '+pending.length+' Änderungspakete');const batch=pending.slice(i,i+4),packets=await Promise.all(batch.map(f=>readPacket(owner,f,f.appProperties.bildraumSync)));for(let j=0;j<batch.length;j++){merge(registers,packets[j].entries,owner);seen.add(batch[j].id);done++;}}
- return {covered,hasCheckpoint:!!latest&&covered.size>0};
+ return {covered,hasCheckpoint:!!checkpointId,checkpointId};
 }
 async function run(owner){
  await Promise.all([storageReady,tagsReady,recentReady]);session(owner);
  const state=await store(owner)||{base:null,registers:map(),seen:[],clock:0};
  const registers=map();merge(registers,state.registers,owner);
- const initial=snapshot(owner),seen=new Set(state.seen||[]);say('Synchronisationsdateien werden gesucht …');const files=await list(owner);const cloud=await readCloud(owner,registers,seen,files);
+ const initial=snapshot(owner),seen=new Set(state.seen||[]);say('Synchronisationsdateien werden gesucht …');const files=await list(owner);const cloud=await readCloud(owner,registers,seen,files,state.checkpoint);
  session(owner);
  const now=snapshot(owner),id=device+'-'+crypto.randomUUID(),maxTime=Object.values(registers).reduce((n,e)=>Math.max(n,e.t),state.clock||0),stamp=Math.max(Date.now(),maxTime+1);
  // First import is additive: never infer deletions from a device with no prior baseline.
@@ -135,7 +137,7 @@ async function run(owner){
  const base=snapshot(owner);
  await Promise.all([saveQueue.catch(()=>{}),tagQueue.catch(()=>{}),recentQueue.catch(()=>{})]);
  if(storageType==='none'||tagWriteFailed)throw Error('Lokaler Speicher nicht verfügbar');
- await store(owner,{base,registers,seen:[...seen],clock:stamp+1});
+ await store(owner,{base,registers,seen:[...seen],clock:stamp+1,checkpoint:{id:cloud.checkpointId,covered:[...cloud.covered]}});
  const uncovered=[...seen].filter(x=>!cloud.covered.has(x)).length;if(Object.keys(registers).length&&seen.size&&(!cloud.hasCheckpoint||uncovered>=20)){say('Aktueller Metadatenstand wird gesichert …');try{await upload(owner,registers,device+'-'+crypto.randomUUID(),checkpointMarker,[...seen]);}catch(e){console.warn('Bildraum checkpoint not saved:',e);}}
  retries=0;lastError='';clearTimeout(retryTimer);say('Alles synchronisiert · '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));
 }
