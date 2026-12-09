@@ -49,7 +49,7 @@ function changes(before,after,stamp,id){const out=map();for(const k of new Set([
 function normalizeDuplicates(owner,registers,stamp,eventId){
  const byName=new Map(),remaps=new Map(),out=map(),prefix='drive:'+owner+':';
  for(const [k,e] of Object.entries(registers)){const [kind,folder,id]=JSON.parse(k);if(kind!=='tag'||!folder.startsWith(prefix)||e.v===null)continue;const norm=key(folder,normalTag(e.v).toLocaleLowerCase('de'));if(!byName.has(norm))byName.set(norm,[]);byName.get(norm).push(id);}
- for(const [k,ids] of byName){if(ids.length<2)continue;const [folder]=JSON.parse(k);ids.sort((a,b)=>a.localeCompare(b));const canonical=ids[0];for(const id of ids){remaps.set(key(folder,id),canonical);if(id!==canonical)out[key('tag',folder,id)]={v:null,t:stamp,id:eventId};}}
+ for(const [k,ids] of byName){if(ids.length<2)continue;const [folder]=JSON.parse(k);ids.sort((a,b)=>a<b?-1:a>b?1:0);const canonical=ids[0];for(const id of ids){remaps.set(key(folder,id),canonical);if(id!==canonical)out[key('tag',folder,id)]={v:null,t:stamp,id:eventId};}}
  if(!remaps.size)return out;
  const best=new Map();
  for(const [k,e] of Object.entries(registers)){const [kind,folder,photo,tag]=JSON.parse(k);if(kind!=='assign')continue;const canonical=remaps.get(key(folder,tag));if(!canonical)continue;const target=key('assign',folder,photo,canonical);if(newer(e,best.get(target)))best.set(target,e);if(tag!==canonical&&e.v!==null)out[k]={v:null,t:stamp,id:eventId};}
@@ -74,8 +74,11 @@ function apply(owner,registers){
   }
   // Coalesce independently created tags of the same name without losing their assignments.
   const names=new Map(),remap=new Map();r.tags=[];
-  for(const [id,name] of [...tagMap].sort((a,b)=>a[0].localeCompare(b[0]))){const norm=normalTag(name).toLocaleLowerCase('de');if(names.has(norm))remap.set(id,names.get(norm));else{names.set(norm,id);r.tags.push({id,name:normalTag(name)});}}
-  const valid=new Set(r.tags.map(t=>t.id));r.images=map();for(const [k,ts] of Object.entries(assign)){const a=[...new Set([...ts].map(t=>remap.get(t)||t).filter(t=>valid.has(t)))];if(a.length)r.images[k]=a;}
+  for(const [id,name] of [...tagMap].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)){const norm=normalTag(name).toLocaleLowerCase('de');if(names.has(norm))remap.set(id,names.get(norm));else{names.set(norm,id);r.tags.push({id,name:normalTag(name)});}}
+  const valid=new Set(r.tags.map(t=>t.id));
+  // Keep the device's tag grouping when an equivalent ID is retired by reconciliation.
+  for(const t of old?.tags||[]){if(valid.has(t.id))continue;const dest=remap.get(t.id)||names.get(normalTag(t.name).toLocaleLowerCase('de')),group=r.tagGroupOf?.[t.id];if(dest&&group&&!r.tagGroupOf[dest])r.tagGroupOf[dest]=group;}
+  r.images=map();for(const [k,ts] of Object.entries(assign)){const a=[...new Set([...ts].map(t=>remap.get(t)||t).filter(t=>valid.has(t)))];if(a.length)r.images[k]=a;}
   r.include=r.include.map(t=>remap.get(t)||t).filter(t=>valid.has(t));r.exclude=r.exclude.map(t=>remap.get(t)||t).filter(t=>valid.has(t));r.updatedAt=Math.max(r.updatedAt,Date.now());
   if(rows.some(x=>['tag','assign','rating','alias','hash'].includes(x[0])))folderTags[metadataFolder(id)]=cleanTagRecord(r);
  }
