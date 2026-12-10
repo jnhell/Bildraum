@@ -227,7 +227,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopObserv
 window.addEventListener('pagehide',()=>{if(ctx)persist(ctx);});
 function resume(){const c=ctx;if(!online(c)||document.hidden)return;for(const p of allPhotos){p.previewFailed=false;p.retryCount=0;}c.offlineBlocked=false;c.offlineCursor=0;c.offlineRetries=0;c.cloudRetry=0;if(!c.synced&&!c.busy)void sync(c);else{observe();scheduleFill(c);scheduleCloud(c);}}
 window.addEventListener('online',resume);navigator.connection?.addEventListener?.('change',()=>{if(ctx&&online(ctx)){pump();scheduleFill(ctx);scheduleCloud(ctx);}});
-void recentReady.then(()=>{if(rememberedOwner&&navigator.onLine)void loadGIS().catch(()=>{});});
 window.addEventListener('focus',updateAccount);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateAccount();});
 // Home artwork uses a verified cached record, never the active-folder context.
 function canHomeScreen(rec,p){return !!(connected()&&navigator.onLine&&!slowConnection()&&rec?.driveAccount===account&&rec.id==='drive:'+account+':'+rec.driveId&&validId(rec.driveId)&&validId(p?.driveId)&&p.key===JSON.stringify(['drive:'+account+':'+p.driveId,0,0])&&Number(p.driveSize)>0&&Number(p.driveSize)<=32*1048576);}
