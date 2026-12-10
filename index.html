@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-theme="photo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' blob: data:; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'"><meta name="bildraum-version" content="7.6.6"><meta name="description" content="Deine Bilder. Sonst nichts."><link rel="manifest" href="./manifest.json"><link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png"><title>Bildraum 7.6.6</title>
+<html lang="de" data-theme="photo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' blob: data:; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'"><meta name="bildraum-version" content="7.6.7"><meta name="description" content="Deine Bilder. Sonst nichts."><link rel="manifest" href="./manifest.json"><link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png"><title>Bildraum 7.6.7</title>
 <style>
 @font-face{font-family:Barlow;src:url("./fonts/barlow-Light.woff2") format("woff2");font-weight:300;font-style:normal;font-display:swap}
 @font-face{font-family:Barlow;src:url("./fonts/barlow-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
@@ -319,7 +319,6 @@ body.settings-open #gridProgress{display:none!important}
 #gridTools.tools-visible{transform:translateY(0);visibility:visible;pointer-events:auto;transition:transform var(--menu-motion),visibility 0s}
 #gridToolsRow button{min-width:48px;min-height:44px;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;color:#eee}
 #gridToolsRow button[aria-expanded=true]{background:#ffffff19}#gridToolsRow svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#gridTools #gridBackTop{margin-left:auto}#gridToolCount{font-size:12px;font-variant-numeric:tabular-nums}
 body.home #gridTools,body.viewing #gridTools,body.settings-open #gridTools{visibility:hidden!important;pointer-events:none!important}
 @media(prefers-reduced-motion:reduce){#ratingPanel,#viewer.active #ratingPanel[hidden],#gridTools,#gridTools.tools-visible{transition:none}}
 /* 5.9.6.1 — continuous toolbar surface and quiet save feedback. */
@@ -603,8 +602,8 @@ header#navigation #homeVersion{margin-right:auto;width:auto;min-width:44px;min-h
 #detailDestinations button{display:flex;align-items:center;gap:10px;padding:0 12px;min-height:44px;text-align:left;border-radius:10px}
 #detailDestinations button:first-child{background:#ffffff13}
 #albumSpectrum{margin:0 var(--album-inset);width:calc(100% - 2 * var(--album-inset));max-width:560px}
-#albumSpectrum .spectrum-teasers{display:flex;gap:6px;padding:0 10px 10px}
-#albumSpectrum .spectrum-teasers img{flex:1;min-width:0;width:0;height:clamp(72px,20vw,112px);object-fit:cover;border-radius:8px}
+#albumSpectrum .spectrum-teasers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0 10px 10px}
+#albumSpectrum .spectrum-teasers img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:8px}
 #albumSpectrum .album-card-copy{display:flex;align-items:center;justify-content:space-between}
 #albumSpectrum svg,#spectrumBack svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 #spectrumExplorer{position:sticky;z-index:5;top:0;padding:calc(6px + env(safe-area-inset-top,0px)) clamp(12px,4vw,36px) 10px;background:#101012f5;border-bottom:1px solid #ffffff15}
@@ -652,14 +651,39 @@ input[type=checkbox]:disabled{opacity:.5}
 #albumTimes .album-card{width:100%;height:100%}
 .time-card-edit{position:absolute;right:5px;top:4px;color:#ddd}
 .album-time-card .album-card-copy{padding-right:46px}
-.album-time-card .album-card-art img{height:clamp(100px,28vw,170px);object-fit:cover}
+.album-time-card .album-card-art img{width:100%;height:auto;aspect-ratio:1;object-fit:cover}
 #timeCollectionDialog{width:min(92vw,460px)}
 #timeCollectionForm{display:grid;gap:12px}
 #timeCollectionForm label{display:grid;gap:4px}
 #timeCollectionForm input{display:block;font-size:16px;user-select:text;-webkit-user-select:text}
 #timeCollectionForm button[type=submit]{background:#f1f1f2;color:#151518;border-radius:20px}
+#gridToolsRow .grid-filter-icon,#gridFilterRail .grid-filter-icon{flex:0 1 44px;min-width:0;width:44px;padding:0}
+#gridFilterRail [data-grid-filter="sort"],#gridToolsRow [data-grid-filter="sort"]{margin-left:auto}
+.grid-filter-choices{display:grid;gap:8px;padding:4px 12px 12px}
+.grid-filter-choices .tag-chips{gap:4px}
+.grid-filter-choices .tag-chip{min-height:34px;padding:3px 9px}
+.grid-filter-choices select{font:inherit;color:#eee;background:#252529;border:1px solid #ffffff30;border-radius:9px;padding:7px;min-height:38px;max-width:100%}
+.grid-filter-reset:disabled{opacity:.28}
+#gridBackTop{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(var(--header-height,56px) + 10px);z-index:106;display:grid;place-items:center;width:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid var(--glass-edge);background:var(--glass-dark);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity 220ms ease,visibility 0s 220ms}
+#gridBackTop.is-visible{opacity:1;visibility:visible;pointer-events:auto;transition:opacity 220ms ease,visibility 0s}
+body.viewing #gridBackTop,body.settings-open #gridBackTop{visibility:hidden!important;pointer-events:none}
+#gridBackTop svg,.time-card-edit svg,#gridTimeEdit svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#gridTimePanel .time-select-row{display:flex;align-items:center;gap:5px}
+#gridTimeEdit{width:40px;min-height:40px;padding:0;flex:none;border-radius:9px;display:grid;place-items:center;background:#ffffff0b}
+#timeTimeline{margin:0;min-width:0;border:1px solid #ffffff22;border-radius:12px;padding:9px}
+#timeTimeline legend{padding:0 4px;color:#ddd}
+.time-chart{position:relative;height:66px;background:#17171b;border-radius:6px;overflow:hidden}
+#timeChartRange{position:absolute;inset-block:0;left:var(--time-from,0%);right:calc(100% - var(--time-to,100%));background:#f8cc6b27;border-inline:1px solid #f8cc6b}
+#timeChartBars{position:absolute;inset:5px 3px 0;display:grid;grid-template-columns:repeat(48,minmax(0,1fr));align-items:end;gap:1px;pointer-events:none}
+#timeChartBars span{height:var(--amount);background:#8d8d96;border-radius:1px 1px 0 0}
+#timeChartBars span.in-range{background:#ffcf74}
+.time-axis{display:flex;justify-content:space-between;font-size:12px;color:#aaa;margin:4px 0}
+#timeCollectionForm .time-range-handle{display:grid;grid-template-columns:52px minmax(0,1fr) 44px;align-items:center;gap:6px}
+#timeCollectionForm .time-range-handle input{padding:0;min-height:30px;accent-color:#ffcf74}
+.time-range-handle output{font-variant-numeric:tabular-nums;text-align:right}
+@media(prefers-reduced-motion:reduce){#gridBackTop,#gridBackTop.is-visible{transition:none}}
 </style></head><body><div id="homeArtwork" aria-hidden="true"><img id="homeHero" alt="" decoding="async"><div id="homeTitleVeil"></div></div>
-<header id="navigation" aria-label="Navigation" hidden><button id="homeVersion" type="button" hidden aria-label="Version 7.6.6">7.6.6</button><button id="folderBtn" aria-label="Startseite" title="Startseite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></button><button id="viewSwitch" aria-label="Detailansicht öffnen" title="Detailansicht öffnen" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m7 16 4-5 3 3 2-2 4 5"/><circle cx="9" cy="8" r="1"/></svg></button><button id="refresh" aria-label="Ordner aktualisieren" title="Ordner aktualisieren" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.1 7a8 8 0 0 1 13-2l1.9 2M4 17l1.9 2a8 8 0 0 0 13-2"/></svg></button><div id="navCenter"><span id="count" aria-live="polite"></span><span id="syncNavStatus" role="status" hidden></span><span id="driveCacheProgress" hidden></span><div id="gridProgress" role="status" hidden><span id="gridProgressCompact"></span><span id="gridProgressText"></span></div></div><button id="navFullscreen" aria-label="Browser-Vollbild aktivieren" title="Browser-Vollbild aktivieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg></button><button id="filterBtn" aria-label="Einstellungen" title="Einstellungen" aria-expanded="false" aria-controls="filterPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="#080808"/><circle cx="16" cy="12" r="2" fill="#080808"/><circle cx="10" cy="18" r="2" fill="#080808"/></svg></button></header><div id="detailDestinations" role="group" aria-label="Ansicht wechseln" hidden></div><div id="navNotice" role="status" hidden></div><div id="saveFeedback" role="status" aria-live="polite" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Lokal gespeichert</span></div><div id="folderStatus" hidden role="status"></div>
+<header id="navigation" aria-label="Navigation" hidden><button id="homeVersion" type="button" hidden aria-label="Version 7.6.7">7.6.7</button><button id="folderBtn" aria-label="Startseite" title="Startseite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></button><button id="viewSwitch" aria-label="Detailansicht öffnen" title="Detailansicht öffnen" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m7 16 4-5 3 3 2-2 4 5"/><circle cx="9" cy="8" r="1"/></svg></button><button id="refresh" aria-label="Ordner aktualisieren" title="Ordner aktualisieren" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.1 7a8 8 0 0 1 13-2l1.9 2M4 17l1.9 2a8 8 0 0 0 13-2"/></svg></button><div id="navCenter"><span id="count" aria-live="polite"></span><span id="syncNavStatus" role="status" hidden></span><span id="driveCacheProgress" hidden></span><div id="gridProgress" role="status" hidden><span id="gridProgressCompact"></span><span id="gridProgressText"></span></div></div><button id="navFullscreen" aria-label="Browser-Vollbild aktivieren" title="Browser-Vollbild aktivieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg></button><button id="filterBtn" aria-label="Einstellungen" title="Einstellungen" aria-expanded="false" aria-controls="filterPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="#080808"/><circle cx="16" cy="12" r="2" fill="#080808"/><circle cx="10" cy="18" r="2" fill="#080808"/></svg></button></header><div id="detailDestinations" role="group" aria-label="Ansicht wechseln" hidden></div><div id="navNotice" role="status" hidden></div><div id="saveFeedback" role="status" aria-live="polite" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Lokal gespeichert</span></div><div id="folderStatus" hidden role="status"></div>
 <select id="sort" hidden aria-hidden="true" tabindex="-1"><option value="newest">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="nameAsc">Name A–Z</option><option value="nameDesc">Name Z–A</option><option value="random">Zufällig</option></select><input id="fillScreen" type="checkbox" hidden tabindex="-1"><section id="filterPanel" aria-label="Einstellungen" hidden>
 <div class="settings-heading"><span>Einstellungen</span><button id="closeSettings" aria-label="Einstellungen schließen">Fertig</button></div><div class="settings-scroll" id="settingsScroll"><p class="settings-section-label" id="gallerySettingsLabel">Aktueller Ordner</p><details class="settings-group" id="albumLandingSetting" hidden><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 13h18m-14 3.5h3m4 0h3"/></svg><span>Landingpage</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><label class="view-setting"><span>Landingpage für diesen Ordner anzeigen</span><input id="albumLandingEnabled" type="checkbox" checked></label><div id="albumOrderFields"><div class="field-label">Reihenfolge der Bereiche</div><ol id="albumOrder"></ol></div><p id="albumOrderStatus" class="subtle" role="status"></p></div></details><details class="settings-group" id="galleryFilterSettings"><summary id="filterHeading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="#1b1b1b"/><circle cx="16" cy="12" r="2" fill="#1b1b1b"/><circle cx="10" cy="18" r="2" fill="#1b1b1b"/></svg><span>Sortierung &amp; Filter</span><span id="filterSummary" class="summary-meta" hidden></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content">
 
@@ -672,7 +696,7 @@ input[type=checkbox]:disabled{opacity:.5}
 </div></div></details><details class="settings-group" id="tagSettings" hidden><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="7.5" cy="7.5" r="1"/></svg><span>Tags</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><button id="tagModeAction" class="tag-mode-action" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="7.5" cy="7.5" r="1"/><path d="m10 13 2 2 4-4"/></svg><span>Tag-Modus starten</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><form class="tag-entry" id="tagGroupForm"><input id="tagGroupInput" placeholder="Neue Gruppe" aria-label="Neue Tag-Gruppe" maxlength="80" autocomplete="off"><button type="submit">Gruppe anlegen</button></form>
 <div id="folderTagList"></div>
 <p class="tag-note" id="folderTagNote" role="status"></p><p class="tag-note" id="tagAutoStatus" role="status"></p></div></details><details class="settings-group" id="offlineFolderSettings" hidden><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Offline verfügbar</span><span id="offlineSummary" class="summary-meta" hidden></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><div class="setting-with-info"><label class="view-setting" for="offlineFolderToggle"><span>Ordner auf diesem Gerät speichern</span><input type="checkbox" id="offlineFolderToggle"></label><button type="button" class="setting-info icon-control" aria-label="Info zu Offline-Speicherung" aria-controls="settingsTip" aria-expanded="false" data-info="Speichert Bilder in Bildschirmqualität für die Nutzung ohne Internet. Originalqualität wird bei Bedarf online geladen."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div><p class="subtle" id="offlineFolderStatus" role="status">Bilder werden in Bildschirmqualität gespeichert.</p></div></details><p class="settings-section-label">App</p><details class="settings-group"><summary id="gridHeading"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="18" width="7" height="3" rx="1"/></svg><span>Darstellung</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><label class="view-setting" for="showDates"><span>Datumsüberschriften anzeigen</span><input id="showDates" type="checkbox" checked></label><div class="setting-with-info"><label class="view-setting" for="showTagIndicators"><span>Tag-Indikatoren anzeigen</span><input id="showTagIndicators" type="checkbox" checked></label><button type="button" class="setting-info icon-control" aria-label="Info zu Tag-Indikatoren" aria-controls="settingsTip" aria-expanded="false" data-info="Zeigt im Grid einen kleinen Zähler auf Fotos mit zugewiesenen Tags."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div>
-<div class="gap-setting"><div class="gap-label"><label for="imageGap">Bildabstand</label><output id="gapValue" for="imageGap">3 px</output></div><input type="range" id="imageGap" aria-valuetext="3 Pixel" min="0" max="48" step="1" value="3"><div class="range-limits"><span>0 px</span><span>48 px</span></div><div class="gap-preview" aria-hidden="true"><div></div><div></div><div></div><div></div></div></div></div></details><details class="settings-group"><summary id="slideHeading"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></svg><span>Diashow</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><label for="slideHold" class="field-label">Dauer eines Bildes (Sekunden)</label><input id="slideHold" type="number" min="1" max="120" step="0.5" value="5"><label for="slideFade" class="field-label">Dauer des Übergangs (Sekunden)</label><input id="slideFade" type="number" min="0.1" max="10" step="0.1" value="1"></div></details><details class="settings-group" id="accountSettings"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg><span>Konto</span><span id="accountSummary" class="summary-meta"></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><div class="account-status"><span class="account-dot" id="accountDot" aria-hidden="true"></span><div><strong>Google Drive</strong><p id="accountState" role="status" class="subtle">Nicht verbunden</p></div></div><button class="small-action" type="button" id="driveSettings">Mit Google verbinden</button><p class="subtle" id="accountStorageNote" role="status">Bewertungen und Tags werden auf diesem Gerät gespeichert.</p><div class="setting-with-info"><button class="small-action" id="syncNow" type="button" disabled>Jetzt synchronisieren</button><button type="button" class="setting-info icon-control" aria-label="Info zu Synchronisierung" aria-controls="settingsTip" aria-expanded="false" data-info="Synchronisiert Sterne, Tags, Tag-Gruppen und Bildzuordnungen deiner Drive-Alben. Lokale Alben und die Bibliotheksorganisation bleiben auf diesem Gerät."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div><p class="subtle" id="syncDetail" role="status" hidden></p></div></details><details class="settings-group" id="advancedSettings"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="#171717"/><circle cx="16" cy="12" r="2" fill="#171717"/><circle cx="10" cy="18" r="2" fill="#171717"/></svg><span>Erweitert</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content advanced-content"><details class="settings-group"><summary id="backupHeading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Datensicherung</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><div class="backup-actions"><div class="setting-with-info"><button class="small-action" id="exportRatings">Sicherung exportieren</button><button type="button" class="setting-info icon-control" aria-label="Info zu Datensicherung" aria-controls="settingsTip" aria-expanded="false" data-info="Exportiert Sterne, Tags und Bibliotheksdaten als JSON. Bei bestehender Google-Verbindung werden Sterne und Tags von Drive-Alben zusätzlich automatisch synchronisiert."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div><button class="small-action" id="importRatings">Sicherung importieren</button></div><div id="advancedTagBackup" class="backup-actions" hidden><span class="field-label">Tags dieses Ordners</span><button type="button" class="small-action" id="exportTags">Ordner-Tags exportieren</button><button type="button" class="small-action" id="importTags">Ordner-Tags importieren</button><input id="tagBackupFile" type="file" accept=".json,application/json" hidden></div><p id="lastSavedStatus">Noch kein Speicherzeitpunkt erfasst.</p><p class="subtle" id="storageStatus" role="status"></p></div></details><details class="settings-group"><summary id="cacheHeading"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M6 8h1M6 17h1"/></svg><span>Lokaler Speicher</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><div class="setting-with-info"><div class="cache-row"><span>Gespeicherter Cache</span><output id="cacheSize">–</output></div><button type="button" class="setting-info icon-control" aria-label="Info zu Cache" aria-controls="settingsTip" aria-expanded="false" data-info="Beim Leeren werden lokal vorbereitete Bildkopien gelöscht. Originalbilder, Sterne und Tags bleiben erhalten."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div><button class="cache-action" id="clearFolderCache">Cache dieses Ordners leeren <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button><button class="cache-action" id="clearAllCache">Gesamten Cache leeren <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button><p class="subtle" id="cacheStatus" role="status" hidden></p></div></details><details class="settings-group"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 3h7l7 12-3.5 6h-14L1 15Z"/></svg><span>Drive-Vorschauen</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><div class="setting-with-info"><label class="view-setting" for="driveCacheOn"><span>Drive-Vorschau-Cache nutzen</span><input id="driveCacheOn" type="checkbox"></label><button type="button" class="setting-info icon-control" aria-label="Info zu Drive-Vorschau-Cache" aria-controls="settingsTip" aria-expanded="false" data-info="Erlaubt Bildraum, kleine Vorschauen im privaten App-Speicher deines Google-Kontos zu speichern und wieder zu laden. Das kann das erste Öffnen eines Drive-Ordners auf einem anderen Gerät beschleunigen."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div><div class="setting-with-info"><label class="view-setting" for="driveCacheAuto"><span>Automatisch aktualisieren</span><input id="driveCacheAuto" type="checkbox"></label><button type="button" class="setting-info icon-control" aria-label="Info zu automatischer Aktualisierung" aria-controls="settingsTip" aria-expanded="false" data-info="Hält die Drive-Vorschauen beim Öffnen eines verbundenen Ordners aktuell. Alternativ lässt sich die Aktualisierung unten manuell starten."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div><p class="subtle" id="driveCacheInfo" role="status">Öffne einen Drive-Ordner, um den Cache zu verwalten.</p><div class="backup-actions"><button class="small-action" id="driveCacheBuild" type="button" disabled>Jetzt aktualisieren</button><button class="small-action" id="driveCacheDelete" type="button" disabled>Drive-Vorschauen löschen</button></div></div></details><details class="settings-group"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg><span>App &amp; Updates</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><p class="subtle">Bildraum 7.6.6 · PWA Edition</p><p id="pwaStatus" role="status" class="subtle">Offline-Funktion wird vorbereitet …</p><button class="small-action" type="button" id="pwaCheck">Nach Updates suchen</button><button class="small-action" type="button" id="pwaApply" hidden>Update installieren</button><button class="small-action" type="button" id="pwaInstall" hidden>App installieren</button><p class="subtle" id="pwaStorage">Lokaler Speicher ist browserabhängig.</p><div class="setting-with-info"><button class="small-action" type="button" id="pwaPersist">Dauerhaften Speicher anfragen</button><button type="button" class="setting-info icon-control" aria-label="Info zu dauerhaftem Speicher" aria-controls="settingsTip" aria-expanded="false" data-info="Bittet den Browser, lokale Bildraum-Daten bei Platzmangel vor automatischem Löschen zu schützen. Der Browser entscheidet über die Freigabe. Manuelles Löschen bleibt möglich."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div></div></details></div></details></div></section><div id="settingsTip" role="tooltip" hidden></div><div id="storageWarning" role="status" hidden></div>
+<div class="gap-setting"><div class="gap-label"><label for="imageGap">Bildabstand</label><output id="gapValue" for="imageGap">3 px</output></div><input type="range" id="imageGap" aria-valuetext="3 Pixel" min="0" max="48" step="1" value="3"><div class="range-limits"><span>0 px</span><span>48 px</span></div><div class="gap-preview" aria-hidden="true"><div></div><div></div><div></div><div></div></div></div></div></details><details class="settings-group"><summary id="slideHeading"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></svg><span>Diashow</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><label for="slideHold" class="field-label">Dauer eines Bildes (Sekunden)</label><input id="slideHold" type="number" min="1" max="120" step="0.5" value="5"><label for="slideFade" class="field-label">Dauer des Übergangs (Sekunden)</label><input id="slideFade" type="number" min="0.1" max="10" step="0.1" value="1"></div></details><details class="settings-group" id="accountSettings"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg><span>Konto</span><span id="accountSummary" class="summary-meta"></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><div class="account-status"><span class="account-dot" id="accountDot" aria-hidden="true"></span><div><strong>Google Drive</strong><p id="accountState" role="status" class="subtle">Nicht verbunden</p></div></div><button class="small-action" type="button" id="driveSettings">Mit Google verbinden</button><p class="subtle" id="accountStorageNote" role="status">Bewertungen und Tags werden auf diesem Gerät gespeichert.</p><div class="setting-with-info"><button class="small-action" id="syncNow" type="button" disabled>Jetzt synchronisieren</button><button type="button" class="setting-info icon-control" aria-label="Info zu Synchronisierung" aria-controls="settingsTip" aria-expanded="false" data-info="Synchronisiert Sterne, Tags, Tag-Gruppen und Bildzuordnungen deiner Drive-Alben. Lokale Alben und die Bibliotheksorganisation bleiben auf diesem Gerät."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div><p class="subtle" id="syncDetail" role="status" hidden></p></div></details><details class="settings-group" id="advancedSettings"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="#171717"/><circle cx="16" cy="12" r="2" fill="#171717"/><circle cx="10" cy="18" r="2" fill="#171717"/></svg><span>Erweitert</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content advanced-content"><details class="settings-group"><summary id="backupHeading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Datensicherung</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><div class="backup-actions"><div class="setting-with-info"><button class="small-action" id="exportRatings">Sicherung exportieren</button><button type="button" class="setting-info icon-control" aria-label="Info zu Datensicherung" aria-controls="settingsTip" aria-expanded="false" data-info="Exportiert Sterne, Tags und Bibliotheksdaten als JSON. Bei bestehender Google-Verbindung werden Sterne und Tags von Drive-Alben zusätzlich automatisch synchronisiert."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div><button class="small-action" id="importRatings">Sicherung importieren</button></div><div id="advancedTagBackup" class="backup-actions" hidden><span class="field-label">Tags dieses Ordners</span><button type="button" class="small-action" id="exportTags">Ordner-Tags exportieren</button><button type="button" class="small-action" id="importTags">Ordner-Tags importieren</button><input id="tagBackupFile" type="file" accept=".json,application/json" hidden></div><p id="lastSavedStatus">Noch kein Speicherzeitpunkt erfasst.</p><p class="subtle" id="storageStatus" role="status"></p></div></details><details class="settings-group"><summary id="cacheHeading"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M6 8h1M6 17h1"/></svg><span>Lokaler Speicher</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><div class="setting-with-info"><div class="cache-row"><span>Gespeicherter Cache</span><output id="cacheSize">–</output></div><button type="button" class="setting-info icon-control" aria-label="Info zu Cache" aria-controls="settingsTip" aria-expanded="false" data-info="Beim Leeren werden lokal vorbereitete Bildkopien gelöscht. Originalbilder, Sterne und Tags bleiben erhalten."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div><button class="cache-action" id="clearFolderCache">Cache dieses Ordners leeren <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button><button class="cache-action" id="clearAllCache">Gesamten Cache leeren <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button><p class="subtle" id="cacheStatus" role="status" hidden></p></div></details><details class="settings-group"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 3h7l7 12-3.5 6h-14L1 15Z"/></svg><span>Drive-Vorschauen</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><div class="setting-with-info"><label class="view-setting" for="driveCacheOn"><span>Drive-Vorschau-Cache nutzen</span><input id="driveCacheOn" type="checkbox"></label><button type="button" class="setting-info icon-control" aria-label="Info zu Drive-Vorschau-Cache" aria-controls="settingsTip" aria-expanded="false" data-info="Erlaubt Bildraum, kleine Vorschauen im privaten App-Speicher deines Google-Kontos zu speichern und wieder zu laden. Das kann das erste Öffnen eines Drive-Ordners auf einem anderen Gerät beschleunigen."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div><div class="setting-with-info"><label class="view-setting" for="driveCacheAuto"><span>Automatisch aktualisieren</span><input id="driveCacheAuto" type="checkbox"></label><button type="button" class="setting-info icon-control" aria-label="Info zu automatischer Aktualisierung" aria-controls="settingsTip" aria-expanded="false" data-info="Hält die Drive-Vorschauen beim Öffnen eines verbundenen Ordners aktuell. Alternativ lässt sich die Aktualisierung unten manuell starten."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div><p class="subtle" id="driveCacheInfo" role="status">Öffne einen Drive-Ordner, um den Cache zu verwalten.</p><div class="backup-actions"><button class="small-action" id="driveCacheBuild" type="button" disabled>Jetzt aktualisieren</button><button class="small-action" id="driveCacheDelete" type="button" disabled>Drive-Vorschauen löschen</button></div></div></details><details class="settings-group"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg><span>App &amp; Updates</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-content"><p class="subtle">Bildraum 7.6.7 · PWA Edition</p><p id="pwaStatus" role="status" class="subtle">Offline-Funktion wird vorbereitet …</p><button class="small-action" type="button" id="pwaCheck">Nach Updates suchen</button><button class="small-action" type="button" id="pwaApply" hidden>Update installieren</button><button class="small-action" type="button" id="pwaInstall" hidden>App installieren</button><p class="subtle" id="pwaStorage">Lokaler Speicher ist browserabhängig.</p><div class="setting-with-info"><button class="small-action" type="button" id="pwaPersist">Dauerhaften Speicher anfragen</button><button type="button" class="setting-info icon-control" aria-label="Info zu dauerhaftem Speicher" aria-controls="settingsTip" aria-expanded="false" data-info="Bittet den Browser, lokale Bildraum-Daten bei Platzmangel vor automatischem Löschen zu schützen. Der Browser entscheidet über die Freigabe. Manuelles Löschen bleibt möglich."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button></div></div></details></div></details></div></section><div id="settingsTip" role="tooltip" hidden></div><div id="storageWarning" role="status" hidden></div>
 <main id="empty"><div id="homeIdentity"><h1 id="homeLogo">Bildraum</h1><p class="intro">Deine Bilder. Sonst nichts.</p><div id="heroActions"><button id="shuffleHero" type="button" aria-label="Neues Hintergrundbild" title="Neues Hintergrundbild" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c4.5 0 7.5 12 12 12h3m-4-4 4 4-4 4M3 18h3c1.7 0 3.2-1.7 4.5-4m3-4c1.3-2.3 2.8-4 4.5-4h3m-4-4 4 4-4 4"/></svg></button><button id="showHero" type="button" hidden>Dieses Bild anzeigen <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button></div></div><div id="homeSpace" aria-hidden="true"></div><div id="homeLower"><div id="pwaHomeUpdate" hidden><span>Neue Version verfügbar</span><button type="button" id="pwaHomeApply">Aktualisieren</button></div><div id="entryActions"><button id="createAlbum" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Album importieren</button><button id="createLibraryFolder" type="button" aria-label="Ordner anlegen" title="Ordner anlegen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v7m-3.5-3.5h7"/></svg</button><p id="firstUseHint" class="subtle" hidden>Importiere dein erstes Album.</p></div><section id="recentSection" aria-label="Meine Alben" hidden><div id="recentList"></div><p id="recentNote" hidden></p></section><dialog id="albumSource" class="library-dialog" aria-labelledby="albumSourceHeading"><div class="library-dialog-head"><h2 id="albumSourceHeading">Album importieren</h2><button type="button" id="closeAlbumSource" aria-label="Schließen">×</button></div><div class="library-options"><button id="chooseFiles"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg>Einzelne Bilder</button><button id="chooseFolder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v7m-3.5-3.5h7"/></svg>Lokaler Ordner</button><button id="chooseDrive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 3h7l7 12-3.5 6h-14L1 15Z"/><path d="m7.5 3 7 12h7M1 15h13.5L18 21"/></svg>Google Drive</button></div></dialog><dialog id="libraryDialog" class="library-dialog" aria-labelledby="libraryDialogTitle"><div class="library-dialog-head"><h2 id="libraryDialogTitle"></h2><button id="closeLibraryDialog" type="button" aria-label="Schließen">×</button></div><div id="libraryDialogBody"></div></dialog><section id="loadPanel" aria-label="Ladefortschritt" hidden><p id="loadTitle" role="status">Bilder werden vorbereitet …</p><div id="loadActivity" role="progressbar" aria-label="Ordner wird vorbereitet, Gesamtfortschritt noch unbekannt"></div><progress id="loadProgress" max="100" aria-label="Ladefortschritt" hidden></progress><div id="loadMeta"><span id="loadCount"></span><span id="loadPercent"></span></div><button id="cancelLoad" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>Abbrechen</button></section><p id="message" role="status"></p><button id="retryFolder" hidden>Ordner erneut freigeben</button></div></main>
 <input id="dir" type="file" webkitdirectory multiple><input id="files" type="file" accept="image/*" multiple>
 
@@ -723,14 +747,29 @@ input[type=checkbox]:disabled{opacity:.5}
     <label>Name <input id="timeCollectionName" maxlength="80" required></label>
     <label>Von <input id="timeCollectionStart" type="datetime-local" step="1" required></label>
     <label>Bis <input id="timeCollectionEnd" type="datetime-local" step="1" required></label>
+    <fieldset id="timeTimeline">
+      <legend id="timeTimelineLabel">Aufnahmen im Tagesverlauf</legend>
+      <div class="time-chart" role="img" id="timeChart"><div id="timeChartRange"></div><div id="timeChartBars"></div></div>
+      <div class="time-axis" aria-hidden="true"><span>00 Uhr</span><span>06</span><span>12</span><span>18</span><span>24 Uhr</span></div>
+      <div id="timeRangeHandles">
+        <label class="time-range-handle">Von <input id="timeRangeStart" type="range" min="0" max="1439" step="1"><output id="timeRangeStartValue"></output></label>
+        <label class="time-range-handle">Bis <input id="timeRangeEnd" type="range" min="0" max="1439" step="1"><output id="timeRangeEndValue"></output></label>
+      </div>
+      <p class="subtle" id="timeTimelineCount"></p>
+    </fieldset>
     <p id="timeCollectionError" class="subtle" role="status" hidden></p>
     <button type="submit">Speichern</button>
   </form>
 </dialog>
 <dialog id="albumRatingDialog" aria-label="Titelbild bearbeiten"></dialog>
-<input id="ratingsFile" type="file" accept=".json,application/json"><div id="gridTools" role="toolbar" aria-label="Galerie-Schnellzugriff" inert><div id="gridToolsRow"><button id="gridBackTop" type="button" aria-label="Zum Anfang der Galerie" title="Zum Anfang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14M12 20V8m-6 6 6-6 6 6"/></svg></button></div></div><span id="gridTopAnchor" aria-hidden="true"></span><div id="gridTagSlot" hidden><div id="gridFilterRail" role="toolbar" aria-label="Bildfilter"></div>
+<input id="ratingsFile" type="file" accept=".json,application/json"><div id="gridTools" role="toolbar" aria-label="Galerie-Schnellzugriff" inert><div id="gridToolsRow"></div></div><span id="gridTopAnchor" aria-hidden="true"></span><button id="gridBackTop" type="button" inert aria-label="Zum Anfang der Galerie" title="Zum Anfang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14M12 20V8m-6 6 6-6 6 6"/></svg></button><div id="gridTagSlot" hidden><div id="gridFilterRail" role="toolbar" aria-label="Bildfilter"></div>
 <div id="gridFilterPanels">
-<section id="gridTimePanel" aria-label="Zeitpunkt" hidden><label for="gridTimeSelect">Aufnahmezeit</label><select id="gridTimeSelect"></select><p id="gridTimeStatus" class="subtle" role="status" hidden></p></section>
+<section id="gridTimePanel" aria-label="Zeitpunkt" hidden><label for="gridTimeSelect">Aufnahmezeit</label><div class="time-select-row"><select id="gridTimeSelect"></select><button type="button" id="gridTimeEdit" aria-label="Zeitsammlung bearbeiten" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1 11-11-3.5-3.5-11 11zM14.5 6l3.5 3.5"/></svg></button></div><p id="gridTimeStatus" class="subtle" role="status" hidden></p></section>
+<section id="gridRatingPanel" class="grid-filter-choices" aria-label="Sterne filtern" hidden>
+<label for="gridRatingMode">Sterne</label><select id="gridRatingMode"><option value="all">Alle Bewertungen</option><option value="eq">Genau</option><option value="min">Mindestens</option><option value="max">Höchstens</option></select>
+<div id="gridRatingPicks" class="tag-chips" role="group" aria-label="Anzahl Sterne"></div></section>
+<section id="gridFormatPanel" class="grid-filter-choices" aria-label="Bildformat filtern" hidden><div id="gridFormatPicks" class="tag-chips" role="group" aria-label="Bildformat"></div></section>
+<section id="gridSortPanel" class="grid-filter-choices" aria-label="Sortierung" hidden><div id="gridSortPicks" class="tag-chips" role="group" aria-label="Sortierung"></div></section>
 <section id="spectrumExplorer" aria-labelledby="spectrumTitle" hidden>
   <div class="spectrum-head"><button type="button" id="spectrumBack" aria-label="Farbfilter zurücksetzen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><h2 id="spectrumTitle">Farbspektrum</h2><output id="spectrumCount"></output></div>
   <div id="spectrumBand" role="group" aria-label="Farbtöne"></div>
@@ -871,11 +910,15 @@ function toggleImageTag(id,ensure=false){
 }
 function chip(t,selected,action,exclude=false){const b=document.createElement('button');b.type='button';b.className='tag-chip'+(exclude?' exclude':'');b.textContent=(selected&&exclude?'− ':'')+t.name;b.setAttribute('aria-pressed',String(selected));b.onclick=action;return b;}
 let gridTagExpanded=false,gridTagFolder=null,gridTagMeasureFrame=0,gridTagPopup=false;
+let gridFilterScrollY=0,gridFilterScrollingUp=false;
 let gridFilterPanel='',gridPaletteFilter=null,gridTimeRange=null,gridTimeSort=false;
 const gridFilterDefinitions=[
  ['tags','Tags','gridTags','<path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="7.5" cy="7.5" r="1"/>'],
  ['spectrum','Farbspektrum','spectrumExplorer','<circle cx="12" cy="12" r="9"/><path d="M12 3v18M4.2 7.5l15.6 9m-15.6 0 15.6-9"/>'],
- ['time','Zeitpunkt','gridTimePanel','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>']
+ ['time','Zeitpunkt','gridTimePanel','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+ ['rating','Sterne','gridRatingPanel','<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.6l6.2-.9z"/>'],
+ ['format','Bildformat','gridFormatPanel','<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12"/>'],
+ ['sort','Sortierung','gridSortPanel','<path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/>']
 ];
 function setGridTagPopup(open){
  const panel=$('gridFilterPanels'),slot=$('gridTagSlot');
@@ -895,9 +938,15 @@ function updateGridTools(){
  const available=!atHome&&!albumLanding&&!loading&&!active&&$('filterPanel').hidden;
  slot.hidden=!available;
  const below=available&&window.scrollY>8&&rail.getBoundingClientRect().bottom<=8;
- if(gridTagPopup&&!below)setGridTagPopup(false);
- bar.classList.toggle('tools-visible',below);
- bar.inert=!below;
+ const compact=below&&gridFilterScrollingUp;
+ if(gridTagPopup&&!compact)setGridTagPopup(false);
+ bar.classList.toggle('tools-visible',compact);
+ bar.inert=!compact;
+ const back=$('gridBackTop'),showBack=available&&window.scrollY>Math.max(120,innerHeight*.45);
+ back.classList.toggle('is-visible',showBack);
+ back.inert=!showBack;
+ for(const button of document.querySelectorAll('.grid-filter-reset'))button.disabled=!filtersActive();
+ paintQuickFilters();
  for(const [kind,,id] of gridFilterDefinitions){
   const shown=available&&gridFilterPanel===kind;
   $(id).hidden=!shown;
@@ -905,11 +954,11 @@ function updateGridTools(){
   for(const button of document.querySelectorAll('[data-grid-filter="'+kind+'"]')){
    const here=gridTagPopup?bar.contains(button):rail.contains(button);
    button.setAttribute('aria-expanded',String(shown&&here));
-   const activeFilter=kind==='tags'?tagFiltersActive():kind==='time'?!!gridTimeRange:!!gridPaletteFilter;
+   const activeFilter=kind==='tags'?tagFiltersActive():kind==='time'?!!gridTimeRange:kind==='rating'?filterMode.value!=='all':kind==='format'?orientation.value!=='all':kind==='spectrum'&&!!gridPaletteFilter;
    button.classList.toggle('has-filter',activeFilter);
   }
  }
- if(!below&&bar.contains(document.activeElement))document.activeElement.blur();
+ if(!compact&&bar.contains(document.activeElement))document.activeElement.blur();
  if(available&&gridFilterPanel==='tags')queueGridTagMeasure();
 }
 function chooseGridFilter(kind,overlay){
@@ -940,8 +989,30 @@ for(const [kind,label,id,icon] of gridFilterDefinitions){
   button.title=label;
   button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg>';
   button.onclick=()=>chooseGridFilter(kind,overlay);
-  bar.insertBefore(button,bar.querySelector('#gridBackTop'));
+  bar.append(button);
  }
+}
+for(const bar of [$('gridFilterRail'),$('gridToolsRow')]){
+ const button=document.createElement('button');
+ button.type='button';
+ button.className='grid-filter-icon grid-filter-reset';
+ button.setAttribute('aria-label','Alle Filter zurücksetzen');
+ button.title='Alle Filter zurücksetzen';
+ button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2 7M4 4v6h6"/></svg>';
+ button.onclick=clearGridFilters;
+ bar.append(button);
+}
+function paintQuickFilters(){
+ const mode=$('gridRatingMode');
+ mode.value=filterMode.value;
+ for(const button of $('gridRatingPicks').children)button.setAttribute('aria-pressed',String(mode.value!=='all'&&button.dataset.value===threshold.value));
+ for(const button of $('gridFormatPicks').children)button.setAttribute('aria-pressed',String(button.dataset.value===orientation.value));
+ for(const button of $('gridSortPicks').children)button.setAttribute('aria-pressed',String(button.dataset.value===sort.value));
+}
+function addQuickFilterChip(list,value,name,action){
+ const button=chip({name},false,action);
+ button.dataset.value=value;
+ $(list).append(button);
 }
 $('gridBackTop').onclick=()=>{
  gridFilterPanel='';
@@ -955,9 +1026,9 @@ function closeGridFilterOverlay(){
  setGridTagPopup(false);
  updateGridTools();
 }
-document.addEventListener('pointerdown',e=>{if(gridTagPopup&&!e.target.closest('#gridTools'))closeGridFilterOverlay();});
+document.addEventListener('pointerdown',e=>{if(gridTagPopup&&!$('timeCollectionDialog').open&&!e.target.closest('#gridTools'))closeGridFilterOverlay();});
 document.addEventListener('keydown',e=>{
- if(e.key!=='Escape'||!gridFilterPanel||atHome||active||albumLanding||!$('filterPanel').hidden)return;
+ if(e.key!=='Escape'||!gridFilterPanel||atHome||active||albumLanding||!$('filterPanel').hidden||$('timeCollectionDialog').open)return;
  const bar=$(gridTagPopup?'gridTools':'gridFilterRail');
  const trigger=bar.querySelector('[data-grid-filter="'+gridFilterPanel+'"]');
  e.preventDefault();
@@ -1114,7 +1185,25 @@ const orientation=$('orientation'), gapControl=$('imageGap'), gapOutput=$('gapVa
 let imageGap=3;
 function setGap(value){const n=Number(value);imageGap=Number.isFinite(n)?Math.max(0,Math.min(48,Math.round(n))):3;gapControl.value=String(imageGap);gapOutput.value=`${imageGap} px`;gapControl.setAttribute('aria-valuetext',`${imageGap} Pixel`);document.documentElement.style.setProperty('--image-gap',`${imageGap}px`);layout();}
 const viewPrefs=[{key:'bildraum.view.gap.v1',read:()=>imageGap,apply:v=>setGap(v),valid:v=>v!==null&&v!==''&&Number.isFinite(Number(v)),control:gapControl,event:'input'},{key:'bildraum.view.orientation.v1',read:()=>orientation.value,apply:v=>{orientation.value=v;applyFilter();},valid:v=>['all','portrait','landscape'].includes(v),control:orientation,event:'change'}];
-for(const pref of viewPrefs){let changed=false;try{const v=localStorage.getItem(pref.key);if(pref.valid(v)){if(pref.control===gapControl){imageGap=clamp(Math.round(Number(v)),0,48);gapControl.value=String(imageGap);gapOutput.value=`${imageGap} px`;document.documentElement.style.setProperty('--image-gap',`${imageGap}px`);}else orientation.value=v;}}catch{}storageReady.then(async()=>{if(storageType==='idb'&&!changed){try{const v=await idbRequest('readonly',store=>store.get(pref.key));if(!changed&&pref.valid(v))pref.apply(v);}catch{}}});pref.control.addEventListener(pref.event,()=>{changed=true;if(pref.control===gapControl)setGap(gapControl.value);else applyFilter(true);if(pref.control===orientation&&collectionFilters)return;const v=pref.read();try{localStorage.setItem(pref.key,String(v));}catch{}storageReady.then(()=>{if(storageType==='idb')idbRequest('readwrite',store=>store.put(v,pref.key)).catch(()=>{});});});}
+for(const pref of viewPrefs){let changed=false;try{const v=localStorage.getItem(pref.key);if(pref.valid(v)){if(pref.control===gapControl){imageGap=clamp(Math.round(Number(v)),0,48);gapControl.value=String(imageGap);gapOutput.value=`${imageGap} px`;document.documentElement.style.setProperty('--image-gap',`${imageGap}px`);}else orientation.value=v;}}catch{}storageReady.then(async()=>{if(storageType==='idb'&&!changed){try{const v=await idbRequest('readonly',store=>store.get(pref.key));if(!changed&&pref.valid(v))pref.apply(v);}catch{}}});pref.control.addEventListener(pref.event,()=>{changed=true;if(pref.control===gapControl)setGap(gapControl.value);else applyFilter(!gridTagPopup);if(pref.control===orientation&&collectionFilters)return;const v=pref.read();try{localStorage.setItem(pref.key,String(v));}catch{}storageReady.then(()=>{if(storageType==='idb')idbRequest('readwrite',store=>store.put(v,pref.key)).catch(()=>{});});});}
+for(let n=0;n<=5;n++)addQuickFilterChip('gridRatingPicks',String(n),n===0?'Ohne Sterne':n+' ★',()=>{
+ if(filterMode.value==='all')filterMode.value='eq';
+ threshold.value=String(n);
+ applyFilter(!gridTagPopup);
+ schedulePrefs();
+});
+$('gridRatingMode').onchange=()=>{
+ filterMode.value=$('gridRatingMode').value;
+ applyFilter(!gridTagPopup);
+ schedulePrefs();
+};
+for(const [value,name] of [['all','Alle Formate'],['portrait','Hochformat'],['landscape','Querformat']]){
+ addQuickFilterChip('gridFormatPicks',value,name,()=>{
+  orientation.value=value;
+  orientation.dispatchEvent(new Event('change'));
+ });
+}
+for(const option of sort.options)addQuickFilterChip('gridSortPicks',option.value,option.textContent,()=>selectSort(option.value));
 function saveRatings(notify=false){window.BildraumSync?.schedule();const snapshot=JSON.stringify(ratings);if(storageType==='local'){try{localStorage.setItem(storageKey,snapshot);storageStatus('Bewertungen lokal gespeichert.');if(notify)writeLocalSaved('ratings');return;}catch{storageType='none';}}if(storageType==='idb'){let stamp=0;saveQueue=saveQueue.catch(()=>{}).then(()=>idbRequest('readwrite',store=>{const req=store.put(JSON.parse(snapshot),storageKey);if(notify){stamp=Date.now();store.put(stamp,lastSavedKeys.ratings);}return req;})).then(()=>{storageStatus('Bewertungen lokal gespeichert.');if(notify)showSaved(stamp);}).catch(()=>storageStatus('Speichern fehlgeschlagen. Bitte Bewertungen jetzt sichern.',true));return;}storageStatus('Bewertungen nur im Arbeitsspeicher. Bitte vor dem Schließen sichern.',true);}
 const ratingOf=p=>{const r=tagRecord(),key=metadataKey(p,r);return r?.identity&&Object.hasOwn(r.ratingStates,key)?r.ratingStates[key]:ratings[key]||0;};
 function matches(p){const r=ratingOf(p),n=Number(threshold.value),o=orientation.value;if(gridTimeRange&&!photoInTimeRange(p,gridTimeRange))return false;if(gridPaletteFilter&&!gridPaletteFilter.colorScores.has(p.key))return false;if(collectionFilters?.keys&&!collectionFilters.keys.has(p.key))return false;const format=o==='all'||(o==='portrait'&&p.ratio<1)||(o==='landscape'&&p.ratio>1);return format&&tagMatches(p)&&(filterMode.value==='all'||(filterMode.value==='eq'&&r===n)||(filterMode.value==='min'&&r>=n)||(filterMode.value==='max'&&r<=n));}
@@ -1122,7 +1211,7 @@ function filtersActive(){return !!gridTimeRange||!!gridPaletteFilter||!!collecti
 const spectrumTones=[
  ['Rot','#d7394e'],['Rostrot','#ac5034'],['Orange','#e68233'],['Gelb','#e9c447'],
  ['Grün','#6fae50'],['Türkis','#27a8a0'],['Blau','#3d83d4'],['Violett','#785ac9'],
- ['Rosa','#d36fa3'],['Schwarz','#18181a'],['Grau','#88888b'],['Weiß','#f5f4ed']
+ ['Rosa','#d36fa3'],['Schwarz','#18181a'],['Grau','#88888b'],['Weiß','#f5f4ed'],['Schwarzweiß','linear-gradient(90deg,#18181a 50%,#f5f4ed 50%)']
 ];
 const spectrumCacheVersion=1;
 let spectrumScan=null,spectrumTimer=0;
@@ -1181,7 +1270,7 @@ async function measureSpectrum(blob){
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   if(!ctx)return null;
   ctx.drawImage(image,0,0,canvas.width,canvas.height);
-  const {data}=ctx.getImageData(0,0,canvas.width,canvas.height),counts=spectrumTones.map(()=>0);
+  const {data}=ctx.getImageData(0,0,canvas.width,canvas.height),counts=spectrumTones.slice(0,12).map(()=>0);
   let pixels=0;
   for(let i=0;i<data.length;i+=4){
    if(data[i+3]<128)continue;
@@ -1264,6 +1353,11 @@ function preferredSpectrumTone(){
  const neutral=Math.max(...totals.slice(9));
  return neutral?totals.indexOf(neutral,9):null;
 }
+function spectrumToneScore(values,tone){
+ if(tone!==12)return values[tone]||0;
+ const neutral=(values[9]||0)+(values[10]||0)+(values[11]||0);
+ return neutral>=950?neutral:0;
+}
 function spectrumResults(scan){
  const [first,second]=scan.selection;
  const scores=new Map();
@@ -1272,8 +1366,9 @@ function spectrumResults(scan){
   const values=spectrumIndex(photo);
   if(!values)continue;
   analyzed++;
-  if(first===null||values[first]<55||(second!==null&&values[second]<55))continue;
-  scores.set(photo.key,second===null?values[first]:Math.min(values[first],values[second])*2+(values[first]+values[second])/4);
+  const primary=spectrumToneScore(values,first),secondary=second===null?0:spectrumToneScore(values,second);
+  if(first===null||primary<55||(second!==null&&secondary<55))continue;
+  scores.set(photo.key,second===null?primary:Math.min(primary,secondary)*2+(primary+secondary)/4);
  }
  return {scores,analyzed};
 }
@@ -1458,19 +1553,27 @@ $('closeSettings').onclick=()=>{setSettings(false);if(!header.hidden)$('filterBt
 function measureHeader(){const h=header.getBoundingClientRect().height;if(h)document.documentElement.style.setProperty('--header-height',`${h}px`);}
 if(typeof ResizeObserver==='function')new ResizeObserver(measureHeader).observe(header);
 window.addEventListener('resize',measureHeader);measureHeader();
-window.addEventListener('scroll',()=>{if(scrollFrame)return;scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;const y=Math.max(0,window.scrollY);if(active||atHome||albumLanding||loading||!$('filterPanel').hidden){scrollAnchor=y;return;}updateGridTools();if(gridTagPopup){scrollAnchor=y;return;}if(y<=8){setMenu(true);scrollAnchor=y;}else if(menuVisible){scrollAnchor=Math.min(scrollAnchor,y);if(y-scrollAnchor>=56){setMenu(false);scrollAnchor=y;}}else{scrollAnchor=Math.max(scrollAnchor,y);if(scrollAnchor-y>=40){setMenu(true);scrollAnchor=y;}}updateGridTools();});},{passive:true});
+window.addEventListener('scroll',()=>{if(scrollFrame)return;scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;const y=Math.max(0,window.scrollY);if(active||atHome||albumLanding||loading||!$('filterPanel').hidden){scrollAnchor=y;gridFilterScrollY=y;return;}if(Math.abs(y-gridFilterScrollY)>=4){gridFilterScrollingUp=y<gridFilterScrollY;gridFilterScrollY=y;}if(gridTagPopup&&!gridFilterScrollingUp)closeGridFilterOverlay();updateGridTools();if(gridTagPopup){scrollAnchor=y;return;}if(y<=8){setMenu(true);scrollAnchor=y;}else if(menuVisible){scrollAnchor=Math.min(scrollAnchor,y);if(y-scrollAnchor>=56){setMenu(false);scrollAnchor=y;}}else{scrollAnchor=Math.max(scrollAnchor,y);if(scrollAnchor-y>=40){setMenu(true);scrollAnchor=y;}}updateGridTools();});},{passive:true});
 function dropFullURL(p){if(p.fullUrl)URL.revokeObjectURL(p.fullUrl);if(p.screenUrl)URL.revokeObjectURL(p.screenUrl);p.fullUrl=null;p.screenUrl=null;fullURLPhotos.delete(p);}
 function releasePhotos(list){for(const p of list){if(p.url)URL.revokeObjectURL(p.url);p.url=null;dropFullURL(p);forgetDecoded(p);}}
 function goHome(){resetHiddenAccess();if($('libraryDialog').open)$('libraryDialog').close();window.BildraumIdentity?.cancel();window.BildraumDrive?.leave();finishTagFolder();if(processing&&currentFolderId&&allPhotos.length)checkpointCache(currentFolderId,allPhotos,processingRevision);cancelMorph();pendingHero=null;releaseHomeArtwork();stopSlideshow();processing=false;syncing=false;$("gridProgress").hidden=true;$('retryFolder').hidden=true;saveFolderPrefs();resetAlbumLanding();if(active)closePhotoDetail(false,false);setSettings(false);++selectionEpoch;++generation;folderHandle=null;sourceMode=null;currentFolderId=null;pendingFolderId=null;lastScanKeys=null;loading=false;releasePhotos(allPhotos);allPhotos=[];photos=[];clearDecoded();index=0;atHome=true;folderStatus('');$('message').textContent='';applyFilter(true);updateRefresh();setMenu(true);window.scrollTo(0,0);}
 $('cancelLoad').onclick=()=>{goHome();$('message').textContent='Laden abgebrochen.';};
 for(const control of [filterMode,threshold])control.onchange=()=>applyFilter(true);
-$('clearFilter').onclick=()=>{
- gridPaletteFilter=null;gridTimeRange=null;
- if(spectrumScan)spectrumScan.selection=[null,null];
- refreshSpectrumMatches();renderTimeFilter();
- if(collectionFilters){collectionFilters.keys=null;resetTagFilters();filterMode.value='all';orientation.value='all';applyFilter(true);return;}
- resetTagFilters();filterMode.value='all';orientation.value='all';orientation.dispatchEvent(new Event('change'));
-};
+function clearGridFilters(){
+ gridPaletteFilter=null;
+ gridTimeRange=null;
+ gridTimeSort=false;
+ if(spectrumScan){spectrumScan.selection=[null,null];spectrumScan.picker=0;}
+ if(collectionFilters)collectionFilters.keys=null;
+ resetTagFilters();
+ filterMode.value='all';
+ threshold.value='0';
+ orientation.value='all';
+ orientation.dispatchEvent(new Event('change'));
+ refreshSpectrumMatches();
+ renderTimeFilter();
+}
+$('clearFilter').onclick=clearGridFilters;
 $('exportRatings').onclick=async()=>{await storageReady;await tagsReady;await recentReady;captureFolderRatings();const payload={format:'bildraum-backup',version:1,savedAt:Date.now(),ratings,folderTags,library,folders:recentFolders.map(({id,name,prefs,count,driveId,driveAccount,selection})=>({id,name,prefs,count,selection:!!selection,...(driveId?{driveId,driveAccount}:{})}))};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Bildraum-Datensicherung.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);};
 $('importRatings').onclick=()=>$('ratingsFile').click();$('ratingsFile').onchange=async()=>{const f=$('ratingsFile').files[0];$('ratingsFile').value='';if(!f)return;try{await storageReady;await tagsReady;await recentReady;if(f.size>20*1024*1024)throw Error();const data=JSON.parse(await f.text());if(data.version!==1||!['bildraum-ratings','bildraum-backup'].includes(data.format))throw Error();const incoming=cleanRatings(data.ratings);if(data.format==='bildraum-backup'){if(!data.folderTags||typeof data.folderTags!=='object'||Array.isArray(data.folderTags)||!Array.isArray(data.folders))throw Error();const records=Object.create(null);for(const [id,value] of Object.entries(data.folderTags))records[id]=cleanTagRecord(value);if(!confirm('Gemeinsame Sicherung übernehmen? Neuere lokale Ordner-Tags bleiben erhalten. Importierte Sterne ergänzen bzw. ersetzen vorhandene Sterne.'))return;Object.assign(ratings,incoming);for(const [id,rec] of Object.entries(records)){const local=folderTags[id];if(!local||rec.updatedAt>=local.updatedAt){folderTags[id]=rec;for(const [key,n] of Object.entries(rec.ratingStates)){if(n)ratings[key]=n;else delete ratings[key];}}}for(const rec of cleanRecents(data.folders))if(!recentFolders.some(x=>x.id===rec.id))recentFolders.push({...rec,handle:null});if(data.library){const incomingLibrary=cleanLibrary(data.library);for(const g of incomingLibrary.groups)if(!library.groups.some(x=>x.id===g.id))library.groups.push(g);for(const [id,a] of Object.entries(incomingLibrary.albums))if(!Object.hasOwn(library.albums,id))library.albums[id]=a;void saveLibrary();}void persistRecents();persistTags();if(currentFolderId){captureFolderRatings();scheduleTagFile();}}else {Object.assign(ratings,incoming);captureFolderRatings();}saveRatings();applyFilter(true);renderTagSettings();$('storageStatus').textContent='Sicherung übernommen.';}catch{$('storageStatus').textContent='Diese Datei ist keine gültige Bildraum-Datensicherung.';}};
 function updateRatingPanel(){updateFillButton();updateTagWork();const p=albumRatingPhoto||photos[index],r=p?ratingOf(p):0;const count=tagsOf(p).length;$('tagToggle').disabled=!currentFolderId;$('tagToggle').title=currentFolderId?'Tags zuweisen':'Tags sind nur in Ordnern verfügbar';$('tagCount').textContent=String(count);$('tagCount').hidden=!count;$('starCount').textContent=String(r);$('starCount').hidden=!r;$('starToggle').classList.toggle('has-rating',!!r);$('starToggle').setAttribute('aria-label',r?`${r} Sterne – Bewertung ändern`:'Sternebewertung');if(!$('tagSub').hidden&&tagPanelPhoto!==p?.key){$('imageTagInput').value='';renderImageTags();}if(p)paintStars($('starButtons'),r);}
@@ -1831,13 +1934,15 @@ function photoInTimeRange(photo,range){
 }
 function captureDayLabel(day){return day.slice(8,10)+'.'+day.slice(5,7)+'.';}
 function timeOfDay(stamp){return Number(stamp.slice(11,13))*60+Number(stamp.slice(14,16));}
-function titleForTimeCluster(start,end){
+function titleForTimeCluster(start,end,withDate){
  const day=captureDayLabel(start),hour=Number(start.slice(11,13)),lastHour=Number(end.slice(11,13));
- if(hour===lastHour)return 'Zwischen '+hour+' und '+(hour+1)+' Uhr · '+day;
- if(hour<12&&lastHour<12)return 'Der Vormittag vom '+day;
- if(hour>=17)return 'Der Abend vom '+day;
- if(hour>=12&&lastHour<17)return 'Der Nachmittag vom '+day;
- return day+' · '+start.slice(11,16)+'–'+end.slice(11,16)+' Uhr';
+ const date=withDate?' · '+day:'';
+ if(hour===lastHour)return 'Zwischen '+hour+' und '+(hour+1)+' Uhr'+date;
+ const suffix=withDate?' vom '+day:'';
+ if(hour<12&&lastHour<12)return 'Der Vormittag'+suffix;
+ if(hour>=17)return 'Der Abend'+suffix;
+ if(hour>=12&&lastHour<17)return 'Der Nachmittag'+suffix;
+ return start.slice(11,16)+'–'+end.slice(11,16)+' Uhr'+date;
 }
 function timeGroups(){
  const days=new Map();
@@ -1855,7 +1960,7 @@ function timeGroups(){
    if(i<pictures.length&&timeOfDay(pictures[i].takenAt)-timeOfDay(pictures[i-1].takenAt)<=35)continue;
    if(i-start>=3){
     const first=pictures[start].takenAt,last=pictures[i-1].takenAt;
-    suggested.push({id:'time:'+first.slice(0,16),title:titleForTimeCluster(first,last),start:first,end:last,size:i-start});
+    suggested.push({id:'time:'+first.slice(0,16),title:titleForTimeCluster(first,last,days.size>1),start:first,end:last,size:i-start});
    }
    start=i;
   }
@@ -1873,20 +1978,20 @@ function renderTimeFilter(){
  intervals.label='Zeitsammlungen';
  dates.label='Aufnahmetage';
  for(const range of ranges)intervals.append(new Option(range.title,range.id));
- for(const day of [...days.keys()].sort().reverse())dates.append(new Option(day.slice(8,10)+'.'+day.slice(5,7)+'.'+day.slice(0,4),'day:'+day));
+ for(const day of [...days.keys()].sort().reverse().filter(day=>!ranges.some(range=>range.id==='day:'+day)))dates.append(new Option(day.slice(8,10)+'.'+day.slice(5,7)+'.'+day.slice(0,4),'day:'+day));
  if(intervals.children.length)options.push(intervals);
  if(dates.children.length)options.push(dates);
  if(gridTimeRange&&!options.some(node=>node.value===gridTimeRange.id||[...node.children].some(option=>option.value===gridTimeRange.id)))options.push(new Option(gridTimeRange.title,gridTimeRange.id));
  select.replaceChildren(...options);
  select.value=gridTimeRange?.id||'';
+ $('gridTimeEdit').hidden=!gridTimeRange;
  status.hidden=!!days.size;
  status.textContent=localCaptureCandidates().length?'Aufnahmezeiten werden gelesen …':'Für diese Fotos sind noch keine Aufnahmezeiten verfügbar.';
 }
 $('gridTimeSelect').onchange=()=>{
  const id=$('gridTimeSelect').value;
  const {ranges}=timeGroups();
- gridTimeRange=id.startsWith('day:')?{id,title:captureDayLabel(id.slice(4)),start:id.slice(4)+'T00:00:00',end:id.slice(4)+'T23:59:59'}
-  :ranges.find(range=>range.id===id)||null;
+ gridTimeRange=ranges.find(range=>range.id===id)||(id.startsWith('day:')?{id,title:captureDayLabel(id.slice(4)),start:id.slice(4)+'T00:00:00',end:id.slice(4)+'T23:59:59'}:null);
  gridTimeSort=!!gridTimeRange;
  applyFilter(!gridTagPopup);
 };
@@ -1898,13 +2003,65 @@ function openTimeCollection(range){
  applyFilter(true);
  $('gridTimeSelect').focus({preventScroll:true});
 }
+function formatClock(minutes){
+ return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+}
+function renderTimeTimeline(){
+ const start=normalizeCapture($('timeCollectionStart').value),end=normalizeCapture($('timeCollectionEnd').value);
+ const fieldset=$('timeTimeline');
+ fieldset.hidden=!start||!end;
+ if(fieldset.hidden)return;
+ const day=start.slice(0,10),sameDay=day===end.slice(0,10),first=timeOfDay(start),last=sameDay?timeOfDay(end):1439;
+ const values=Array(48).fill(0);
+ let count=0,total=0;
+ for(const photo of allPhotos){
+  if(photo.takenAt?.startsWith(day)){
+   values[Math.floor(timeOfDay(photo.takenAt)/30)]++;
+   total++;
+  }
+  if(photoInTimeRange(photo,{start,end}))count++;
+ }
+ const highest=Math.max(1,...values);
+ $('timeTimelineLabel').textContent='Aufnahmen am '+captureDayLabel(day);
+ $('timeChart').setAttribute('aria-label',total+' Fotos im Tagesverlauf, dargestellt in halbstündigen Abschnitten');
+ const activeFrom=Math.min(first,last),activeTo=Math.max(first,last);
+ $('timeChartRange').style.setProperty('--time-from',(activeFrom/1440*100)+'%');
+ $('timeChartRange').style.setProperty('--time-to',((activeTo+1)/1440*100)+'%');
+ $('timeChartBars').replaceChildren(...values.map((amount,index)=>{
+  const bar=document.createElement('span');
+  bar.style.setProperty('--amount',(amount/highest*100)+'%');
+  bar.classList.toggle('in-range',index*30<=activeTo&&(index+1)*30>activeFrom);
+  bar.title=formatClock(index*30)+' – '+formatClock((index+1)*30)+' · '+amount+' Fotos';
+  return bar;
+ }));
+ $('timeRangeHandles').hidden=!sameDay;
+ for(const [id,minutes] of [['timeRangeStart',first],['timeRangeEnd',last]]){
+  const control=$(id),label=formatClock(minutes);
+  control.value=minutes;
+  control.setAttribute('aria-valuetext',label+' Uhr');
+  $(id+'Value').textContent=label;
+ }
+ $('timeTimelineCount').textContent=count===1?'1 Foto im gewählten Zeitraum':count.toLocaleString('de-DE')+' Fotos im gewählten Zeitraum';
+}
+for(const [slider,input,peer] of [['timeRangeStart','timeCollectionStart','timeRangeEnd'],['timeRangeEnd','timeCollectionEnd','timeRangeStart']]){
+ $(slider).oninput=()=>{
+  const movingStart=slider==='timeRangeStart',value=Number($(slider).value),other=Number($(peer).value);
+  const minutes=movingStart?Math.min(value,other):Math.max(value,other);
+  const field=$(input);
+  field.value=field.value.slice(0,10)+'T'+formatClock(minutes)+(movingStart?':00':':59');
+  renderTimeTimeline();
+ };
+}
+for(const id of ['timeCollectionStart','timeCollectionEnd'])$(id).oninput=renderTimeTimeline;
+$('gridTimeEdit').onclick=()=>{if(gridTimeRange)editTimeCollection(gridTimeRange);};
 let timeCollectionEdit=null;
 function editTimeCollection(range){
- timeCollectionEdit={id:range.id,folder:currentFolderId};
+ timeCollectionEdit={id:range.id,folder:currentFolderId,fromGrid:!albumLanding};
  $('timeCollectionName').value=range.title;
  $('timeCollectionStart').value=range.start;
  $('timeCollectionEnd').value=range.end;
  $('timeCollectionError').hidden=true;
+ renderTimeTimeline();
  $('timeCollectionDialog').showModal();
  fitOpenDialogs();
 }
@@ -1912,7 +2069,7 @@ $('timeCollectionClose').onclick=()=>$('timeCollectionDialog').close();
 $('timeCollectionForm').onsubmit=e=>{
  e.preventDefault();
  if(timeCollectionEdit?.folder!==currentFolderId)return;
- const {id}=timeCollectionEdit;
+ const {id,fromGrid}=timeCollectionEdit;
  const [range]=normalizeTimeCollections([{id,title:$('timeCollectionName').value,start:$('timeCollectionStart').value,end:$('timeCollectionEnd').value}]);
  if(!range){
   $('timeCollectionError').textContent='Der Beginn muss vor dem Ende liegen. Gib auch einen Namen ein.';
@@ -1924,14 +2081,24 @@ $('timeCollectionForm').onsubmit=e=>{
  void saveLibrary();
  $('timeCollectionDialog').close();
  albumCardsSignature='';
- renderAlbumCards();
- focusAlbumCard(id);
+ if(fromGrid){
+  gridFilterPanel='time';
+  gridTimeRange=range;
+  gridTimeSort=true;
+  applyFilter(!gridTagPopup);
+  $('gridTimeEdit').focus({preventScroll:true});
+ }else{
+  renderAlbumCards();
+  focusAlbumCard(id);
+ }
 };
 function resetGridDiscovery(){
  gridFilterPanel='';
  gridPaletteFilter=null;
  gridTimeRange=null;
  gridTimeSort=false;
+ gridFilterScrollY=0;
+ gridFilterScrollingUp=false;
  setGridTagPopup(false);
  if(spectrumScan)spectrumScan.selection=[null,null];
 }
@@ -2095,7 +2262,7 @@ function sortPhotos(){const current=photos[index],scores=!gridPaletteFilter?.man
 function updateSortButtons(){const value=sort.value;$('sortStatus').textContent=sort.selectedOptions[0]?.textContent||'';const date=value==='newest'||value==='oldest',name=value==='nameAsc'||value==='nameDesc';for(const [id,selected] of [['sortDate',date],['sortName',name],['sortRandom',value==='random']]){const b=$(id);b.disabled=!allPhotos.length||loading||atHome;b.setAttribute('aria-pressed',String(selected));}const d=$('sortDate'),n=$('sortName');d.querySelector('.sort-direction').setAttribute('d',value==='oldest'?'M23 19V4m-4 4 4-4 4 4':'M23 5v15m-4-4 4 4 4-4');n.querySelector('.sort-direction').setAttribute('d',value==='nameDesc'?'M23 5v15m-4-4 4 4 4-4':'M23 19V4m-4 4 4-4 4 4');const dl=date?(value==='oldest'?'Datum: älteste zuerst; umkehren':'Datum: neueste zuerst; umkehren'):'Nach Datum: neueste zuerst';const nl=name?(value==='nameDesc'?'Name: Z–A; umkehren':'Name: A–Z; umkehren'):'Nach Name: A–Z';for(const [b,label] of [[d,dl],[n,nl]]){b.title=label;b.setAttribute('aria-label',label);}}
 function selectSort(value){if(!allPhotos.length||atHome||loading)return;sort.value=value;sort.dispatchEvent(new Event('change'));}
 $('sortDate').onclick=()=>selectSort(sort.value==='newest'?'oldest':'newest');$('sortName').onclick=()=>selectSort(sort.value==='nameAsc'?'nameDesc':'nameAsc');$('sortRandom').onclick=()=>selectSort('random');
-sort.addEventListener('change',()=>{gridTimeSort=false;if(gridPaletteFilter)gridPaletteFilter.manualColorSort=true;stopSlideshow();if(sort.value==='random'){const previous=randomSeed;for(let attempt=0;attempt<32;attempt++){randomSeed=makeRandomSeed();if(randomSeed!==previous&&(photos.length<2||photos.some((p,i)=>i>0&&comparePhotos(photos[i-1],p)>0)))break;}}if(active){resetFade();clearGestures();sortPhotos();renderCount();updateRatingPanel();}else{sortPhotos();index=0;window.scrollTo(0,0);setMenu(true);}layout();updateSortButtons();schedulePrefs();});
+sort.addEventListener('change',()=>{const overlayScroll=gridTagPopup?scrollY:null;gridTimeSort=false;if(gridPaletteFilter)gridPaletteFilter.manualColorSort=true;stopSlideshow();if(sort.value==='random'){const previous=randomSeed;for(let attempt=0;attempt<32;attempt++){randomSeed=makeRandomSeed();if(randomSeed!==previous&&(photos.length<2||photos.some((p,i)=>i>0&&comparePhotos(photos[i-1],p)>0)))break;}}if(active){resetFade();clearGestures();sortPhotos();renderCount();updateRatingPanel();}else{sortPhotos();index=0;if(overlayScroll===null)window.scrollTo(0,0);setMenu(true);}layout();if(overlayScroll!==null)window.scrollTo(0,overlayScroll);updateSortButtons();paintQuickFilters();schedulePrefs();});
 const isImage=f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|avif|heic|heif|svg)$/i.test(f.name);
 function folderStatus(msg=''){const el=$('folderStatus');const quiet=/^Google Drive\s*[·–-]\s*(Bilder werden bei Bedarf geladen|Ordner wird geprüft|Metadaten werden geladen|gespeicherte Vorschauen|Über Aktualisieren verbinden)/i.test(msg);const drive=sourceMode==='drive';el.textContent=quiet||drive?'':msg;el.hidden=!msg||quiet||drive;if(drive&&msg&&!quiet)navNotice(msg);}
 function updateRefresh(){const b=$('refresh');b.disabled=loading||syncing||processing||!sourceMode;b.classList.toggle('busy',syncing||processing);b.setAttribute('aria-busy',String(syncing||processing));}
@@ -3140,7 +3307,11 @@ function renderAlbumCards(){
   }
   const count=document.createElement('small');
   const label=collection.items.length===1?'1 Bild':collection.items.length.toLocaleString('de-DE')+' Bilder';
-  count.textContent=collection.rating?collection.title+' · '+label:label;
+  if(collection.start){
+   const sameDay=collection.start.slice(0,10)===collection.end.slice(0,10);
+   const endpoint=stamp=>(sameDay?'':captureDayLabel(stamp)+' ')+stamp.slice(11,16);
+   count.textContent=endpoint(collection.start)+'–'+endpoint(collection.end)+' · '+label;
+  }else count.textContent=collection.rating?collection.title+' · '+label:label;
   copy.append(count);
   button.append(copy);
 
@@ -3153,7 +3324,7 @@ function renderAlbumCards(){
     const image=new Image();
     image.alt='';
     image.decoding='async';
-    image.style.aspectRatio=String(photo.ratio||1);
+    image.style.aspectRatio=collection.start?'1':String(photo.ratio||1);
     if(collection.rating){
      const angle=randomRank(JSON.stringify([collection.id,photo.key]),albumVisit.seed)*16/4294967296-8;
      image.style.setProperty('--photo-tilt',angle.toFixed(2)+'deg');
@@ -3175,7 +3346,7 @@ function renderAlbumCards(){
   wrapper.className='album-time-card';
   edit.type='button';
   edit.className='time-card-edit';
-  edit.textContent='✎';
+  edit.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1 11-11-3.5-3.5-11 11zM14.5 6l3.5 3.5"/></svg>';
   edit.setAttribute('aria-label',range.title+' bearbeiten');
   edit.onclick=()=>editTimeCollection(range);
   wrapper.append(card(range),edit);
