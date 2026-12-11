@@ -9,13 +9,66 @@
  const body = $('photoStacksBody');
  const back = $('photoStacksBack');
  const layerImages = new WeakMap();
- let state = null, suppressReleaseClick = false;
- dialog.addEventListener('pointerdown', () => {suppressReleaseClick=false;}, true);
- dialog.addEventListener('click', event => {
-  if (!suppressReleaseClick || !event.detail) return;
+ const shade = $('photoStacksShade');
+ const gridChrome = [$('gridTagSlot'), $('gridTools'), $('navigation')];
+ const motion = '(prefers-reduced-motion: reduce)';
+ let state = null, suppressReleaseClick = false, stackingPointer = false;
+
+ document.addEventListener('pointerdown', event => {
   suppressReleaseClick=false;
+  stackingPointer=!!event.target.closest?.('.stack-tile-group > .tile');
+ }, true);
+ document.addEventListener('contextmenu', event => {
+  if (stackingPointer || event.target.closest?.('.stack-tile-group > .tile')) event.preventDefault();
+ }, true);
+ document.addEventListener('touchend', event => {
+  if (stackingPointer && suppressReleaseClick && event.cancelable) event.preventDefault();
+ }, {capture:true, passive:false});
+ document.addEventListener('click', event => {
+  if (suppressReleaseClick && event.detail) {
+   suppressReleaseClick=false;
+   event.preventDefault();
+   event.stopImmediatePropagation();
+   return;
+  }
+  if (overviewOpen() && gridChrome.some(element => element.contains(event.target))) closeOverview(false);
+ }, true);
+
+ function overviewOpen() {
+  return dialog.open && !!state?.id;
+ }
+
+ function positionOverview() {
+  if (!overviewOpen()) return;
+  const [slot,tools] = gridChrome;
+  const top = Math.max(0,
+   slot.getBoundingClientRect().bottom,
+   tools.classList.contains('tools-visible') ? tools.offsetHeight : 0);
+  const maxTop = Math.max(0, innerHeight - gridChrome[2].offsetHeight - 130);
+  dialog.style.setProperty('--stack-top', Math.min(top,maxTop)+'px');
+ }
+
+ const chromeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(positionOverview) : null;
+ window.addEventListener('resize',positionOverview);
+
+ function closeOverview(restoreFocus=true) {
+  const origin=state?.origin;
+  dialog.close();
+  shade.hidden=true;
+  document.body.classList.remove('stack-sheet-open');
+  grid.inert=active || !$('filterPanel').hidden;
+  for (const element of gridChrome) chromeObserver?.unobserve(element);
+  for (const animation of shade.getAnimations?.() || []) animation.cancel();
+  if (restoreFocus && origin?.isConnected) origin.focus({preventScroll:true});
+ }
+
+ shade.onclick=() => closeOverview();
+ document.addEventListener('keydown', event => {
+  if (event.key!=='Escape' || event.defaultPrevented || !overviewOpen()) return;
   event.preventDefault();
-  event.stopImmediatePropagation();
+  event.stopPropagation();
+  if (back.hidden) closeOverview();
+  else back.click();
  }, true);
 
  function read(folder = currentFolderId) {
@@ -112,6 +165,7 @@
   tile.oncontextmenu = event => {
    event.preventDefault();
    const alreadyOpened = suppressClick && dialog.open;
+   if (press) suppressReleaseClick=true;
    cancel();
    suppressClick = true;
    if (!alreadyOpened && !dialog.open) open();
@@ -153,6 +207,7 @@
    layerImages.set(member,layer);
    const side = i ? 1 : -1;
    const angle = side * (2 + (seed+i) % 4 * .45);
+   layer.dataset.angle = angle;
    layer.style.transform = `translate(${side * 3}px,${3 + i}px) rotate(${angle}deg)`;
    wrapper.append(layer);
   }
@@ -161,20 +216,39 @@
   tile.setAttribute('aria-label', tile.dataset.baseLabel);
   tile.setAttribute('aria-description', 'Lange drücken oder Umschalt+F10 für die Stapelübersicht.');
   tile.onclick = () => openMember(group.stack.id, group.members, group.members.indexOf(photo), tile);
-  bindHold(tile, () => openStack(group.stack.id, tile));
+  bindHold(tile, () => openStack(group.stack.id, tile, {
+   cover:tile.getBoundingClientRect(),
+   layers:new Map(layers.map(member => {
+    const layer=layerImages.get(member);
+    return [member.key,{rect:layer.hidden ? null : layer.getBoundingClientRect(), angle:layer.dataset.angle}];
+   }))
+  }));
   return wrapper;
  }
 
  function show(title, canGoBack = false) {
   if (state) state.preview = null;
   dialog.classList.toggle('stack-overview', !!state?.id);
+  dialog.setAttribute('closedby','closerequest');
   heading.textContent = title;
   back.hidden = !canGoBack;
   body.replaceChildren();
   dialog.scrollTop = 0;
-  if (!dialog.open) dialog.showModal();
-  else $('photoStacksClose').focus({preventScroll:true});
-  fitOpenDialogs();
+  if (state?.id) {
+   if (!dialog.open) {
+    setMenu(true);
+    shade.hidden=false;
+    document.body.classList.add('stack-sheet-open');
+    grid.inert=true;
+    dialog.show();
+    for (const element of gridChrome) chromeObserver?.observe(element);
+   }
+   positionOverview();
+  } else {
+   if (!dialog.open) dialog.showModal();
+   fitOpenDialogs();
+  }
+  $('photoStacksClose').focus({preventScroll:true});
   return body;
  }
 
@@ -527,23 +601,23 @@
 
  function openMember(id, members, position, origin) {
   const folder=currentFolderId, epoch=selectionEpoch;
-  if (dialog.open) dialog.close();
+  if (overviewOpen()) closeOverview(false);
   openStackDetail(members,position,() => {
    if (folder===currentFolderId && epoch===selectionEpoch) openStack(id,origin);
   });
  }
 
- function openStack(id, origin) {
+ function openStack(id, origin, source = null) {
   start(origin);
   state.id = id;
-  renderStack();
+  renderStack(source);
  }
 
- function renderStack() {
+ function renderStack(source = null) {
   const {id} = state;
   const stack = read().find(group => group.id === id);
   if (!stack) {
-   dialog.close();
+   if (overviewOpen()) closeOverview();
    return;
   }
   const byKey = new Map(allPhotos.map(photo => [photo.key, photo]));
@@ -565,15 +639,40 @@
    more.setAttribute('aria-label', 'Stapeloptionen für ' + photo.name);
    footer.append(more);
    card.append(footer);
+   card.dataset.photoKey=photo.key;
    cards.append(card);
   }
   panel.append(cards, button('Stapel auflösen', () => {
-   if (change(stacks => stacks.filter(group => group.id !== id))) dialog.close();
+   if (change(stacks => stacks.filter(group => group.id !== id))) closeOverview();
   }, 'stack-action'));
+  if (source) expandStack(cards,source);
+ }
+
+ function expandStack(cards, source) {
+  if (matchMedia(motion).matches || !shade.animate || !source.cover.width) return;
+  const {left,top,right,bottom}=source.cover;
+  shade.animate([
+   {clipPath:`inset(${Math.max(0,top)}px ${Math.max(0,innerWidth-right)}px ${Math.max(0,innerHeight-bottom)}px ${Math.max(0,left)}px round 8px)`,opacity:.45},
+   {clipPath:'inset(0 round 0px)',opacity:1}
+  ],{duration:320,easing:'cubic-bezier(.2,.72,.24,1)'});
+  const visibleArea=dialog.getBoundingClientRect();
+  let order=0;
+  for (const card of cards.children) {
+   const image=card.querySelector('.stack-card-image');
+   const target=image.getBoundingClientRect();
+   if (!target.width || !target.height || target.top>=visibleArea.bottom || target.bottom<=visibleArea.top) continue;
+   const layer=source.layers.get(card.dataset.photoKey);
+   const from=layer?.rect || source.cover;
+   const angle=layer?.rect ? Number(layer.angle) : 0;
+   image.animate([
+    {transform:`translate(${from.left-target.left}px,${from.top-target.top}px) rotate(${angle}deg) scale(${from.width/target.width},${from.height/target.height})`,transformOrigin:'top left'},
+    {transform:'none',transformOrigin:'top left'}
+   ],{duration:410,delay:Math.min(order++*24,96),easing:'cubic-bezier(.2,.78,.26,1)',fill:'backwards'});
+  }
  }
 
  function memberOptions(stack, photo) {
-  back.onclick = renderStack;
+  back.onclick = () => renderStack();
   const panel = show('Bild im Stapel', true);
   if (photo.key !== stack.cover) {
    panel.append(button('Als Titelbild verwenden', () => {
@@ -615,18 +714,19 @@
   }).catch(() => {});
  }
 
- $('photoStacksClose').onclick = () => dialog.close();
+ $('photoStacksClose').onclick = () => {if (overviewOpen()) closeOverview(); else dialog.close();};
  dialog.addEventListener('cancel', event => {
-  if (back.hidden) return;
+  if (!overviewOpen() && back.hidden) return;
   event.preventDefault();
-  back.click();
+  if (back.hidden) closeOverview();
+  else back.click();
  });
  dialog.addEventListener('close', () => {
   if (dialog.open) return;
   const origin = state?.origin;
   state = null;
   body.replaceChildren();
-  if (origin?.isConnected) origin.focus({preventScroll:true});
+  if (origin?.isConnected && !active && !document.body.classList.contains('stack-sheet-open') && !dialog.classList.contains('stack-overview')) origin.focus({preventScroll:true});
   pruneFull();
  });
  window.addEventListener('storage', event => {
@@ -635,10 +735,10 @@
    if (state?.id && dialog.open) renderStack();
   }
  });
- window.BildraumStacks = {entries, tileControl, refreshLayer:photo => {
+ window.BildraumStacks = {entries, tileControl, overviewOpen, refreshLayer:photo => {
   const img=layerImages.get(photo);
   if (!img?.isConnected) return;
   img.src=photo.url;
   img.hidden=false;
- }, previewPhoto:() => dialog.open ? state?.preview : null, close:() => {if (dialog.open) dialog.close();}};
+ }, previewPhoto:() => dialog.open ? state?.preview : null, close:() => {if (overviewOpen()) closeOverview(false); else if (dialog.open) dialog.close();}};
 })();
