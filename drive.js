@@ -80,7 +80,7 @@ function stopObserving(){obs?.disconnect();obs=null;queue.clear();}
 function observe(){stopObserving();const c=ctx;scheduleFill(c);if(!online(c)||active||atHome||document.hidden)return;
  const byTile=albumLanding
   ?new Map([...albumCardImages].flatMap(([photo,images])=>images.map(image=>[image,photo])))
-  :new Map(photos.map(p=>[tileMap.get(p.key),p]));
+  :new Map([...gridOriginals].map(([tile,{p}])=>[tile,p]));
  if(typeof IntersectionObserver!=='function'){for(const p of new Set(byTile.values()))if(!p.thumb)queue.add(p);pump();return;}obs=new IntersectionObserver(entries=>{if(!online(c)||active)return;for(const e of entries){const p=byTile.get(e.target);if(!p)continue;if(e.isIntersecting&&!p.thumb&&!p.previewFailed)queue.add(p);else queue.delete(p);}pump();},{rootMargin:'320px 0px'});for(const [tile,p] of byTile)if(tile&&!p.thumb&&!p.previewFailed)obs.observe(tile);
 }
 function slowConnection(){const n=navigator.connection;return !!n&&(n.saveData||['slow-2g','2g','3g'].includes(n.effectiveType)||n.downlink>0&&n.downlink<1);}
@@ -241,5 +241,12 @@ async function homeScreen(rec,p,signal){
  await window.BildraumMedia.put(rec.id,p,blob);return valid()?blob:null;
  }catch{return null;}
 }
-window.BildraumDrive={open:openFolder,refresh,leave,observe,stopObserving,original,screen,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
+async function stackPreview(photo){
+ const c=ctx;
+ if(!online(c)||!allPhotos.includes(photo)||photo.thumb)return;
+ if(photo.previewJob){await photo.previewJob;return;}
+ const blob=await remoteThumb(c,photo);
+ if(blob&&online(c)&&allPhotos.includes(photo))await makeThumb(c,photo,blob);
+}
+window.BildraumDrive={stackPreview,open:openFolder,refresh,leave,observe,stopObserving,original,screen,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
 })();
