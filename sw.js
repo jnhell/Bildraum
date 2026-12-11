@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='7.7.8', PREFIX='bildraum-app-', CACHE=PREFIX+VERSION;
+const VERSION='7.7.9', PREFIX='bildraum-app-', CACHE=PREFIX+VERSION;
 const root=self.registration.scope, url=p=>new URL(p,root).href;
 const files=['index.html','manifest.json','pwa.js','icon-192.png','icon-512.png','thumbnail-worker.js','media-cache.js','drive.js','sync.js','identity.js','capture.js','stacks.js','fonts/barlow-Light.woff2','fonts/barlow-Regular.woff2','fonts/barlow-Medium.woff2','fonts/barlow-SemiBold.woff2','fonts/barlow-Bold.woff2'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);for(const file of files){const response=await fetch(url(file),{cache:'reload',credentials:'same-origin'});if(!response.ok)throw Error('App-Datei fehlt: '+file);if(file==='index.html'&&!(await response.clone().text()).includes('<meta name="bildraum-version" content="'+VERSION+'">'))throw Error('App-Version stimmt nicht überein');await cache.put(url(file),response);}})()));
