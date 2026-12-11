@@ -8,8 +8,15 @@
  const heading = $('photoStacksTitle');
  const body = $('photoStacksBody');
  const back = $('photoStacksBack');
- const stackIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 17l9 5 9-5"/></svg>';
- let state = null;
+ const layerImages = new WeakMap();
+ let state = null, suppressReleaseClick = false;
+ dialog.addEventListener('pointerdown', () => {suppressReleaseClick=false;}, true);
+ dialog.addEventListener('click', event => {
+  if (!suppressReleaseClick || !event.detail) return;
+  suppressReleaseClick=false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+ }, true);
 
  function read(folder = currentFolderId) {
   try {
@@ -51,7 +58,7 @@
    const members = stack.keys.map(key => byKey.get(key)).filter(Boolean);
    if (members.length < 2) continue;
    const cover = members.find(photo => photo.key === stack.cover) || members[0];
-   const group = {stack, cover, count:members.length, visibleCount:0};
+   const group = {stack, cover, members, visibleCount:0};
    for (const photo of members) membership.set(photo.key, group);
   }
   for (const photo of visible) {
@@ -77,34 +84,90 @@
   return control;
  }
 
- function tileControl(tile, photo, group) {
-  if (singleColumn || !currentFolderId) return tile;
-  const wrapper = document.createElement('div');
-  wrapper.className = 'stack-tile-wrap';
-  wrapper.append(tile);
-  if (group) {
-   const count = document.createElement('span');
-   count.className = 'stack-tile-count';
-   count.innerHTML = stackIcon;
-   count.append(String(group.count));
-   count.setAttribute('aria-hidden', 'true');
-   tile.append(count);
-   tile.dataset.baseLabel = `Stapel mit ${group.count} Bildern öffnen, ${group.visibleCount} im Filter`;
-   tile.setAttribute('aria-label', tile.dataset.baseLabel);
-   wrapper.classList.add('stack-tile-group');
-   tile.onclick = () => openStack(group.stack.id);
-  } else {
-   const more = button('', () => openMenu(photo, more), 'stack-tile-more');
-   more.innerHTML = libIcon.more;
-   more.setAttribute('aria-label', 'Bildoptionen für ' + photo.name);
-   more.setAttribute('aria-haspopup', 'dialog');
-   wrapper.append(more);
+ function bindHold(tile, open) {
+  let timer = 0;
+  let press = null;
+  let suppressClick = false;
+  function cancel() {
+   clearTimeout(timer);
+   press = null;
   }
+  tile.onpointerdown = event => {
+   if (!event.isPrimary || event.button !== 0) return;
+   cancel();
+   suppressClick = false;
+   press = {id:event.pointerId, x:event.clientX, y:event.clientY};
+   timer = setTimeout(() => {
+    if (!tile.isConnected || grid.inert || !press) return;
+    suppressClick = true;
+    suppressReleaseClick = true;
+    cancel();
+    open();
+   }, 480);
+  };
+  tile.onpointermove = event => {
+   if (event.pointerId === press?.id && Math.hypot(event.clientX-press.x, event.clientY-press.y) > 10) cancel();
+  };
+  tile.onpointerup = tile.onpointercancel = tile.onpointerleave = cancel;
+  tile.oncontextmenu = event => {
+   event.preventDefault();
+   const alreadyOpened = suppressClick && dialog.open;
+   cancel();
+   suppressClick = true;
+   if (!alreadyOpened && !dialog.open) open();
+  };
+  tile.onkeydown = event => {
+   if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    event.preventDefault();
+    open();
+   }
+  };
+  const tap = tile.onclick;
+  tile.onclick = event => {
+   if (suppressClick && event.detail) {
+    suppressClick = false;
+    return;
+   }
+   tap?.(event);
+  };
+ }
+
+ function tileControl(tile, photo, group) {
+  tile.setAttribute('aria-description', 'Lange drücken oder Umschalt+F10 für weitere Aktionen.');
+  tile.setAttribute('aria-keyshortcuts', 'Shift+F10');
+  if (!group) {
+   bindHold(tile, () => openMenu(photo, tile));
+   return tile;
+  }
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'stack-tile-wrap stack-tile-group';
+  const layers = group.members.filter(member => member !== photo).slice(0, 2);
+  const seed = [...group.stack.id].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  for (const [i, member] of layers.entries()) {
+   const layer = image(member);
+   layer.className = 'stack-layer';
+   layer.loading = 'lazy';
+   layer.draggable = false;
+   layer.hidden = !(member.thumb instanceof Blob);
+   layerImages.set(member,layer);
+   const side = i ? 1 : -1;
+   const angle = side * (2 + (seed+i) % 4 * .45);
+   layer.style.transform = `translate(${side * 3}px,${3 + i}px) rotate(${angle}deg)`;
+   wrapper.append(layer);
+  }
+  wrapper.append(tile);
+  tile.dataset.baseLabel = `Titelbild eines Stapels mit ${group.members.length} Bildern öffnen`;
+  tile.setAttribute('aria-label', tile.dataset.baseLabel);
+  tile.setAttribute('aria-description', 'Lange drücken oder Umschalt+F10 für die Stapelübersicht.');
+  tile.onclick = () => openMember(group.stack.id, group.members, group.members.indexOf(photo), tile);
+  bindHold(tile, () => openStack(group.stack.id, tile));
   return wrapper;
  }
 
  function show(title, canGoBack = false) {
   if (state) state.preview = null;
+  dialog.classList.toggle('stack-overview', !!state?.id);
   heading.textContent = title;
   back.hidden = !canGoBack;
   body.replaceChildren();
@@ -119,10 +182,174 @@
   state = {folder:currentFolderId, epoch:selectionEpoch, origin};
  }
 
+ function filterFromPhoto(kind, configure) {
+  resetGridFilterValues();
+  gridFilterPanel = '';
+  setGridTagPopup(false);
+  configure();
+  dialog.close();
+  chooseGridFilter(kind, false);
+  applyFilter(true);
+  schedulePrefs();
+ }
+
+ const photoFormat = photo => photo.ratio === 1 ? 'square' : photo.ratio < 1 ? 'portrait' : 'landscape';
+ const formatNames = {square:'Quadratische Bilder anzeigen', portrait:'Hochformate anzeigen', landscape:'Querformate anzeigen'};
+
+ async function photoTone(photo) {
+  if (photo.driveId && !photo.thumb) await window.BildraumDrive?.stackPreview(photo).catch(() => {});
+  const source = spectrumSource(photo);
+  const values = spectrumIndex(photo) || (source && await measureSpectrum(source));
+  if (!values) return null;
+  let strongest = 9;
+  for (let tone=10; tone<=11; tone++) {
+   if (spectrumToneScore(values,tone) > spectrumToneScore(values,strongest)) strongest=tone;
+  }
+  for (let hue=0; hue<360; hue+=5) {
+   const tone=spectrumHueOffset+hue;
+   if (spectrumToneScore(values,tone) > spectrumToneScore(values,strongest)) strongest=tone;
+  }
+  return {tone:strongest, values};
+ }
+
+ async function fileFor(photo) {
+  if (photo.file instanceof File) return photo.file;
+  const url = await resolveOriginal(photo);
+  if (!url && !(photo.thumb instanceof Blob)) throw Error('Bilddatei fehlt');
+  const blob = url ? await (await fetch(url)).blob() : photo.thumb;
+  const name = url ? photo.name : photo.name.replace(/\.[^.]+$/, '') + '-Vorschau.' + (blob.type.split('/')[1] || 'jpg');
+  return new File([blob],name,{type:blob.type});
+ }
+
+ async function asPng(photo) {
+  const blob = await fileFor(photo);
+  if (blob.type === 'image/png') return blob;
+  const bitmap = await createImageBitmap(blob);
+  try {
+   const canvas = document.createElement('canvas');
+   canvas.width = bitmap.width;
+   canvas.height = bitmap.height;
+   canvas.getContext('2d').drawImage(bitmap,0,0);
+   return await new Promise((resolve,reject) => canvas.toBlob(png => png ? resolve(png) : reject(Error('PNG')), 'image/png'));
+  } finally {bitmap.close();}
+ }
+
+ function fileActions(photo,panel) {
+  const row = document.createElement('div');
+  row.className = 'stack-menu-file-actions';
+  const status = note('', 'status');
+  const failed = () => {status.textContent = 'Diese Bildaktion ist gerade nicht verfügbar.';};
+  const copy = button('Kopieren', async () => {
+   try {
+    await navigator.clipboard.write([new ClipboardItem({'image/png':asPng(photo)})]);
+    status.textContent = 'Bild kopiert.';
+   } catch {failed();}
+  }, 'stack-action');
+  copy.disabled = !navigator.clipboard?.write || typeof ClipboardItem !== 'function';
+  const download = button('Herunterladen', async () => {
+   try {
+    const file = await fileFor(photo);
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href=url;
+    link.download=file.name;
+    panel.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+   } catch {failed();}
+  }, 'stack-action');
+  let shareFile = photo.file instanceof File ? photo.file : null;
+  const share = button('Teilen', async () => {
+   try {
+    if (shareFile) {
+     if (!navigator.canShare({files:[shareFile]})) return failed();
+     await navigator.share({files:[shareFile]});
+     return;
+    }
+    share.disabled = true;
+    shareFile = await fileFor(photo);
+    status.textContent = 'Bild bereit. Tippe erneut auf Teilen.';
+   } catch (error) {
+    if (error.name !== 'AbortError') failed();
+   } finally {share.disabled = false;}
+  }, 'stack-action');
+  share.disabled = !navigator.share || !navigator.canShare;
+  row.append(copy,download,share);
+  panel.append(row,status);
+ }
+
  function openMenu(photo, origin) {
   start(origin);
-  const panel = show('Bildoptionen');
-  panel.append(button('Ähnliche Aufnahmen finden', () => void search(photo), 'stack-action'));
+  const run = state;
+  const current = () => state === run && dialog.open && heading.textContent === 'Bildaktionen';
+  const panel = show('Bildaktionen');
+  const label=document.createElement('h3');
+  label.className='stack-menu-heading';
+  label.textContent='Bilder im Ordner entdecken';
+  const actions=document.createElement('div');
+  actions.className='stack-menu-actions';
+  const add=(text,action)=> {
+   const control=button(text,action,'stack-action');
+   actions.append(control);
+   return control;
+  };
+  add('Ähnliche Aufnahmen finden', () => void search(photo));
+  const color=add('Fotos mit ähnlichen Farben', () => {
+   const {tone,values}=run.color;
+   filterFromPhoto('spectrum', () => {
+    const scan=spectrumFolder();
+    scan.records.set(spectrumPhotoKey(photo),values);
+    scan.selection=[tone,null];
+    gridPaletteFilter={colorScores:new Map(),manualColorSort:false};
+   });
+  });
+  color.disabled=true;
+  const time=add('Fotos rund um diese Aufnahmezeit', () => {
+   filterFromPhoto('time', () => {
+    photo.takenAt=run.stamp;
+    const instant=Date.parse(run.stamp+'Z');
+    const start=new Date(instant-maxGap).toISOString().slice(0,19);
+    const end=new Date(instant+maxGap).toISOString().slice(0,19);
+    gridTimeRange={id:'photo-time:'+run.stamp,title:run.stamp.slice(11,16)+' Uhr · ± 5 Min.',start,end};
+    gridTimeSort=true;
+   });
+  });
+  time.disabled=true;
+  const tags=tagsOf(photo);
+  const stars=ratingOf(photo);
+  add(tags.length ? 'Fotos mit denselben Tags' : 'Fotos ohne Tags', () => filterFromPhoto('tags', () => {
+   const filters=collectionFilters?.tags||tagRecord(true);
+   filters.include=tags.slice();
+   filters.exclude=[];
+   filters.noTags=!tags.length;
+   filters.mode='all';
+   persistTagFilters();
+   renderTagSettings();
+  }));
+  add(stars ? `Fotos mit ${stars} ${stars===1?'Stern':'Sternen'}` : 'Fotos ohne Bewertung', () => filterFromPhoto('rating', () => {
+   filterMode.value='eq';
+   threshold.value=String(stars);
+  }));
+  add(formatNames[photoFormat(photo)], () => filterFromPhoto('format', () => {orientation.value=photoFormat(photo);}));
+  panel.append(label,actions);
+  const fileLabel=document.createElement('h3');
+  fileLabel.className='stack-menu-heading';
+  fileLabel.textContent='Bilddatei';
+  panel.append(fileLabel);
+  fileActions(photo,panel);
+  void photoTone(photo).then(value => {
+   if (!current()) return;
+   run.color=value;
+   color.disabled=!value;
+   if (!value) color.textContent='Ähnliche Farben · Vorschau fehlt';
+  }).catch(() => {});
+  void captureStamp(photo).then(value => {
+   if (!current()) return;
+   run.stamp=value;
+   time.disabled=!value;
+   if (!value) time.textContent='Aufnahmezeit unbekannt';
+  });
  }
 
  function note(label, role) {
@@ -141,10 +368,14 @@
   return img;
  }
 
+ async function captureStamp(photo) {
+  if (photo.takenAt !== undefined || !(photo.file instanceof Blob)) return photo.takenAt || '';
+  if (!captureTimes.has(photo)) captureTimes.set(photo, readCapture(photo.file).catch(() => ''));
+  return captureTimes.get(photo);
+ }
+
  async function captureTime(photo) {
-  if (photo.takenAt !== undefined || !(photo.file instanceof Blob)) return Date.parse(photo.takenAt || '');
-  if (!captureTimes.has(photo)) captureTimes.set(photo, readCapture(photo.file).catch(() => null));
-  return Date.parse(await captureTimes.get(photo) || '');
+  return Date.parse(await captureStamp(photo) || '');
  }
 
  async function describe(photo) {
@@ -228,7 +459,10 @@
   tile.className = 'stack-card';
   const display = button('', open, 'stack-card-image');
   display.setAttribute('aria-label', photo.name + ' öffnen');
-  display.append(image(photo));
+  const thumbnail=image(photo);
+  thumbnail.loading='lazy';
+  if (state?.id) thumbnail.style.aspectRatio=String(photo.ratio);
+  display.append(thumbnail);
   tile.append(display);
   return tile;
  }
@@ -291,8 +525,16 @@
   if (ok) dialog.close();
  }
 
- function openStack(id) {
-  start(document.activeElement);
+ function openMember(id, members, position, origin) {
+  const folder=currentFolderId, epoch=selectionEpoch;
+  if (dialog.open) dialog.close();
+  openStackDetail(members,position,() => {
+   if (folder===currentFolderId && epoch===selectionEpoch) openStack(id,origin);
+  });
+ }
+
+ function openStack(id, origin) {
+  start(origin);
   state.id = id;
   renderStack();
  }
@@ -314,7 +556,7 @@
   const cards = document.createElement('div');
   cards.className = 'stack-results';
   for (const [i, photo] of members.entries()) {
-   const card = photoCard(photo, () => preview(members, i, renderStack));
+   const card = photoCard(photo, () => openMember(id,members,i,state.origin));
    const footer = document.createElement('div');
    footer.className = 'stack-card-footer';
    if (photo === cover) footer.append(note('Titelbild'));
@@ -393,5 +635,10 @@
    if (state?.id && dialog.open) renderStack();
   }
  });
- window.BildraumStacks = {entries, tileControl, previewPhoto:() => dialog.open ? state?.preview : null, close:() => {if (dialog.open) dialog.close();}};
+ window.BildraumStacks = {entries, tileControl, refreshLayer:photo => {
+  const img=layerImages.get(photo);
+  if (!img?.isConnected) return;
+  img.src=photo.url;
+  img.hidden=false;
+ }, previewPhoto:() => dialog.open ? state?.preview : null, close:() => {if (dialog.open) dialog.close();}};
 })();
