@@ -222,7 +222,7 @@
   tile.dataset.baseLabel = `Titelbild eines Stapels mit ${group.members.length} Bildern öffnen`;
   tile.setAttribute('aria-label', tile.dataset.baseLabel);
   if (!selectionMode) {
-   const open=() => openStackDetail(group.stack.id,group.members,group.members.indexOf(photo),tile);
+   const open=tile.onclick;
    tile.setAttribute('aria-description','Lange drücken oder Umschalt+F10, um den Stapel mit Miniaturen zu öffnen.');
    tile.onclick=open;
    bindHold(tile, () => {
@@ -355,13 +355,17 @@
   summary.innerHTML='Ähnliche Bilder und Filter<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   const actions=document.createElement('div');
   actions.className='stack-menu-actions';
-  const add=(text,action)=> {
+  const add=(kind,text,action)=> {
    const control=button(text,action,'stack-action');
+   const icon=kind==='similar'
+    ? '<rect x="7" y="7" width="14" height="14" rx="2"/><path d="M17 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2m1 1 4-4 3 3 2-2 4 4"/><circle cx="16" cy="11" r="1"/>'
+    : gridFilterDefinitions.find(([value])=>value===kind)[3];
+   control.insertAdjacentHTML('afterbegin',controlIcon(icon));
    actions.append(control);
    return control;
   };
-  add('Ähnliche Bilder anzeigen', () => void search(photo));
-  const color=add('Fotos mit ähnlichen Farben', () => {
+  add('similar','Ähnliche Bilder anzeigen', () => void search(photo));
+  const color=add('spectrum','Fotos mit ähnlichen Farben', () => {
    const {tone,values}=run.color;
    filterFromPhoto('spectrum', () => {
     const scan=spectrumFolder();
@@ -371,7 +375,7 @@
    });
   });
   color.disabled=true;
-  const time=add('Fotos rund um diese Aufnahmezeit', () => {
+  const time=add('time','Fotos rund um diese Aufnahmezeit', () => {
    filterFromPhoto('time', () => {
     photo.takenAt=run.stamp;
     const instant=Date.parse(run.stamp+'Z');
@@ -384,7 +388,7 @@
   time.disabled=true;
   const tags=tagsOf(photo);
   const stars=ratingOf(photo);
-  add(tags.length ? 'Fotos mit denselben Tags' : 'Fotos ohne Tags', () => filterFromPhoto('tags', () => {
+  add('tags',tags.length ? 'Fotos mit denselben Tags' : 'Fotos ohne Tags', () => filterFromPhoto('tags', () => {
    const filters=collectionFilters?.tags||tagRecord(true);
    filters.include=tags.slice();
    filters.exclude=[];
@@ -393,11 +397,11 @@
    persistTagFilters();
    renderTagSettings();
   }));
-  add(stars ? `Fotos mit ${stars} ${stars===1?'Stern':'Sternen'}` : 'Fotos ohne Bewertung', () => filterFromPhoto('rating', () => {
+  add('rating',stars ? `Fotos mit ${stars} ${stars===1?'Stern':'Sternen'}` : 'Fotos ohne Bewertung', () => filterFromPhoto('rating', () => {
    filterMode.value='eq';
    threshold.value=String(stars);
   }));
-  add(formatNames[photoFormat(photo)], () => filterFromPhoto('format', () => {orientation.value=photoFormat(photo);}));
+  add('format',formatNames[photoFormat(photo)], () => filterFromPhoto('format', () => {orientation.value=photoFormat(photo);}));
   accordion.append(summary,actions);
   panel.append(accordion);
   const fileLabel=document.createElement('h3');
@@ -409,13 +413,13 @@
    if (!current()) return;
    run.color=value;
    color.disabled=!value;
-   if (!value) color.textContent='Ähnliche Farben · Vorschau fehlt';
+   if (!value) color.lastChild.textContent='Ähnliche Farben · Vorschau fehlt';
   }).catch(() => {});
   void captureStamp(photo).then(value => {
    if (!current()) return;
    run.stamp=value;
    time.disabled=!value;
-   if (!value) time.textContent='Aufnahmezeit unbekannt';
+   if (!value) time.lastChild.textContent='Aufnahmezeit unbekannt';
   });
  }
 
@@ -600,27 +604,19 @@
  };
 
  function renderDetail() {
-  const visible=active && menuVisible && !tagMode && $('filterPanel').hidden && stackDetail && photos.length>1;
+  const group=active ? currentGridStack() : null;
+  const members=group?.members;
+  const visible=!!(menuVisible && !tagMode && $('filterPanel').hidden && members?.length>1);
   strip.hidden=!visible;
-  document.body.classList.toggle('has-stack-strip',!!visible);
-  if (!active || !stackDetail) {
+  if (!members) {
    if (stripPhotos.length) thumbs.replaceChildren();
    stripPhotos=[];
   }
   if (!visible) return;
-  if (stripPhotos.length!==photos.length || stripPhotos.some((photo,i) => photo!==photos[i])) {
-   stripPhotos=photos.slice();
-   thumbs.replaceChildren(...photos.map(photo => {
-    const thumb=button('', () => {
-     const next=photos.indexOf(photo);
-     if (next<0 || next===index) return;
-     stopSlideshow();
-     closeRatingSub();
-     clearTimeout(tapTimer);
-     lastTap=0;
-     resetFade();
-     show(next);
-    });
+  if (stripPhotos!==members) {
+   stripPhotos=members;
+   thumbs.replaceChildren(...members.map(photo => {
+    const thumb=button('', () => showGridStackMember(photo));
     thumb.setAttribute('aria-label',photo.name+' anzeigen');
     const preview=image(photo);
     preview.loading='lazy';
@@ -629,7 +625,7 @@
     return thumb;
    }));
   }
-  const current=thumbs.children[index];
+  const current=thumbs.children[members.findIndex(photo=>photo.key===photos[index]?.key)];
   for (const thumb of thumbs.children) {
    if (thumb===current) thumb.setAttribute('aria-current','true');
    else thumb.removeAttribute('aria-current');
@@ -639,7 +635,7 @@
 
  stackMore.innerHTML=libIcon.more;
  stackMore.onclick=() => {
-  const stack=read().find(({id}) => id===stackDetail?.id);
+  const stack=read().find(({id}) => id===currentGridStack()?.stack.id);
   const photo=photos[index];
   if (!stack || !photo) return;
   start(stackMore);
