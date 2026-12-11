@@ -10,13 +10,15 @@
  const layerImages = new WeakMap();
  const strip = $('stackDetailStrip');
  const thumbs = $('stackDetailThumbs');
+ const stripToggle = $('stackDetailToggle');
+ const stripCount = $('stackDetailCount');
  const stackMore = $('stackDetailMore');
  const selectionBar = $('stackSelectionBar');
  const primary = $('stackSelectionPrimary');
  const clear = $('stackSelectionClear');
  let state = null, suppressReleaseClick = false, stackingPointer = false;
  let selecting = false, selected = new Set(), eligible = new Set();
- let stripPhotos = [];
+ let stripPhotos = [], openStripId = null;
 
  document.addEventListener('pointerdown', event => {
   suppressReleaseClick=false;
@@ -606,7 +608,15 @@
  function renderDetail() {
   const group=active ? currentGridStack() : null;
   const members=group?.members;
-  const visible=!!(menuVisible && !tagMode && $('filterPanel').hidden && members?.length>1);
+  const available=!!(menuVisible && !ratingPanel.hidden && !tagMode && $('filterPanel').hidden && members?.length>1);
+  if (!available || openStripId!==group?.stack.id) openStripId=null;
+  const visible=available && !!openStripId;
+  stripToggle.hidden=!available;
+  if (available) {
+   stripCount.textContent=String(members.length);
+   stripToggle.setAttribute('aria-label',`Stapel mit ${members.length} Bildern`);
+  }
+  stripToggle.setAttribute('aria-expanded',String(visible));
   strip.hidden=!visible;
   if (!members) {
    if (stripPhotos.length) thumbs.replaceChildren();
@@ -632,6 +642,23 @@
   }
   if (current) thumbs.scrollLeft=current.offsetLeft - (thumbs.clientWidth-current.offsetWidth)/2;
  }
+
+ function closeStrip(focus=false) {
+  if (!openStripId) return false;
+  openStripId=null;
+  renderDetail();
+  if (focus && !stripToggle.hidden) stripToggle.focus({preventScroll:true});
+  return true;
+ }
+
+ stripToggle.onclick=() => {
+  if (stripToggle.hidden || closeStrip()) return;
+  const group=currentGridStack();
+  if (!group) return;
+  closeRatingSub();
+  openStripId=group.stack.id;
+  renderDetail();
+ };
 
  stackMore.innerHTML=libIcon.more;
  stackMore.onclick=() => {
@@ -680,7 +707,7 @@
 
   }
  });
- window.BildraumStacks = {entries, tileControl, renderGrid, renderDetail, resetSelection, refreshLayer:photo => {
+ window.BildraumStacks = {entries, tileControl, renderGrid, renderDetail, closeStrip, resetSelection, refreshLayer:photo => {
   const thumb=thumbs.children[stripPhotos.indexOf(photo)]?.querySelector('img');
   if (thumb) thumb.src=photo.url;
   const img=layerImages.get(photo);
