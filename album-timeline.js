@@ -5,12 +5,13 @@ const BildraumTimeline=(()=>{
  const weekdayFormat=new Intl.DateTimeFormat('de-DE',{weekday:'long',timeZone:'UTC'});
  const shortDate=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short',timeZone:'UTC'});
  const numberFormat=new Intl.NumberFormat('de-DE');
- const noteLength=4000,markupLength=24000;
+ const noteLength=4000,markupLength=24000,previewLimit=5;
  const noteTags=new Map(Object.entries({
   b:'strong',strong:'strong',i:'em',em:'em',div:'div',p:'p',br:'br',ul:'ul',ol:'ol',li:'li'
  }));
  const ignoredTags=new Set(['script','style','template','iframe','object','svg','math']);
  const icons={
+  arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
   gallery:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   note:'<path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7m-9 2 1-4 7-7 3 3-7 7-4 1Z"/>',
   time:'<path d="M10 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v3M7 2v4m9-4v4M3 9h17"/><circle cx="16.5" cy="16.5" r="5"/><path d="M16.5 14v2.5l1.5 1"/>'
@@ -183,51 +184,119 @@ const BildraumTimeline=(()=>{
   const teaser=button('','timeline-teaser',()=>open(event.id));
   teaser.dataset.timelineTeaser=event.id;
   teaser.setAttribute('aria-controls','albumTimeline');
-  const image=preview(eventCover(event.photos),albumCardImages);
-  image.className='timeline-teaser-cover';
+  const art=makeElement('span','timeline-teaser-art');
+  const first=event.photos[0],last=event.photos.at(-1);
+  const pair=last!==first&&(first.ratio||1)+(last.ratio||1)<=2.65;
+  for(const photo of pair?[first,last]:[first])art.append(preview(photo,albumCardImages));
   const copy=makeElement('span','timeline-teaser-copy');
+  const title=eventTitle(event);
+  if(title)copy.append(makeElement('strong','timeline-teaser-title',title));
   const when=event.start.slice(0,10)===event.end.slice(0,10)
    ? shortDate.format(new Date(event.start+'Z'))+' · '+clockLabel(event)
    : clockLabel(event);
-  const title=eventTitle(event);
-  copy.append(makeElement('strong','timeline-teaser-title',title||when));
-  const anecdote=event.notes.find(note=>note.html);
-  if(anecdote){
-   const words=noteBody(anecdote.html);
-   for(const block of words.querySelectorAll('p,div,li,br'))block.after(' ');
-   const description=words.textContent.trim().replace(/\s+/g,' ');
-   if(description)copy.append(makeElement('span','timeline-teaser-description',description));
-  }else if(title){
-   const time=makeElement('time','timeline-teaser-description',when);
-   time.dateTime=event.start;
-   copy.append(time);
-  }
-  const count=event.photos.length;
-  copy.append(makeElement('span','timeline-teaser-count',numberFormat.format(count)+(count===1?' Foto':' Fotos')));
-  teaser.append(image,copy);
+  const time=makeElement('time','timeline-teaser-time',when);
+  time.dateTime=event.start;
+  copy.append(time);
+  teaser.append(art,copy);
   return teaser;
+ }
+ function moreTeaser(remaining){
+  const more=button('','timeline-teaser timeline-teaser-more',()=>open(remaining[0]?.id||'','more'));
+  more.dataset.timelineTeaser='more';
+  more.setAttribute('aria-controls','albumTimeline');
+  const count=Math.min(remaining.length,previewLimit);
+  const title=count===0?'Entdecke deine Momente im Zeitstrahl'
+   :count===1?'Ein weiterer Moment wartet auf dich'
+   :count+' weitere Momente warten auf dich';
+  const action=makeElement('span','timeline-teaser-link','Zum Zeitstrahl');
+  action.append(icon('arrow'));
+  more.append(makeElement('strong','timeline-teaser-more-title',title),action);
+  return more;
  }
  function renderLanding(){
   const gallery=$('albumTimelineTeasers');
   const settings=library.albums[currentFolderId],ranges=normalizeTimeCollections(settings?.timeCollections);
-  const cards=featuredEvents(events(allPhotos,ranges,settings?.timeNotes||[],settings?.deletedTimeEvents||[])).map(teaserCard);
+  const moments=events(allPhotos,ranges,settings?.timeNotes||[],settings?.deletedTimeEvents||[]);
+  const featured=featuredEvents(moments);
+  const cards=featured.map(teaserCard);
+  if(cards.length)cards.push(moreTeaser(moments.filter(event=>!featured.includes(event))));
   const x=gallery.scrollLeft,focused=document.activeElement?.dataset.timelineTeaser;
   gallery.replaceChildren(...cards);
   gallery.hidden=!cards.length;
   gallery.scrollLeft=x;
   if(focused)(cards.find(card=>card.dataset.timelineTeaser===focused)||$('albumTimelineOpen')).focus({preventScroll:true});
  }
+ function eventPreviews(photos){
+  const cover=eventCover(photos);
+  const others=photos.filter(photo=>photo!==cover);
+  const count=Math.min(others.length,previewLimit-1);
+  const spaced=Array.from({length:count},(_,i)=>others[count===1?0:Math.round(i*(others.length-1)/(count-1))]);
+  return [cover,...spaced];
+ }
  function eventPhotos(event){
-  const photo=eventCover(event.photos);
-  const count=event.photos.length,photoCount=numberFormat.format(count);
-  const open=button('','timeline-photos',()=>openGrid(event));
-  open.style.setProperty('--capture-ratio',String(photo.ratio||1));
+  const photos=eventPreviews(event.photos),count=event.photos.length,photoCount=numberFormat.format(count);
+  const gallery=makeElement('div','timeline-photos');
+  gallery.style.setProperty('--capture-ratio',String(photos[0].ratio||1));
+  const track=makeElement('div','timeline-photo-track');
+  track.setAttribute('role','group');
+  track.setAttribute('aria-label','Fotovorschau');
+  for(const photo of photos){
+   track.append(preview(photo,previews));
+  }
+
+  const open=button('','timeline-photo-count',()=>openGrid(event));
   open.setAttribute('aria-label',photoCount+(count===1?' Foto ansehen':' Fotos ansehen'));
-  const badge=makeElement('span','timeline-photo-count');
-  badge.setAttribute('aria-hidden','true');
-  badge.append(icon('gallery'),makeElement('span','',photoCount));
-  open.append(preview(photo,previews),badge);
-  return open;
+  const visibleCount=makeElement('span','',photoCount);
+  visibleCount.setAttribute('aria-hidden','true');
+  open.append(icon('gallery'),visibleCount);
+  gallery.append(track,open);
+
+  let pointerStart=null,swiped=false;
+  track.addEventListener('pointerdown',e=>{pointerStart={x:e.clientX,y:e.clientY};swiped=false;});
+  track.addEventListener('pointermove',e=>{
+   if(pointerStart&&Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y)>8)swiped=true;
+  });
+  track.addEventListener('pointercancel',()=>{pointerStart=null;swiped=true;});
+  track.addEventListener('pointerup',()=>{pointerStart=null;});
+  track.onclick=()=>{if(!swiped)openGrid(event);};
+
+  if(photos.length>1){
+   track.tabIndex=0;
+   const dots=makeElement('div','timeline-photo-dots');
+   dots.setAttribute('role','group');
+   dots.setAttribute('aria-label','Vorschaubild wählen');
+   const last=photos.length-1;
+   let current=Math.min(visit?.slides.get(event.id)||0,last);
+   function go(index,smooth=true){
+    const target=Math.max(0,Math.min(last,index));
+    const behavior=smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant';
+    track.scrollTo({left:track.clientWidth*target,behavior});
+   }
+   for(let i=0;i<photos.length;i++){
+    const dot=button('','timeline-photo-dot',()=>go(i));
+    dot.setAttribute('aria-label','Vorschaubild '+(i+1)+' von '+photos.length);
+    dot.setAttribute('aria-current',String(i===current));
+    dots.append(dot);
+   }
+   track.addEventListener('scroll',()=>{
+    if(!isOpen()||!track.clientWidth)return;
+    const index=Math.max(0,Math.min(last,Math.round(track.scrollLeft/track.clientWidth)));
+    if(index===current)return;
+    dots.children[current].setAttribute('aria-current','false');
+    current=index;
+    dots.children[current].setAttribute('aria-current','true');
+    visit?.slides.set(event.id,current);
+   },{passive:true});
+   track.addEventListener('keydown',e=>{
+    const target={ArrowLeft:current-1,ArrowRight:current+1,Home:0,End:last}[e.key];
+    if(target===undefined)return;
+    e.preventDefault();
+    go(target);
+   });
+   if(current)requestAnimationFrame(()=>{if(track.isConnected)go(current,false);});
+   gallery.append(dots);
+  }
+  return gallery;
  }
  function eventCard(event){
   const item=makeElement('li','timeline-event');
@@ -329,10 +398,10 @@ const BildraumTimeline=(()=>{
  function timelineEvent(id){
   return [...$('timelineDays').querySelectorAll('[data-event]')].find(item=>item.dataset.event===id);
  }
- function open(eventId=''){
+ function open(eventId='',teaserKey=eventId){
   if(!albumLanding||atHome||active||loading||isOpen())return;
-  BildraumHistory.enter('timeline',close,()=>open(eventId));
-  visit={folder:currentFolderId,open:true,grid:false,albumY:window.scrollY,gridEvent:null,timelineY:0,teaserEvent:eventId};
+  BildraumHistory.enter('timeline',close,()=>open(eventId,teaserKey));
+  visit={folder:currentFolderId,open:true,grid:false,albumY:window.scrollY,gridEvent:null,timelineY:0,teaserEvent:teaserKey,slides:new Map()};
   stopGridObserver();
   syncScreen();
   const event=eventId&&timelineEvent(eventId);
@@ -359,6 +428,8 @@ const BildraumTimeline=(()=>{
  function leaveForGrid(event,feed=false){
   if(!isOpen())return;
   BildraumHistory.enter('event-grid',fromGrid,()=>leaveForGrid(event,feed));
+  const track=event&&timelineEvent(event.id)?.querySelector('.timeline-photo-track');
+  if(track?.clientWidth)visit.slides.set(event.id,Math.round(track.scrollLeft/track.clientWidth));
   visit.open=false;
   visit.grid=true;
   visit.timelineY=window.scrollY;
@@ -376,6 +447,7 @@ const BildraumTimeline=(()=>{
   if(!canReturn())return;
   if(BildraumHistory.backTo('timeline',fromGrid))return;
   const {timelineY,gridEvent}=visit;
+  const slide=visit.slides.get(gridEvent)||0;
   resetGridDiscovery();
   if(collectionFilters)restoreAlbumFilters();
   clearGrid();
@@ -385,8 +457,9 @@ const BildraumTimeline=(()=>{
   syncScreen();
   renderCount();
   window.scrollTo(0,timelineY);
-  const event=timelineEvent(gridEvent);
-  (event?.querySelector('.timeline-photos')||$('timelineTitle')).focus({preventScroll:true});
+  const event=timelineEvent(gridEvent),track=event?.querySelector('.timeline-photo-track');
+  if(track&&slide)track.scrollTo({left:track.clientWidth*slide,behavior:'instant'});
+  (event?.querySelector('.timeline-photo-count')||$('timelineTitle')).focus({preventScroll:true});
  }
  function clearGrid(){
   stopGridObserver();
