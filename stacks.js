@@ -16,19 +16,22 @@
  const selectionBar = $('stackSelectionBar');
  const primary = $('stackSelectionPrimary');
  const clear = $('stackSelectionClear');
- let state = null, suppressReleaseClick = false, stackingPointer = false;
- let selecting = false, selected = new Set(), eligible = new Set();
+ let state = null, suppressReleaseClick = false, gridTilePointer = false;
+ let selecting = false, selectionReference = null, selected = new Set(), eligible = new Set();
  let stripPhotos = [], openStripId = null;
 
  document.addEventListener('pointerdown', event => {
   suppressReleaseClick=false;
-  stackingPointer=!!event.target.closest?.('.stack-tile-group > .tile');
+  gridTilePointer=!!event.target.closest?.('#grid .tile');
  }, true);
  document.addEventListener('contextmenu', event => {
-  if (stackingPointer || event.target.closest?.('.stack-tile-group > .tile')) event.preventDefault();
+  if (gridTilePointer || event.target.closest?.('#grid .tile')) event.preventDefault();
+ }, true);
+ document.addEventListener('selectstart', event => {
+  if (gridTilePointer || event.target.closest?.('#grid .tile,#photoStacksDialog')) event.preventDefault();
  }, true);
  document.addEventListener('touchend', event => {
-  if (stackingPointer && suppressReleaseClick && event.cancelable) event.preventDefault();
+  if (gridTilePointer && suppressReleaseClick && event.cancelable) event.preventDefault();
  }, {capture:true, passive:false});
  document.addEventListener('click', event => {
   if (!suppressReleaseClick || !event.detail) return;
@@ -40,9 +43,7 @@
   if (event.key!=='Escape' || selectionBar.hidden || dialog.open || active || !selecting) return;
   event.preventDefault();
   event.stopPropagation();
-  resetSelection();
-  paintAtPosition();
-  primary.focus({preventScroll:true});
+  cancelGridSelection();
  }, true);
 
  function read(folder = currentFolderId) {
@@ -347,6 +348,7 @@
  }
 
  function openMenu(photo, origin) {
+  if (gridTilePointer) window.getSelection()?.removeAllRanges();
   start(origin);
   const run = state;
   const current = () => state === run && dialog.open && heading.textContent === 'Bildaktionen';
@@ -406,6 +408,17 @@
   add('format',formatNames[photoFormat(photo)], () => filterFromPhoto('format', () => {orientation.value=photoFormat(photo);}));
   accordion.append(summary,actions);
   panel.append(accordion);
+  const stackAction=button('Weitere Bilder für einen Stapel auswählen',()=>{
+   dialog.close();
+   beginGridSelection(photo.key);
+  },'stack-action');
+  stackAction.prepend($('stackDetailToggle').querySelector('svg').cloneNode(true));
+  const options=document.createElement('div');
+  options.className='stack-menu-actions';
+  options.append(stackAction);
+  const occupied=new Set(read().flatMap(stack=>stack.keys));
+  stackAction.disabled=occupied.has(photo.key)||photos.filter(item=>!occupied.has(item.key)).length<2;
+  panel.append(options);
   const fileLabel=document.createElement('h3');
   fileLabel.className='stack-menu-heading';
   fileLabel.textContent='Bilddatei';
@@ -541,6 +554,7 @@
 
  function resetSelection() {
   selecting=false;
+  selectionReference=null;
   selected.clear();
  }
 
@@ -554,33 +568,47 @@
  }
 
  function renderGrid(forceHidden=false) {
-  selectionBar.hidden=forceHidden || !gridSimilarityFilter || active || atHome || albumLanding ||
+  selectionBar.hidden=forceHidden || !(gridSimilarityFilter||selecting) || active || atHome || albumLanding ||
    loading || !$('filterPanel').hidden;
   if (selectionBar.hidden) return;
   const occupied=new Set(read().flatMap(stack => stack.keys));
   eligible=new Set(photos.filter(photo => !occupied.has(photo.key)).map(photo => photo.key));
   for (const key of selected) if (!eligible.has(key)) selected.delete(key);
-  if (eligible.size<2) resetSelection();
+  if (eligible.size<2) {
+   resetSelection();
+   if (!gridSimilarityFilter) {selectionBar.hidden=true;return;}
+  }
   updateSelectionButtons();
  }
 
- primary.onclick=() => {
-  if (!gridSimilarityFilter || selectionBar.hidden) return;
-  if (!selecting) {
-   selecting=true;
-   paintAtPosition();
-   for (const [key,tile] of tileMap) {
-    if (!eligible.has(key)) continue;
-    const rect=tile.getBoundingClientRect();
-    if (rect.bottom>0 && rect.top<innerHeight) {
-     tile.focus({preventScroll:true});
-     break;
-    }
+ function beginGridSelection(reference=null) {
+  selecting=true;
+  selectionReference=reference || gridSimilarityFilter?.reference || null;
+  if (reference)selected.add(reference);
+  paintAtPosition();
+  for (const [key,tile] of tileMap) {
+   if (!eligible.has(key)) continue;
+   const rect=tile.getBoundingClientRect();
+   if (rect.bottom>0 && rect.top<innerHeight) {
+    tile.focus({preventScroll:true});
+    break;
    }
-   return;
   }
+ }
+
+ function cancelGridSelection(){
+  const origin=selectionReference;
+  resetSelection();
+  paintAtPosition();
+  const focus=tileMap.get(origin) || (!primary.hidden&&!selectionBar.hidden ? primary : null);
+  focus?.focus({preventScroll:true});
+ }
+
+ primary.onclick=() => {
+  if (selectionBar.hidden) return;
+  if (!selecting) {beginGridSelection();return;}
   const context={folder:currentFolderId,epoch:selectionEpoch};
-  const reference=gridSimilarityFilter.reference;
+  const reference=selectionReference;
   const keys=photos.filter(photo => selected.has(photo.key) && eligible.has(photo.key)).map(photo => photo.key);
   if (keys.length<2) return;
   const ok=change(stacks => {
@@ -596,9 +624,7 @@
  };
  clear.onclick=() => {
   if (selecting) {
-   resetSelection();
-   paintAtPosition();
-   primary.focus({preventScroll:true});
+   cancelGridSelection();
   } else {
    gridSimilarityFilter=null;
    applyFilter(false);
@@ -698,7 +724,7 @@
   const origin = state?.origin;
   state = null;
   body.replaceChildren();
-  if (origin?.isConnected && (!active || strip.contains(origin))) origin.focus({preventScroll:true});
+  if (origin?.isConnected && !selecting && (!active || strip.contains(origin))) origin.focus({preventScroll:true});
   pruneFull();
  });
  window.addEventListener('storage', event => {

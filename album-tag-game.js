@@ -3,10 +3,11 @@
  const section=$('albumTagGameSection'), teaser=$('albumTagGameTeaser');
  const dialog=$('albumTagGameDialog'), title=$('albumTagGameTitle');
  const form=$('albumTagGameForm'), grid=$('albumTagGamePhotos'), input=$('albumTagGameInput');
- const choices=$('albumTagGameChoices'), apply=$('albumTagGameApply'), skip=$('albumTagGameSkip');
+ const choices=$('albumTagGameChoices'), editor=$('albumTagGameEditor'), add=$('albumTagGameAdd');
+ const apply=$('albumTagGameApply'), skip=$('albumTagGameSkip');
  const status=$('albumTagGameStatus'), progress=$('albumTagGameProgress'), done=$('albumTagGameDone');
  const profiles=new WeakMap();
- let preview=null, previewJob=null, round=null;
+ let preview=null, previewJob=null, round=null, editingGroup=null;
 
  const current=run=>!!(run && run.folder===currentFolderId && run.epoch===selectionEpoch && albumLanding && !atHome && !loading);
  const context=()=>({folder:currentFolderId,epoch:selectionEpoch});
@@ -151,24 +152,84 @@
   }
  }
 
- function updateChoices(){
-  const query=normalTag(input.value).toLocaleLowerCase('de');
-  const selectedPhotos=round.photos.filter(photo=>round.selected.has(photo.key));
-  const usage=new Map();
-  for(const photo of selectedPhotos){
-   for(const id of tagsOf(photo))usage.set(id,(usage.get(id)||0)+1);
-  }
-  const suggestions=sortedTags(tagRecord())
-   .filter(tag=>!query||tag.name.toLocaleLowerCase('de').includes(query))
-   .sort((a,b)=>(usage.get(b.id)||0)-(usage.get(a.id)||0)).slice(0,8);
-  choices.replaceChildren(...suggestions.map(tag=>chip(tag,tag.name.toLocaleLowerCase('de')===query,()=>{
-   input.value=tag.name;
-   round.name=tag.name;
-   updateChoices();
-   const picked=[...choices.children].find(button=>button.getAttribute('aria-pressed')==='true');
-   picked?.focus({preventScroll:true});
-  })));
-  apply.disabled=round.selected.size<2||!query;
+ const tagKey=name=>name.toLocaleLowerCase('de');
+ function updateApply(){
+  apply.disabled=round.selected.size<2||!round.tags.size||!editor.hidden;
+  apply.textContent=round.tags.size>1 ? `${round.tags.size} Tags anwenden` : 'Tag anwenden';
+ }
+
+ function showEditor(group,items){
+  editingGroup=group;
+  $('albumTagGameEditorLabel').textContent=group.id ? `Neuer Tag in „${group.name}“` : 'Neuer Tag ohne Kategorie';
+  input.value='';
+  add.disabled=true;
+  items.after(editor);
+  editor.hidden=false;
+  updateApply();
+  input.focus();
+ }
+
+ function hideEditor(){
+  editingGroup=null;
+  editor.hidden=true;
+  input.value='';
+  form.insertBefore(editor,form.querySelector('.tag-game-actions'));
+ }
+
+ function renderTags(){
+  const groups=(tagRecord()?.tagGroups||[]).map(group=>({...group,tags:[]}));
+  groups.push({id:'',name:groups.length?'Ohne Kategorie':'Tags',tags:[]});
+  const byGroup=new Map(groups.map(group=>[group.id,group]));
+  const record=tagRecord();
+  const existing=sortedTags(record).map(tag=>({...tag,groupId:record.tagGroupOf?.[tag.id]||''}));
+  const known=new Set(existing.map(tag=>tagKey(tag.name)));
+  const tags=[...existing,...[...round.drafts.values()].filter(tag=>!known.has(tagKey(tag.name)))];
+  for(const tag of tags)(byGroup.get(tag.groupId)||byGroup.get('')).tags.push(tag);
+  hideEditor();
+  choices.replaceChildren(...groups.map(group=>{
+   const category=document.createElement('section'),heading=document.createElement('h3'),items=document.createElement('div');
+   category.className='tag-game-category';
+   heading.textContent=group.name;
+   items.className='tag-chips';
+   for(const tag of group.tags){
+    const key=tagKey(tag.name);
+    const button=chip(tag,round.tags.has(key),()=>{
+     if(round.tags.has(key))round.tags.delete(key);
+     else round.tags.set(key,tag);
+     button.setAttribute('aria-pressed',String(round.tags.has(key)));
+     status.textContent='';
+     updateApply();
+    });
+    button.dataset.tagKey=key;
+    items.append(button);
+   }
+   const plus=document.createElement('button');
+   plus.type='button';
+   plus.className='tag-chip tag-game-add';
+   plus.innerHTML=controlIcon('<path d="M12 5v14M5 12h14"/>');
+   plus.setAttribute('aria-label',group.id?`Tag in ${group.name} anlegen`:'Tag ohne Kategorie anlegen');
+   plus.onclick=()=>showEditor(group,items);
+   items.append(plus);
+   category.append(heading,items);
+   return category;
+  }));
+  updateApply();
+ }
+
+ function addDraftTag(){
+  const name=normalTag(input.value);
+  if(!name||!editingGroup)return;
+  const key=tagKey(name);
+  const record=tagRecord();
+  const existing=record&&findTag(record,name);
+  const draft=round.drafts.get(key);
+  const tag=existing ? {...existing,groupId:record.tagGroupOf?.[existing.id]||''}
+   : draft || {name,groupId:editingGroup.id};
+  if(!existing&&!draft)round.drafts.set(key,tag);
+  round.tags.set(key,tag);
+  renderTags();
+  [...choices.querySelectorAll('[data-tag-key]')].find(button=>button.dataset.tagKey===key)?.focus({preventScroll:true});
+  status.textContent='';
  }
 
  function renderBoard(){
@@ -177,7 +238,7 @@
   done.hidden=true;
   form.hidden=false;
   status.textContent='';
-  input.value=round.name;
+  grid.classList.toggle('has-portraits',round.photos.some(photo=>photo.ratio<1));
   skip.hidden=pool().length<=4;
   grid.replaceChildren(...round.photos.map(photo=>{
    const button=document.createElement('button');
@@ -191,11 +252,11 @@
     else round.selected.add(photo.key);
     button.setAttribute('aria-pressed',String(round.selected.has(photo.key)));
     status.textContent='';
-    updateChoices();
+    updateApply();
    };
    return button;
   }));
-  updateChoices();
+  renderTags();
  }
 
  function renderReward(){
@@ -217,7 +278,9 @@
   run.request=request;
   run.photos=[];
   run.selected=new Set();
-  run.name='';
+  run.tags=new Map();
+  run.drafts=new Map();
+  hideEditor();
   form.hidden=true;
   done.hidden=true;
   status.textContent='Wir suchen vier Fotos …';
@@ -237,7 +300,7 @@
  }
 
  function newRound(){
-  round={...context(),photos:[],selected:new Set(),name:'',usage:new Map(),tagged:new Set(),completed:0,celebrated:false};
+  round={...context(),photos:[],selected:new Set(),tags:new Map(),drafts:new Map(),usage:new Map(),tagged:new Set(),completed:0,celebrated:false};
   if(current(preview)&&preview.photos.every(photo=>allPhotos.includes(photo))){
    round.photos=preview.photos;
    markUse(round.photos);
@@ -274,30 +337,46 @@
    if(!section.hidden)teaser.focus({preventScroll:true});
   }
  });
- input.oninput=()=>{
-  round.name=input.value;
-  status.textContent='';
-  updateChoices();
+ input.oninput=()=>{add.disabled=!normalTag(input.value);};
+ input.onkeydown=event=>{
+  if(event.key!=='Enter')return;
+  event.preventDefault();
+  addDraftTag();
  };
- input.addEventListener('change',()=>{round.name=input.value;});
+ add.onclick=addDraftTag;
+ $('albumTagGameCancelTag').onclick=()=>{
+  const trigger=editor.previousElementSibling?.querySelector('.tag-game-add');
+  hideEditor();
+  updateApply();
+  trigger?.focus({preventScroll:true});
+ };
  skip.onclick=()=>void nextBoard(round);
  form.onsubmit=event=>{
   event.preventDefault();
-  if(!current(round)||form.hidden)return;
+  if(!current(round)||form.hidden||!editor.hidden||!round.tags.size)return;
   const photos=round.photos.filter(photo=>round.selected.has(photo.key)&&allPhotos.includes(photo));
   if(photos.length<2)return;
-  const name=normalTag(input.value);
   const record=tagRecord(true);
-  if(!name||!record)return;
-  const tag=ensureAlbumTag(record,name);
-  const changed=photos.filter(photo=>!tagsOf(photo).includes(tag.id));
-  if(!changed.length){
-   status.textContent='Die ausgewählten Fotos haben diesen Tag bereits.';
-   return;
+  if(!record)return;
+  const ids=new Set();
+  for(const selected of round.tags.values()){
+   const existing=record.tags.find(tag=>tag.id===selected.id)||findTag(record,selected.name);
+   const tag=existing||ensureAlbumTag(record,selected.name);
+   if(!existing&&record.tagGroups.some(group=>group.id===selected.groupId))record.tagGroupOf[tag.id]=selected.groupId;
+   ids.add(tag.id);
   }
-  for(const photo of changed){
-   writePhotoTags(record,photo,[...tagsOf(photo),tag.id]);
+  let changed=0;
+  for(const photo of photos){
+   const assigned=tagsOf(photo);
+   const combined=[...new Set([...assigned,...ids])];
+   if(combined.length===assigned.length)continue;
+   writePhotoTags(record,photo,combined);
    round.tagged.add(photo.key);
+   changed++;
+  }
+  if(!changed){
+   status.textContent='Die ausgewählten Fotos haben diese Tags bereits.';
+   return;
   }
   ratingDirty=true;
   saveTags();
