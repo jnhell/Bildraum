@@ -97,13 +97,28 @@
    Math.abs(a.texture-b.texture)*.08;
  }
 
+ function orientationGroups(items, photoOf){
+  return [
+   items.filter(item=>photoOf(item).ratio<1),
+   items.filter(item=>photoOf(item).ratio>1)
+  ].filter(group=>group.length>=4);
+ }
+
+ function validBoard(photos){
+  return photos.length===4 && orientationGroups(photos,photo=>photo).length>0 &&
+   photos.every(photo=>allPhotos.includes(photo)&&canUse(photo));
+ }
+
  async function pick(run,usage=new Map()){
   const candidates=shuffle(pool()).map(photo=>{
    const uses=usage.get(albumCoverKey(photo))||0;
    return {photo,uses,tags:tagsOf(photo).length};
   }).sort((a,b)=>a.uses-b.uses||a.tags-b.tags);
-  if(candidates.length<4)return [];
-  const sampled=candidates.slice(0,40);
+  const score=group=>group.slice(0,4).reduce((sum,item)=>sum+item.uses,0);
+  const groups=shuffle(orientationGroups(candidates,item=>item.photo))
+   .sort((a,b)=>score(a)-score(b));
+  if(!groups.length)return [];
+  const sampled=groups[0].slice(0,40);
   for(let i=0;i<sampled.length;i+=4){
    if(!current(run))return [];
    await Promise.all(sampled.slice(i,i+4).map(async item=>{item.profile=await measure(item.photo);}));
@@ -129,7 +144,7 @@
    section.hidden=true;
    return;
   }
-  if(current(preview)&&preview.photos.every(photo=>allPhotos.includes(photo)&&canUse(photo))){
+  if(current(preview)&&validBoard(preview.photos)){
    section.hidden=false;
    return;
   }
@@ -239,7 +254,7 @@
   form.hidden=false;
   status.textContent='';
   grid.classList.toggle('has-portraits',round.photos.some(photo=>photo.ratio<1));
-  skip.hidden=pool().length<=4;
+  skip.hidden=orientationGroups(pool(),photo=>photo).reduce((count,group)=>count+group.length,0)<=4;
   grid.replaceChildren(...round.photos.map(photo=>{
    const button=document.createElement('button');
    button.type='button';
@@ -288,7 +303,7 @@
   if(!current(run)||round!==run||run.request!==request)return;
   run.photos=photos;
   if(photos.length!==4){
-   status.textContent='Für eine Aufgabe werden vier verfügbare Fotos benötigt.';
+   status.textContent='Für eine Aufgabe braucht es vier verfügbare Fotos im Hoch- oder vier im Querformat.';
    return;
   }
   markUse(photos);
@@ -301,7 +316,7 @@
 
  function newRound(){
   round={...context(),photos:[],selected:new Set(),tags:new Map(),drafts:new Map(),usage:new Map(),tagged:new Set(),completed:0,celebrated:false};
-  if(current(preview)&&preview.photos.every(photo=>allPhotos.includes(photo))){
+  if(current(preview)&&validBoard(preview.photos)){
    round.photos=preview.photos;
    markUse(round.photos);
    renderBoard();
@@ -314,7 +329,7 @@
   fitOpenDialogs();
   if(!current(round))newRound();
   else if(round.completed>=albumRoundSize)renderReward();
-  else if(round.photos.length===4&&round.photos.every(photo=>allPhotos.includes(photo)))renderBoard();
+  else if(validBoard(round.photos))renderBoard();
   else void nextBoard(round);
   dialog.scrollTop=0;
   title.focus({preventScroll:true});

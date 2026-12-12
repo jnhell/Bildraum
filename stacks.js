@@ -302,9 +302,22 @@
   } finally {bitmap.close();}
  }
 
+ function actionGroup(label, icon) {
+  const section=document.createElement('details');
+  section.className='settings-group stack-menu-group';
+  const heading=document.createElement('summary');
+  const text=document.createElement('span');
+  text.textContent=label;
+  heading.innerHTML=controlIcon(icon);
+  heading.append(text);
+  heading.insertAdjacentHTML('beforeend','<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>');
+  const actions=document.createElement('div');
+  actions.className='settings-content stack-menu-actions';
+  section.append(heading,actions);
+  return {section,actions};
+ }
+
  function fileActions(photo,panel) {
-  const row = document.createElement('div');
-  row.className = 'stack-menu-file-actions';
   const status = note('', 'status');
   const failed = () => {status.textContent = 'Diese Bildaktion ist gerade nicht verfügbar.';};
   const copy = button('Kopieren', async () => {
@@ -343,8 +356,10 @@
    } finally {share.disabled = false;}
   }, 'stack-action');
   share.disabled = !navigator.share || !navigator.canShare;
-  row.append(copy,download,share);
-  panel.append(row,status);
+  copy.insertAdjacentHTML('afterbegin',controlIcon('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'));
+  download.insertAdjacentHTML('afterbegin',controlIcon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>'));
+  share.insertAdjacentHTML('afterbegin',controlIcon('<circle cx="6" cy="12" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="m8 11 8-4m-8 6 8 4"/>'));
+  panel.append(copy,download,share,status);
  }
 
  function openMenu(photo, origin) {
@@ -353,12 +368,8 @@
   const run = state;
   const current = () => state === run && dialog.open && heading.textContent === 'Bildaktionen';
   const panel = showDialog('Bildaktionen');
-  const accordion=document.createElement('details');
-  accordion.className='stack-filter-options';
-  const summary=document.createElement('summary');
-  summary.innerHTML='Ähnliche Bilder und Filter<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-  const actions=document.createElement('div');
-  actions.className='stack-menu-actions';
+  const {section:accordion,actions}=actionGroup('Ähnliche Bilder und Filter',
+   '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="#22252b"/><circle cx="15" cy="12" r="2" fill="#22252b"/><circle cx="10" cy="17" r="2" fill="#22252b"/>');
   const add=(kind,text,action)=> {
    const control=button(text,action,'stack-action');
    const icon=kind==='similar'
@@ -406,12 +417,11 @@
    threshold.value=String(stars);
   }));
   add('format',formatNames[photoFormat(photo)], () => filterFromPhoto('format', () => {orientation.value=photoFormat(photo);}));
-  accordion.append(summary,actions);
   panel.append(accordion);
   const stackAction=button('Weitere Bilder für einen Stapel auswählen',()=>{
    dialog.close();
    beginGridSelection(photo.key);
-  },'stack-action');
+  },'stack-action stack-menu-standalone');
   stackAction.prepend($('stackDetailToggle').querySelector('svg').cloneNode(true));
   const options=document.createElement('div');
   options.className='stack-menu-actions';
@@ -419,11 +429,9 @@
   const occupied=new Set(read().flatMap(stack=>stack.keys));
   stackAction.disabled=occupied.has(photo.key)||photos.filter(item=>!occupied.has(item.key)).length<2;
   panel.append(options);
-  const fileLabel=document.createElement('h3');
-  fileLabel.className='stack-menu-heading';
-  fileLabel.textContent='Bilddatei';
-  panel.append(fileLabel);
-  fileActions(photo,panel);
+  const files=actionGroup('Bilddatei','<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zm0 0v6h6"/><path d="m7 17 3-4 3 3 2-2 2 3"/>');
+  fileActions(photo,files.actions);
+  panel.append(files.section);
   void photoTone(photo).then(value => {
    if (!current()) return;
    run.color=value;
