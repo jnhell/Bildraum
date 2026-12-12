@@ -183,34 +183,28 @@ const BildraumTimeline=(()=>{
   const teaser=button('','timeline-teaser',()=>open(event.id));
   teaser.dataset.timelineTeaser=event.id;
   teaser.setAttribute('aria-controls','albumTimeline');
-  const art=makeElement('span','timeline-teaser-art');
-  const cover=eventCover(event.photos);
-  const alternate=event.photos.findLast(photo=>photo!==cover);
-  const image=preview(cover,albumCardImages);
+  const image=preview(eventCover(event.photos),albumCardImages);
   image.className='timeline-teaser-cover';
-  art.append(image);
-  if(alternate){
-   const second=preview(alternate,albumCardImages);
-   second.className='timeline-teaser-extra';
-   art.append(second);
-  }
   const copy=makeElement('span','timeline-teaser-copy');
+  const when=event.start.slice(0,10)===event.end.slice(0,10)
+   ? shortDate.format(new Date(event.start+'Z'))+' · '+clockLabel(event)
+   : clockLabel(event);
   const title=eventTitle(event);
-  if(title)copy.append(makeElement('strong','timeline-teaser-title',title));
+  copy.append(makeElement('strong','timeline-teaser-title',title||when));
   const anecdote=event.notes.find(note=>note.html);
   if(anecdote){
    const words=noteBody(anecdote.html);
    for(const block of words.querySelectorAll('p,div,li,br'))block.after(' ');
-   const quote=words.textContent.trim().replace(/\s+/g,' ');
-   if(quote)copy.append(makeElement('q','timeline-teaser-quote',quote));
+   const description=words.textContent.trim().replace(/\s+/g,' ');
+   if(description)copy.append(makeElement('span','timeline-teaser-description',description));
+  }else if(title){
+   const time=makeElement('time','timeline-teaser-description',when);
+   time.dateTime=event.start;
+   copy.append(time);
   }
-  const when=event.start.slice(0,10)===event.end.slice(0,10)
-   ? shortDate.format(new Date(event.start+'Z'))+' · '+clockLabel(event)
-   : clockLabel(event);
-  const time=makeElement('time','timeline-teaser-time',when);
-  time.dateTime=event.start;
-  copy.append(time);
-  teaser.append(art,copy);
+  const count=event.photos.length;
+  copy.append(makeElement('span','timeline-teaser-count',numberFormat.format(count)+(count===1?' Foto':' Fotos')));
+  teaser.append(image,copy);
   return teaser;
  }
  function renderLanding(){
@@ -336,7 +330,8 @@ const BildraumTimeline=(()=>{
   return [...$('timelineDays').querySelectorAll('[data-event]')].find(item=>item.dataset.event===id);
  }
  function open(eventId=''){
-  if(!albumLanding||atHome||active||loading)return;
+  if(!albumLanding||atHome||active||loading||isOpen())return;
+  BildraumHistory.enter('timeline',close,()=>open(eventId));
   visit={folder:currentFolderId,open:true,grid:false,albumY:window.scrollY,gridEvent:null,timelineY:0,teaserEvent:eventId};
   stopGridObserver();
   syncScreen();
@@ -351,7 +346,9 @@ const BildraumTimeline=(()=>{
  }
  function close(){
   if(!isOpen())return;
+  if(BildraumHistory.close('timeline',close))return;
   const {albumY,teaserEvent}=visit;
+  if($('timeCollectionDialog').open)$('timeCollectionDialog').close();
   reset();
   syncScreen();
   if(!albumCardsSignature)renderAlbumCards();
@@ -359,19 +356,25 @@ const BildraumTimeline=(()=>{
   const target=[...$('albumTimelineTeasers').children].find(item=>item.dataset.timelineTeaser===teaserEvent);
   (target||$('albumTimelineOpen')).focus({preventScroll:true});
  }
- function openGrid(event){
+ function leaveForGrid(event,feed=false){
   if(!isOpen())return;
+  BildraumHistory.enter('event-grid',fromGrid,()=>leaveForGrid(event,feed));
   visit.open=false;
   visit.grid=true;
   visit.timelineY=window.scrollY;
-  visit.gridEvent=event.id;
-  const range={id:event.id,title:eventTitle(event)||clockLabel(event),start:event.start,end:event.end};
-  openTimeCollection(range);
+  visit.gridEvent=event?.id||null;
+  if(event){
+   const range={id:event.id,title:eventTitle(event)||clockLabel(event),start:event.start,end:event.end};
+   openTimeCollection(range);
+  }else openAlbumGrid(null,'timeline',feed,false);
   albumScroll=visit.albumY;
   $('gridTimelineBack').focus({preventScroll:true});
  }
+ function openGrid(event){leaveForGrid(event);}
+ function openGallery(feed){leaveForGrid(null,feed);}
  function fromGrid(){
   if(!canReturn())return;
+  if(BildraumHistory.backTo('timeline',fromGrid))return;
   const {timelineY,gridEvent}=visit;
   resetGridDiscovery();
   if(collectionFilters)restoreAlbumFilters();
@@ -504,5 +507,5 @@ const BildraumTimeline=(()=>{
  function refresh(photo){
   for(const image of previews.get(photo)||[])albumPreview(image,photo);
  }
- return {init,isOpen,canReturn,render,renderLanding,reset,cleanNotes,cleanDeletedEvents,deleteEvent,restoreEvent,refresh,previews:()=>previews};
+ return {init,isOpen,canReturn,openGallery,render,renderLanding,reset,cleanNotes,cleanDeletedEvents,deleteEvent,restoreEvent,refresh,previews:()=>previews};
 })();
