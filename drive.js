@@ -78,8 +78,9 @@ function refresh(userInitiated=false){const c=ctx;if(!belongs(c))return;if(!onli
 function leave(){clearTimeout(offlineUITimer);offlineUITimer=0;++offlineUIRun;const c=ctx;if(c){persist(c);c.abort.abort();clearTimeout(c.saveTimer);clearTimeout(c.cloudTimer);clearTimeout(c.fillTimer);}ctx=null;stopObserving();$('driveCacheProgress').hidden=true;$('offlineFolderSettings').hidden=true;cacheControls();cacheSay('Öffne einen Drive-Ordner, um den Cache zu verwalten.');}
 function stopObserving(){obs?.disconnect();obs=null;queue.clear();}
 function observe(){stopObserving();const c=ctx;scheduleFill(c);if(!online(c)||active||atHome||document.hidden)return;
+ const previews=BildraumTimeline.isOpen()?BildraumTimeline.previews():albumCardImages;
  const byTile=albumLanding
-  ?new Map([...albumCardImages].flatMap(([photo,images])=>images.map(image=>[image,photo])))
+  ?new Map([...previews].flatMap(([photo,images])=>images.map(image=>[image,photo])))
   :new Map([...gridOriginals].map(([tile,{p}])=>[tile,p]));
  if(typeof IntersectionObserver!=='function'){for(const p of new Set(byTile.values()))if(!p.thumb)queue.add(p);pump();return;}obs=new IntersectionObserver(entries=>{if(!online(c)||active)return;for(const e of entries){const p=byTile.get(e.target);if(!p)continue;if(e.isIntersecting&&!p.thumb&&!p.previewFailed)queue.add(p);else queue.delete(p);}pump();},{rootMargin:'320px 0px'});for(const [tile,p] of byTile)if(tile&&!p.thumb&&!p.previewFailed)obs.observe(tile);
 }
