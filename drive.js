@@ -82,7 +82,24 @@ function observe(){stopObserving();const c=ctx;scheduleFill(c);if(!online(c)||ac
  const byTile=albumLanding
   ?new Map([...previews].flatMap(([photo,images])=>images.map(image=>[image,photo])))
   :new Map([...gridOriginals].map(([tile,{p}])=>[tile,p]));
- if(typeof IntersectionObserver!=='function'){for(const p of new Set(byTile.values()))if(!p.thumb)queue.add(p);pump();return;}obs=new IntersectionObserver(entries=>{if(!online(c)||active)return;for(const e of entries){const p=byTile.get(e.target);if(!p)continue;if(e.isIntersecting&&!p.thumb&&!p.previewFailed)queue.add(p);else queue.delete(p);}pump();},{rootMargin:'320px 0px'});for(const [tile,p] of byTile)if(tile&&!p.thumb&&!p.previewFailed)obs.observe(tile);
+ if(typeof IntersectionObserver!=='function'){for(const p of new Set(byTile.values()))if(!p.thumb)queue.add(p);pump();return;}
+ const visibleByPhoto=new Map();
+ const observer=new IntersectionObserver(entries=>{
+  if(obs!==observer||!online(c)||active)return;
+  for(const entry of entries){
+   const photo=byTile.get(entry.target);
+   if(!photo)continue;
+   if(!visibleByPhoto.has(photo))visibleByPhoto.set(photo,new Set());
+   const visible=visibleByPhoto.get(photo);
+   if(entry.isIntersecting)visible.add(entry.target);
+   else visible.delete(entry.target);
+   if(visible.size&&!photo.thumb&&!photo.previewFailed)queue.add(photo);
+   else queue.delete(photo);
+  }
+  pump();
+ },{rootMargin:'320px 0px'});
+ obs=observer;
+ for(const [tile,photo] of byTile)if(tile&&!photo.thumb&&!photo.previewFailed)observer.observe(tile);
 }
 function slowConnection(){const n=navigator.connection;return !!n&&(n.saveData||['slow-2g','2g','3g'].includes(n.effectiveType)||n.downlink>0&&n.downlink<1);}
 function pump(){const c=ctx;while(online(c)&&!active&&!document.hidden&&jobs<(slowConnection()?1:2)&&queue.size){const p=queue.values().next().value;queue.delete(p);if(p.thumb||p.previewFailed||p.previewJob||!allPhotos.includes(p))continue;jobs++;void preview(c,p).finally(()=>{jobs--;progress(c);pump();scheduleFill(c);});}}

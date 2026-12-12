@@ -2,6 +2,7 @@
 
 const BildraumTimeline=(()=>{
  const dayFormat=new Intl.DateTimeFormat('de-DE',{dateStyle:'long',timeZone:'UTC'});
+ const weekdayFormat=new Intl.DateTimeFormat('de-DE',{weekday:'long',timeZone:'UTC'});
  const shortDate=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short',timeZone:'UTC'});
  const numberFormat=new Intl.NumberFormat('de-DE');
  const noteLength=4000,markupLength=24000;
@@ -9,6 +10,11 @@ const BildraumTimeline=(()=>{
   b:'strong',strong:'strong',i:'em',em:'em',div:'div',p:'p',br:'br',ul:'ul',ol:'ol',li:'li'
  }));
  const ignoredTags=new Set(['script','style','template','iframe','object','svg','math']);
+ const icons={
+  gallery:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  note:'<path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7m-9 2 1-4 7-7 3 3-7 7-4 1Z"/>',
+  time:'<path d="M10 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v3M7 2v4m9-4v4M3 9h17"/><circle cx="16.5" cy="16.5" r="5"/><path d="M16.5 14v2.5l1.5 1"/>'
+ };
  let visit=null,edit=null,previousPhotos=[],signature='',previews=new Map();
 
  function noteBody(html){
@@ -98,48 +104,134 @@ const BildraumTimeline=(()=>{
   el.onclick=action;
   return el;
  }
- function eventCard(event){
+ function icon(name){
+  const node=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  node.setAttribute('viewBox','0 0 24 24');
+  node.setAttribute('aria-hidden','true');
+  node.innerHTML=icons[name];
+  return node;
+ }
+ function iconAction(name,label,action){
+  const control=button('','timeline-icon',action);
+  control.setAttribute('aria-label',label);
+  control.title=label;
+  control.append(icon(name));
+  return control;
+ }
+ function dayCovers(photos){
+  const covers=new Map();
+  const score=photo=>Math.abs(Math.log((photo.ratio||1)/1.65));
+  for(const photo of photos){
+   if(!photo.takenAt)continue;
+   const day=photo.takenAt.slice(0,10),current=covers.get(day);
+   if(!current||score(photo)<score(current))covers.set(day,photo);
+  }
+  return covers;
+ }
+ function preview(photo,registry){
+  const image=new Image();
+  image.alt='';
+  image.loading='lazy';
+  image.decoding='async';
+  image.style.setProperty('--capture-ratio',String(photo.ratio||1));
+  albumPreview(image,photo);
+  if(!registry.has(photo))registry.set(photo,[]);
+  registry.get(photo).push(image);
+  return image;
+ }
+ function dayArt(day,photo,registry,headingTag){
+  const date=new Date(day+'T00:00:00Z');
+  const art=makeElement(headingTag==='h2'?'div':'span','timeline-day-art');
+  const label=makeElement(headingTag,'timeline-day-copy');
+  label.append(makeElement('span','timeline-day-title',weekdayFormat.format(date)));
+  const time=makeElement('time','timeline-day-date',dayFormat.format(date));
+  time.dateTime=day;
+  label.append(time);
+  if(photo){
+   art.classList.add('has-photo');
+   art.style.setProperty('--capture-ratio',String(photo.ratio||1));
+   art.append(preview(photo,registry));
+  }
+  art.append(label);
+  return art;
+ }
+ function renderLanding(){
+  const gallery=$('albumTimelineTeasers');
+  const covers=dayCovers(allPhotos),settings=library.albums[currentFolderId];
+  const ranges=normalizeTimeCollections(settings?.timeCollections);
+  const eventDays=new Set(events(allPhotos,ranges,settings?.timeNotes||[]).map(event=>event.start.slice(0,10)));
+  const days=[...covers.keys()].filter(day=>eventDays.has(day)).sort().slice(-8);
+  const x=gallery.scrollLeft;
+  const focused=document.activeElement?.dataset.timelineTeaser;
+  gallery.replaceChildren(...days.map(day=>{
+   const teaser=button('','timeline-teaser',()=>open(day));
+   teaser.dataset.timelineTeaser=day;
+   teaser.setAttribute('aria-controls','albumTimeline');
+   teaser.append(dayArt(day,covers.get(day),albumCardImages,'span'));
+   return teaser;
+  }));
+  gallery.hidden=!days.length;
+  gallery.scrollLeft=x;
+  if(focused)[...gallery.children].find(card=>card.dataset.timelineTeaser===focused)?.focus({preventScroll:true});
+ }
+ function eventPhotos(event,dayCover){
+  const count=event.photos.length,photoCount=numberFormat.format(count);
+  const open=button('','timeline-photos',()=>openGrid(event));
+  open.setAttribute('aria-label',photoCount+(count===1?' Foto ansehen':' Fotos ansehen'));
+  const badge=makeElement('span','timeline-photo-count');
+  badge.setAttribute('aria-hidden','true');
+  badge.append(icon('gallery'),makeElement('span','',photoCount));
+  if(count===1&&event.photos[0]===dayCover){
+   open.classList.add('timeline-photos-compact');
+  }else{
+   if(count===1)open.classList.add('timeline-photos-single');
+   const photos=count>4?event.photos.filter(photo=>photo!==dayCover):event.photos;
+   const tiles=Math.min(photos.length,4),columns=makeElement('span','timeline-photo-columns');
+   const left=makeElement('span','timeline-photo-column'),right=makeElement('span','timeline-photo-column');
+   let leftWeight=0,rightWeight=0;
+   for(let i=0;i<tiles;i++){
+    const photo=photos[tiles===1?0:Math.round(i*(photos.length-1)/(tiles-1))];
+    const weight=1/(photo.ratio||1);
+    if(leftWeight<=rightWeight){left.append(preview(photo,previews));leftWeight+=weight;}
+    else{right.append(preview(photo,previews));rightWeight+=weight;}
+   }
+   columns.append(left,right);
+   open.append(columns);
+  }
+  open.append(badge);
+  return open;
+ }
+ function eventCard(event,dayCover){
   const item=makeElement('li','timeline-event');
   item.dataset.event=event.id;
+  const head=makeElement('div','timeline-event-head');
   const time=makeElement('time','timeline-clock',clockLabel(event));
   time.dateTime=event.start;
   const title=event.notes.find(note=>note.title)?.title||event.title;
-  item.append(time);
-  if(title)item.append(makeElement('h3','timeline-event-title',title));
-  if(event.photos.length){
-   const photoLabel=event.photos.length===1?'1 Foto ansehen':numberFormat.format(event.photos.length)+' Fotos ansehen';
-   const open=button('', 'timeline-photos',()=>openGrid(event));
-   const strip=makeElement('span','timeline-prints');
-   strip.setAttribute('aria-hidden','true');
-   const cover=event.photos[0],last=event.photos.at(-1);
-   for(const photo of cover===last?[cover]:[cover,last]){
-    const image=new Image();
-    image.alt='';
-    image.loading='lazy';
-    image.decoding='async';
-    albumPreview(image,photo);
-    if(!previews.has(photo))previews.set(photo,[]);
-    previews.get(photo).push(image);
-    strip.append(image);
-   }
-   open.append(strip,makeElement('span','timeline-photo-label',photoLabel+' ›'));
-   item.append(open);
-  }else item.append(makeElement('p','subtle','Keine Fotos in diesem Zeitraum.'));
+  const label=makeElement('div','timeline-event-label');
+  label.append(time);
+  if(title)label.append(makeElement('h3','timeline-event-title',title));
+  const actions=makeElement('div','timeline-event-actions');
+  if(event.notes.length<=1){
+   const note=event.notes[0];
+   const change=iconAction('note',note?'Notiz bearbeiten':'Notiz schreiben',()=>editNote(event,note||null,change));
+   actions.append(change);
+  }
+  actions.append(iconAction('time','Zeitraum bearbeiten',()=>editTimeCollection(event)));
+  head.append(label,actions);
+  item.append(head);
+  if(event.photos.length)item.append(eventPhotos(event,dayCover));
+  else item.append(makeElement('p','subtle','Keine Fotos in diesem Zeitraum.'));
   for(const note of event.notes){
    const block=makeElement('div','timeline-note');
    if(note.title&&note.title!==title)block.append(makeElement('strong','',note.title));
    if(note.html)block.append(noteBody(note.html));
-   const change=button('Notiz bearbeiten','timeline-text-action',()=>editNote(event,note,change));
-   block.append(change);
-   item.append(block);
+   if(event.notes.length>1){
+    const change=iconAction('note','Notiz bearbeiten',()=>editNote(event,note,change));
+    block.append(change);
+   }
+   if(block.children.length)item.append(block);
   }
-  const actions=makeElement('div','timeline-event-actions');
-  if(!event.notes.length){
-   const add=button('Notiz schreiben','timeline-text-action',()=>editNote(event,null,add));
-   actions.append(add);
-  }
-  if(event.custom)actions.append(button('Zeitraum bearbeiten','timeline-text-action',()=>editTimeCollection(event)));
-  if(actions.children.length)item.append(actions);
   return item;
  }
  function isOpen(){return !!visit?.open&&visit.folder===currentFolderId&&albumLanding&&!atHome&&!loading;}
@@ -153,19 +245,21 @@ const BildraumTimeline=(()=>{
   previousPhotos=allPhotos.slice();
   previews.clear();
   const content=document.createDocumentFragment();
+  const covers=dayCovers(allPhotos);
   let day='',list;
   for(const event of events(allPhotos,collections,notes)){
    const nextDay=event.start.slice(0,10);
    if(nextDay!==day){
     day=nextDay;
-    const time=makeElement('time','',dayFormat.format(new Date(day+'T00:00:00Z')));
-    time.dateTime=day;
-    const heading=makeElement('h2','timeline-day');
-    heading.append(time);
+    const section=makeElement('section','timeline-day');
+    section.dataset.day=day;
+    const header=dayArt(day,covers.get(day),previews,'h2');
+    header.querySelector('h2').tabIndex=-1;
     list=makeElement('ol','timeline-events');
-    content.append(heading,list);
+    section.append(header,list);
+    content.append(section);
    }
-   list.append(eventCard(event));
+   list.append(eventCard(event,covers.get(day)));
   }
   const empty=$('timelineEmpty');
   empty.hidden=!!content.childElementCount;
@@ -178,21 +272,29 @@ const BildraumTimeline=(()=>{
   $('timelineDays').replaceChildren(content);
   window.BildraumDrive?.observe();
  }
- function open(){
+ function open(day=''){
   if(!albumLanding||atHome||active||loading)return;
-  visit={folder:currentFolderId,open:true,grid:false,albumY:window.scrollY,gridEvent:null,timelineY:0};
+  visit={folder:currentFolderId,open:true,grid:false,albumY:window.scrollY,gridEvent:null,timelineY:0,teaserDay:day};
   stopGridObserver();
   syncScreen();
-  window.scrollTo(0,0);
-  $('timelineTitle').focus({preventScroll:true});
+  const sections=$('timelineDays').children;
+  const section=day&&[...sections].find(item=>item.dataset.day===day);
+  if(section){
+   section.scrollIntoView({block:'start'});
+   section.querySelector('h2').focus({preventScroll:true});
+  }else{
+   window.scrollTo(0,0);
+   $('timelineTitle').focus({preventScroll:true});
+  }
  }
  function close(){
   if(!isOpen())return;
-  const albumY=visit.albumY;
+  const {albumY,teaserDay}=visit;
   reset();
   syncScreen();
   window.scrollTo(0,albumY);
-  $('albumTimelineOpen').focus({preventScroll:true});
+  const target=[...$('albumTimelineTeasers').children].find(item=>item.dataset.timelineTeaser===teaserDay);
+  (target||$('albumTimelineOpen')).focus({preventScroll:true});
  }
  function openGrid(event){
   if(!isOpen())return;
@@ -290,11 +392,11 @@ const BildraumTimeline=(()=>{
   render();
   window.scrollTo(0,y);
   const item=[...$('timelineDays').querySelectorAll('[data-event]')].find(item=>item.dataset.event===event.id);
-  (item?.querySelector('.timeline-text-action')||$('timelineTitle')).focus({preventScroll:true});
+  (item?.querySelector('.timeline-icon')||$('timelineTitle')).focus({preventScroll:true});
  }
  function init(){
   const editor=$('timelineNoteBody');
-  $('albumTimelineOpen').onclick=open;
+  $('albumTimelineOpen').onclick=()=>open();
   $('timelineBack').onclick=close;
   $('gridTimelineBack').onclick=fromGrid;
   $('timelineNoteForm').onsubmit=saveNote;
@@ -338,5 +440,5 @@ const BildraumTimeline=(()=>{
  function refresh(photo){
   for(const image of previews.get(photo)||[])albumPreview(image,photo);
  }
- return {init,isOpen,canReturn,render,reset,cleanNotes,refresh,previews:()=>previews};
+ return {init,isOpen,canReturn,render,renderLanding,reset,cleanNotes,refresh,previews:()=>previews};
 })();
