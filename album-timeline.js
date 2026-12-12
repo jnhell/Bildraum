@@ -51,14 +51,27 @@ const BildraumTimeline=(()=>{
   }
   return notes;
  }
- function events(photos,collections,notes){
+ function cleanDeletedEvents(raw){
+  if(!Array.isArray(raw))return [];
+  const events=new Map();
+  for(const entry of raw){
+   const start=normalizeCapture(entry?.start),end=normalizeCapture(entry?.end);
+   if(!start||!end||start>end||typeof entry.id!=='string'||!entry.id||entry.id.length>150)continue;
+   const noteIds=Array.isArray(entry.noteIds)?entry.noteIds.filter(id=>typeof id==='string'&&id.length<=100):[];
+   events.set(entry.id,{id:entry.id,start,end,hidePhotos:entry.hidePhotos===true,noteIds:[...new Set(noteIds)]});
+  }
+  return [...events.values()];
+ }
+ function events(photos,collections,notes,deleted){
+  const removedIds=new Set(deleted.map(event=>event.id));
+  const removedNotes=new Set(deleted.flatMap(event=>event.noteIds));
   const dated=photos.filter(photo=>photo.takenAt).sort((a,b)=>a.takenAt.localeCompare(b.takenAt)||a.key.localeCompare(b.key));
-  const saved=collections.map(range=>({...range,photos:dated.filter(photo=>photoInTimeRange(photo,range)),custom:true,notes:[]}));
+  const saved=collections.filter(range=>!removedIds.has(range.id)).map(range=>({...range,photos:dated.filter(photo=>photoInTimeRange(photo,range)),custom:true,notes:[]}));
   const claimed=new Set(saved.flatMap(range=>range.photos));
   const uncovered=[];
   let run=[];
   for(const photo of dated){
-   if(!claimed.has(photo)){
+   if(!claimed.has(photo)&&!deleted.some(range=>range.hidePhotos&&photoInTimeRange(photo,range))){
     run.push(photo);
    }else if(run.length){
     uncovered.push(run);
@@ -73,6 +86,7 @@ const BildraumTimeline=(()=>{
   const byId=new Map(result.map(event=>[event.id,event])),byPhoto=new Map();
   for(const event of result)for(const photo of event.photos)if(!byPhoto.has(photo.key))byPhoto.set(photo.key,event);
   for(const note of notes){
+   if(removedIds.has(note.event)||removedNotes.has(note.id))continue;
    let event=byId.get(note.event)||byPhoto.get(note.anchor);
    if(!event){
     const id=note.event||note.id;
@@ -118,15 +132,9 @@ const BildraumTimeline=(()=>{
   control.append(icon(name));
   return control;
  }
- function dayCovers(photos){
-  const covers=new Map();
-  const score=photo=>Math.abs(Math.log((photo.ratio||1)/1.65));
-  for(const photo of photos){
-   if(!photo.takenAt)continue;
-   const day=photo.takenAt.slice(0,10),current=covers.get(day);
-   if(!current||score(photo)<score(current))covers.set(day,photo);
-  }
-  return covers;
+ function eventCover(photos){
+  const score=photo=>Math.abs(Math.log((photo.ratio||1)/1.55));
+  return photos.reduce((best,photo)=>!best||score(photo)<score(best)?photo:best,null);
  }
  function preview(photo,registry){
   const image=new Image();
@@ -139,21 +147,14 @@ const BildraumTimeline=(()=>{
   registry.get(photo).push(image);
   return image;
  }
- function dayArt(day,photo){
+ function dayHeading(day){
   const date=new Date(day+'T00:00:00Z');
-  const art=makeElement('div','timeline-day-art');
-  const label=makeElement('h2','timeline-day-copy');
+  const label=makeElement('h2','timeline-day-heading');
   label.append(makeElement('span','timeline-day-title',weekdayFormat.format(date)));
   const time=makeElement('time','timeline-day-date',dayFormat.format(date));
   time.dateTime=day;
   label.append(time);
-  if(photo){
-   art.classList.add('has-photo');
-   art.style.setProperty('--capture-ratio',String(photo.ratio||1));
-   art.append(preview(photo,previews));
-  }
-  art.append(label);
-  return art;
+  return label;
  }
  function eventTitle(event){
   return event.notes.find(note=>note.title)?.title||event.title;
@@ -183,12 +184,26 @@ const BildraumTimeline=(()=>{
   teaser.dataset.timelineTeaser=event.id;
   teaser.setAttribute('aria-controls','albumTimeline');
   const art=makeElement('span','timeline-teaser-art');
-  const first=event.photos[0],last=event.photos.at(-1);
-  const pair=last!==first&&(first.ratio||1)+(last.ratio||1)<=2.65;
-  for(const photo of pair?[first,last]:[first])art.append(preview(photo,albumCardImages));
+  const cover=eventCover(event.photos);
+  const alternate=event.photos.findLast(photo=>photo!==cover);
+  const image=preview(cover,albumCardImages);
+  image.className='timeline-teaser-cover';
+  art.append(image);
+  if(alternate){
+   const second=preview(alternate,albumCardImages);
+   second.className='timeline-teaser-extra';
+   art.append(second);
+  }
   const copy=makeElement('span','timeline-teaser-copy');
   const title=eventTitle(event);
   if(title)copy.append(makeElement('strong','timeline-teaser-title',title));
+  const anecdote=event.notes.find(note=>note.html);
+  if(anecdote){
+   const words=noteBody(anecdote.html);
+   for(const block of words.querySelectorAll('p,div,li,br'))block.after(' ');
+   const quote=words.textContent.trim().replace(/\s+/g,' ');
+   if(quote)copy.append(makeElement('q','timeline-teaser-quote',quote));
+  }
   const when=event.start.slice(0,10)===event.end.slice(0,10)
    ? shortDate.format(new Date(event.start+'Z'))+' · '+clockLabel(event)
    : clockLabel(event);
@@ -201,41 +216,26 @@ const BildraumTimeline=(()=>{
  function renderLanding(){
   const gallery=$('albumTimelineTeasers');
   const settings=library.albums[currentFolderId],ranges=normalizeTimeCollections(settings?.timeCollections);
-  const cards=featuredEvents(events(allPhotos,ranges,settings?.timeNotes||[])).map(teaserCard);
+  const cards=featuredEvents(events(allPhotos,ranges,settings?.timeNotes||[],settings?.deletedTimeEvents||[])).map(teaserCard);
   const x=gallery.scrollLeft,focused=document.activeElement?.dataset.timelineTeaser;
   gallery.replaceChildren(...cards);
   gallery.hidden=!cards.length;
   gallery.scrollLeft=x;
   if(focused)(cards.find(card=>card.dataset.timelineTeaser===focused)||$('albumTimelineOpen')).focus({preventScroll:true});
  }
- function eventPhotos(event,dayCover){
+ function eventPhotos(event){
+  const photo=eventCover(event.photos);
   const count=event.photos.length,photoCount=numberFormat.format(count);
   const open=button('','timeline-photos',()=>openGrid(event));
+  open.style.setProperty('--capture-ratio',String(photo.ratio||1));
   open.setAttribute('aria-label',photoCount+(count===1?' Foto ansehen':' Fotos ansehen'));
   const badge=makeElement('span','timeline-photo-count');
   badge.setAttribute('aria-hidden','true');
   badge.append(icon('gallery'),makeElement('span','',photoCount));
-  if(count===1&&event.photos[0]===dayCover){
-   open.classList.add('timeline-photos-compact');
-  }else{
-   if(count===1)open.classList.add('timeline-photos-single');
-   const photos=count>4?event.photos.filter(photo=>photo!==dayCover):event.photos;
-   const tiles=Math.min(photos.length,4),columns=makeElement('span','timeline-photo-columns');
-   const left=makeElement('span','timeline-photo-column'),right=makeElement('span','timeline-photo-column');
-   let leftWeight=0,rightWeight=0;
-   for(let i=0;i<tiles;i++){
-    const photo=photos[tiles===1?0:Math.round(i*(photos.length-1)/(tiles-1))];
-    const weight=1/(photo.ratio||1);
-    if(leftWeight<=rightWeight){left.append(preview(photo,previews));leftWeight+=weight;}
-    else{right.append(preview(photo,previews));rightWeight+=weight;}
-   }
-   columns.append(left,right);
-   open.append(columns);
-  }
-  open.append(badge);
+  open.append(preview(photo,previews),badge);
   return open;
  }
- function eventCard(event,dayCover){
+ function eventCard(event){
   const item=makeElement('li','timeline-event');
   item.dataset.event=event.id;
   item.tabIndex=-1;
@@ -255,7 +255,7 @@ const BildraumTimeline=(()=>{
   actions.append(iconAction('time','Zeitraum bearbeiten',()=>editTimeCollection(event)));
   head.append(label,actions);
   item.append(head);
-  if(event.photos.length)item.append(eventPhotos(event,dayCover));
+  if(event.photos.length)item.append(eventPhotos(event));
   else item.append(makeElement('p','subtle','Keine Fotos in diesem Zeitraum.'));
   for(const note of event.notes){
    const block=makeElement('div','timeline-note');
@@ -274,26 +274,26 @@ const BildraumTimeline=(()=>{
  function render(){
   if(!isOpen())return;
   const settings=library.albums[currentFolderId],collections=normalizeTimeCollections(settings?.timeCollections),notes=settings?.timeNotes||[];
-  const token=JSON.stringify([collections,notes,allPhotos.map(photo=>photo.takenAt)]);
+  const deleted=settings?.deletedTimeEvents||[];
+  const token=JSON.stringify([collections,notes,deleted,allPhotos.map(photo=>photo.takenAt)]);
   if(token===signature&&previousPhotos.length===allPhotos.length&&previousPhotos.every((photo,i)=>photo===allPhotos[i]))return;
   signature=token;
   previousPhotos=allPhotos.slice();
   previews.clear();
   const content=document.createDocumentFragment();
-  const covers=dayCovers(allPhotos);
   let day='',list;
-  for(const event of events(allPhotos,collections,notes)){
+  for(const event of events(allPhotos,collections,notes,deleted)){
    const nextDay=event.start.slice(0,10);
    if(nextDay!==day){
     day=nextDay;
     const section=makeElement('section','timeline-day');
     section.dataset.day=day;
-    const header=dayArt(day,covers.get(day));
+    const header=dayHeading(day);
     list=makeElement('ol','timeline-events');
     section.append(header,list);
     content.append(section);
    }
-   list.append(eventCard(event,covers.get(day)));
+   list.append(eventCard(event));
   }
   const empty=$('timelineEmpty');
   empty.hidden=!!content.childElementCount;
@@ -301,10 +301,36 @@ const BildraumTimeline=(()=>{
    const onlyCached=allPhotos.some(photo=>!photo.driveId&&photo.takenAt===undefined&&!(photo.file instanceof Blob));
    if(localCaptureCandidates().length)empty.textContent='Aufnahmezeiten werden gelesen …';
    else if(onlyCached)empty.textContent='Öffne die Originale über „Aktualisieren“, damit Bildraum ihre Aufnahmezeiten lesen kann.';
+   else if(deleted.length)empty.textContent='Der Zeitstrahl enthält gerade keine Ereignisse.';
    else empty.textContent='In diesem Album sind keine Aufnahmezeiten verfügbar.';
   }
   $('timelineDays').replaceChildren(content);
   window.BildraumDrive?.observe();
+ }
+ async function changeDeletedEvents(folder,update){
+  if(!recentFolders.some(record=>record.id===folder))return false;
+  const album=library.albums[folder]||{};
+  const previous=album.deletedTimeEvents||[];
+  const next=update(previous);
+  library.albums[folder]={...album,deletedTimeEvents:next};
+  if(!await saveLibrary()){
+   if(library.albums[folder]?.deletedTimeEvents===next)library.albums[folder].deletedTimeEvents=previous;
+   return false;
+  }
+  if(folder===currentFolderId){
+   albumCardsSignature='';
+   if(isOpen())render();
+   else if(albumLanding)renderAlbumCards();
+  }
+  return true;
+ }
+ async function deleteEvent(folder,event){
+  const id=event.id;
+  const entry={id,start:event.start,end:event.end,hidePhotos:!!event.photos.length,noteIds:event.notes.map(note=>note.id)};
+  return changeDeletedEvents(folder,previous=>[...previous.filter(item=>item.id!==id),entry]);
+ }
+ function restoreEvent(folder,id){
+  return changeDeletedEvents(folder,previous=>previous.filter(item=>item.id!==id));
  }
  function timelineEvent(id){
   return [...$('timelineDays').querySelectorAll('[data-event]')].find(item=>item.dataset.event===id);
@@ -328,6 +354,7 @@ const BildraumTimeline=(()=>{
   const {albumY,teaserEvent}=visit;
   reset();
   syncScreen();
+  if(!albumCardsSignature)renderAlbumCards();
   window.scrollTo(0,albumY);
   const target=[...$('albumTimelineTeasers').children].find(item=>item.dataset.timelineTeaser===teaserEvent);
   (target||$('albumTimelineOpen')).focus({preventScroll:true});
@@ -477,5 +504,5 @@ const BildraumTimeline=(()=>{
  function refresh(photo){
   for(const image of previews.get(photo)||[])albumPreview(image,photo);
  }
- return {init,isOpen,canReturn,render,renderLanding,reset,cleanNotes,refresh,previews:()=>previews};
+ return {init,isOpen,canReturn,render,renderLanding,reset,cleanNotes,cleanDeletedEvents,deleteEvent,restoreEvent,refresh,previews:()=>previews};
 })();
