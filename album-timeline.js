@@ -139,10 +139,10 @@ const BildraumTimeline=(()=>{
   registry.get(photo).push(image);
   return image;
  }
- function dayArt(day,photo,registry,headingTag){
+ function dayArt(day,photo){
   const date=new Date(day+'T00:00:00Z');
-  const art=makeElement(headingTag==='h2'?'div':'span','timeline-day-art');
-  const label=makeElement(headingTag,'timeline-day-copy');
+  const art=makeElement('div','timeline-day-art');
+  const label=makeElement('h2','timeline-day-copy');
   label.append(makeElement('span','timeline-day-title',weekdayFormat.format(date)));
   const time=makeElement('time','timeline-day-date',dayFormat.format(date));
   time.dateTime=day;
@@ -150,29 +150,63 @@ const BildraumTimeline=(()=>{
   if(photo){
    art.classList.add('has-photo');
    art.style.setProperty('--capture-ratio',String(photo.ratio||1));
-   art.append(preview(photo,registry));
+   art.append(preview(photo,previews));
   }
   art.append(label);
   return art;
  }
+ function eventTitle(event){
+  return event.notes.find(note=>note.title)?.title||event.title;
+ }
+ function featuredEvents(items){
+  const limit=3;
+  const recent=items.filter(event=>event.photos.length).reverse();
+  const byInterest=[...recent.filter(event=>event.photos.length>1),...recent.filter(event=>event.photos.length===1)];
+  const withNote=recent.find(event=>event.notes.length);
+  const picked=new Set(withNote?[withNote]:[]);
+  const days=new Set(withNote?[withNote.start.slice(0,10)]:[]);
+  for(const event of byInterest){
+   if(picked.size===limit)break;
+   const day=event.start.slice(0,10);
+   if(days.has(day))continue;
+   picked.add(event);
+   days.add(day);
+  }
+  for(const event of byInterest){
+   if(picked.size===limit)break;
+   picked.add(event);
+  }
+  return items.filter(event=>picked.has(event));
+ }
+ function teaserCard(event){
+  const teaser=button('','timeline-teaser',()=>open(event.id));
+  teaser.dataset.timelineTeaser=event.id;
+  teaser.setAttribute('aria-controls','albumTimeline');
+  const art=makeElement('span','timeline-teaser-art');
+  const first=event.photos[0],last=event.photos.at(-1);
+  const pair=last!==first&&(first.ratio||1)+(last.ratio||1)<=2.65;
+  for(const photo of pair?[first,last]:[first])art.append(preview(photo,albumCardImages));
+  const copy=makeElement('span','timeline-teaser-copy');
+  const title=eventTitle(event);
+  if(title)copy.append(makeElement('strong','timeline-teaser-title',title));
+  const when=event.start.slice(0,10)===event.end.slice(0,10)
+   ? shortDate.format(new Date(event.start+'Z'))+' · '+clockLabel(event)
+   : clockLabel(event);
+  const time=makeElement('time','timeline-teaser-time',when);
+  time.dateTime=event.start;
+  copy.append(time);
+  teaser.append(art,copy);
+  return teaser;
+ }
  function renderLanding(){
   const gallery=$('albumTimelineTeasers');
-  const covers=dayCovers(allPhotos),settings=library.albums[currentFolderId];
-  const ranges=normalizeTimeCollections(settings?.timeCollections);
-  const eventDays=new Set(events(allPhotos,ranges,settings?.timeNotes||[]).map(event=>event.start.slice(0,10)));
-  const days=[...covers.keys()].filter(day=>eventDays.has(day)).sort().slice(-8);
-  const x=gallery.scrollLeft;
-  const focused=document.activeElement?.dataset.timelineTeaser;
-  gallery.replaceChildren(...days.map(day=>{
-   const teaser=button('','timeline-teaser',()=>open(day));
-   teaser.dataset.timelineTeaser=day;
-   teaser.setAttribute('aria-controls','albumTimeline');
-   teaser.append(dayArt(day,covers.get(day),albumCardImages,'span'));
-   return teaser;
-  }));
-  gallery.hidden=!days.length;
+  const settings=library.albums[currentFolderId],ranges=normalizeTimeCollections(settings?.timeCollections);
+  const cards=featuredEvents(events(allPhotos,ranges,settings?.timeNotes||[])).map(teaserCard);
+  const x=gallery.scrollLeft,focused=document.activeElement?.dataset.timelineTeaser;
+  gallery.replaceChildren(...cards);
+  gallery.hidden=!cards.length;
   gallery.scrollLeft=x;
-  if(focused)[...gallery.children].find(card=>card.dataset.timelineTeaser===focused)?.focus({preventScroll:true});
+  if(focused)(cards.find(card=>card.dataset.timelineTeaser===focused)||$('albumTimelineOpen')).focus({preventScroll:true});
  }
  function eventPhotos(event,dayCover){
   const count=event.photos.length,photoCount=numberFormat.format(count);
@@ -204,10 +238,11 @@ const BildraumTimeline=(()=>{
  function eventCard(event,dayCover){
   const item=makeElement('li','timeline-event');
   item.dataset.event=event.id;
+  item.tabIndex=-1;
   const head=makeElement('div','timeline-event-head');
   const time=makeElement('time','timeline-clock',clockLabel(event));
   time.dateTime=event.start;
-  const title=event.notes.find(note=>note.title)?.title||event.title;
+  const title=eventTitle(event);
   const label=makeElement('div','timeline-event-label');
   label.append(time);
   if(title)label.append(makeElement('h3','timeline-event-title',title));
@@ -253,8 +288,7 @@ const BildraumTimeline=(()=>{
     day=nextDay;
     const section=makeElement('section','timeline-day');
     section.dataset.day=day;
-    const header=dayArt(day,covers.get(day),previews,'h2');
-    header.querySelector('h2').tabIndex=-1;
+    const header=dayArt(day,covers.get(day));
     list=makeElement('ol','timeline-events');
     section.append(header,list);
     content.append(section);
@@ -272,16 +306,18 @@ const BildraumTimeline=(()=>{
   $('timelineDays').replaceChildren(content);
   window.BildraumDrive?.observe();
  }
- function open(day=''){
+ function timelineEvent(id){
+  return [...$('timelineDays').querySelectorAll('[data-event]')].find(item=>item.dataset.event===id);
+ }
+ function open(eventId=''){
   if(!albumLanding||atHome||active||loading)return;
-  visit={folder:currentFolderId,open:true,grid:false,albumY:window.scrollY,gridEvent:null,timelineY:0,teaserDay:day};
+  visit={folder:currentFolderId,open:true,grid:false,albumY:window.scrollY,gridEvent:null,timelineY:0,teaserEvent:eventId};
   stopGridObserver();
   syncScreen();
-  const sections=$('timelineDays').children;
-  const section=day&&[...sections].find(item=>item.dataset.day===day);
-  if(section){
-   section.scrollIntoView({block:'start'});
-   section.querySelector('h2').focus({preventScroll:true});
+  const event=eventId&&timelineEvent(eventId);
+  if(event){
+   event.scrollIntoView({block:'start'});
+   event.focus({preventScroll:true});
   }else{
    window.scrollTo(0,0);
    $('timelineTitle').focus({preventScroll:true});
@@ -289,11 +325,11 @@ const BildraumTimeline=(()=>{
  }
  function close(){
   if(!isOpen())return;
-  const {albumY,teaserDay}=visit;
+  const {albumY,teaserEvent}=visit;
   reset();
   syncScreen();
   window.scrollTo(0,albumY);
-  const target=[...$('albumTimelineTeasers').children].find(item=>item.dataset.timelineTeaser===teaserDay);
+  const target=[...$('albumTimelineTeasers').children].find(item=>item.dataset.timelineTeaser===teaserEvent);
   (target||$('albumTimelineOpen')).focus({preventScroll:true});
  }
  function openGrid(event){
@@ -302,7 +338,7 @@ const BildraumTimeline=(()=>{
   visit.grid=true;
   visit.timelineY=window.scrollY;
   visit.gridEvent=event.id;
-  const range={id:event.id,title:event.notes.find(note=>note.title)?.title||event.title||clockLabel(event),start:event.start,end:event.end};
+  const range={id:event.id,title:eventTitle(event)||clockLabel(event),start:event.start,end:event.end};
   openTimeCollection(range);
   albumScroll=visit.albumY;
   $('gridTimelineBack').focus({preventScroll:true});
@@ -319,7 +355,7 @@ const BildraumTimeline=(()=>{
   syncScreen();
   renderCount();
   window.scrollTo(0,timelineY);
-  const event=[...$('timelineDays').querySelectorAll('[data-event]')].find(item=>item.dataset.event===gridEvent);
+  const event=timelineEvent(gridEvent);
   (event?.querySelector('.timeline-photos')||$('timelineTitle')).focus({preventScroll:true});
  }
  function clearGrid(){
@@ -386,12 +422,13 @@ const BildraumTimeline=(()=>{
    }
    return;
   }
+  if(folder===currentFolderId)albumCardsSignature='';
   if(edit!==draft)return;
   const y=window.scrollY;
   $('timelineNoteDialog').close();
   render();
   window.scrollTo(0,y);
-  const item=[...$('timelineDays').querySelectorAll('[data-event]')].find(item=>item.dataset.event===event.id);
+  const item=timelineEvent(event.id);
   (item?.querySelector('.timeline-icon')||$('timelineTitle')).focus({preventScroll:true});
  }
  function init(){
