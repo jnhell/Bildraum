@@ -66,7 +66,7 @@ const BildraumTimeline=(()=>{
  function events(photos,collections,notes,deleted){
   const removedIds=new Set(deleted.map(event=>event.id));
   const removedNotes=new Set(deleted.flatMap(event=>event.noteIds));
-  const dated=photos.filter(photo=>photo.takenAt).sort((a,b)=>a.takenAt.localeCompare(b.takenAt)||a.key.localeCompare(b.key));
+  const dated=photos.filter(photo=>photo.takenAt).sort(compareCapturePhotos);
   const saved=collections.filter(range=>!removedIds.has(range.id)).map(range=>({...range,photos:dated.filter(photo=>photoInTimeRange(photo,range)),custom:true,notes:[]}));
   const claimed=new Set(saved.flatMap(range=>range.photos));
   const uncovered=[];
@@ -775,11 +775,13 @@ const BildraumTimeline=(()=>{
   $('timelineNoteForm').onsubmit=saveNote;
   $('timeCollectionDelete').onclick=removeEditedEvent;
   $('timelineNoteCancel').onclick=()=>$('timelineNoteDialog').close();
+  $('timelineEventPeriod').addEventListener('toggle',refreshOpenTimeTimeline);
   $('timelineNoteDialog').addEventListener('close',()=>{
    const trigger=edit?.trigger;
    edit=null;
    const fields=$('timeCollectionFields');
    if(fields.parentNode===$('timelinePeriodFields'))$('timeCollectionFieldsSlot').append(fields);
+   clearClosedTimeRangePreviews();
    if(trigger?.isConnected)trigger.focus({preventScroll:true});
   });
   const toolbar=$('timelineFormat');
