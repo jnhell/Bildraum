@@ -12,9 +12,7 @@ const BildraumTimeline=(()=>{
  const ignoredTags=new Set(['script','style','template','iframe','object','svg','math']);
  const icons={
   arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
-  gallery:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
-  note:'<path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7m-9 2 1-4 7-7 3 3-7 7-4 1Z"/>',
-  time:'<path d="M10 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v3M7 2v4m9-4v4M3 9h17"/><circle cx="16.5" cy="16.5" r="5"/><path d="M16.5 14v2.5l1.5 1"/>'
+  note:'<path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7m-9 2 1-4 7-7 3 3-7 7-4 1Z"/>'
  };
  let visit=null,edit=null,previousPhotos=[],signature='',previews=new Map();
 
@@ -80,9 +78,13 @@ const BildraumTimeline=(()=>{
    }
   }
   if(run.length)uncovered.push(run);
-  const proposed=uncovered.flatMap(captureBursts).map(({start,end,pictures})=>({
-   id:'timeline:'+start,start,end,photos:pictures,notes:[]
-  }));
+  const savedIds=new Set(saved.map(event=>event.id));
+  const proposed=uncovered.flatMap(captureBursts).map(({start,end,pictures})=>{
+   const base='timeline:'+start;
+   let id=base;
+   for(let suffix=2;savedIds.has(id);suffix++)id=base+':'+suffix;
+   return {id,start,end,photos:pictures,notes:[]};
+  });
   const result=[...saved,...proposed];
   const byId=new Map(result.map(event=>[event.id,event])),byPhoto=new Map();
   for(const event of result)for(const photo of event.photos)if(!byPhoto.has(photo.key))byPhoto.set(photo.key,event);
@@ -157,8 +159,22 @@ const BildraumTimeline=(()=>{
   label.append(time);
   return label;
  }
+ function primaryNote(event){
+  return event.notes.find(note=>note.title)||event.notes[0];
+ }
  function eventTitle(event){
-  return event.notes.find(note=>note.title)?.title||event.title;
+  return primaryNote(event)?.title||event.title;
+ }
+ function fallbackEventTitle({start,end}){
+  if(start.slice(0,10)!==end.slice(0,10))return 'Mehrere Tage';
+  const part=stamp=>{
+   const hour=Number(stamp.slice(11,13));
+   if(hour<6)return 'In der Nacht';
+   if(hour<12)return 'Am Vormittag';
+   if(hour<17)return 'Am Nachmittag';
+   return 'Am Abend';
+  };
+  return part(start)===part(end)?part(start):'Im Tagesverlauf';
  }
  function featuredEvents(items){
   const limit=3;
@@ -236,13 +252,25 @@ const BildraumTimeline=(()=>{
   const track=makeElement('div','timeline-photo-track');
   track.setAttribute('role','group');
   track.setAttribute('aria-label','Fotovorschau');
-  for(const photo of photos){
+  const glow=new Image();
+  glow.className='timeline-photo-glow';
+  glow.alt='';
+  glow.loading='lazy';
+  const last=photos.length-1;
+  let current=Math.min(visit?.slides.get(event.id)||0,last);
+  function paintGlow(){
+   const source=photos[current].url;
+   if(source&&glow.getAttribute('src')!==source)glow.src=source;
+   else if(!source)glow.removeAttribute('src');
+  }
+  for(const [index,photo] of photos.entries()){
    const image=preview(photo,previews);
    observeAlbumPreview(image,photo);
+   image.addEventListener('load',()=>{if(index===current)paintGlow();});
    track.append(image);
   }
-
-  gallery.append(track);
+  paintGlow();
+  gallery.append(glow,track);
 
   let pointerStart=null,swiped=false;
   track.addEventListener('pointerdown',e=>{pointerStart={x:e.clientX,y:e.clientY};swiped=false;});
@@ -253,13 +281,12 @@ const BildraumTimeline=(()=>{
   track.addEventListener('pointerup',()=>{pointerStart=null;});
   track.onclick=()=>{if(!swiped)openGrid(event);};
 
+  const controls=makeElement('div','timeline-photo-controls');
   if(photos.length>1){
    track.tabIndex=0;
    const dots=makeElement('div','timeline-photo-dots');
    dots.setAttribute('role','group');
    dots.setAttribute('aria-label','Vorschaubild wählen');
-   const last=photos.length-1;
-   let current=Math.min(visit?.slides.get(event.id)||0,last);
    function go(index,smooth=true){
     const target=Math.max(0,Math.min(last,index));
     const behavior=smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant';
@@ -279,6 +306,7 @@ const BildraumTimeline=(()=>{
     current=index;
     dots.children[current].setAttribute('aria-current','true');
     visit?.slides.set(event.id,current);
+    paintGlow();
    },{passive:true});
    track.addEventListener('keydown',e=>{
     const target={ArrowLeft:current-1,ArrowRight:current+1,Home:0,End:last}[e.key];
@@ -287,52 +315,38 @@ const BildraumTimeline=(()=>{
     go(target);
    });
    if(current)requestAnimationFrame(()=>{if(track.isConnected)go(current,false);});
-   gallery.append(dots);
+   controls.append(dots);
   }
+  const count=event.photos.length,photoCount=numberFormat.format(count);
+  const open=button(photoCount,'timeline-photo-count',()=>openGrid(event));
+  open.setAttribute('aria-label',photoCount+(count===1?' Foto ansehen':' Fotos ansehen'));
+  controls.append(open);
+  gallery.append(controls);
   return gallery;
  }
  function eventCard(event){
   const item=makeElement('li','timeline-event');
   item.dataset.event=event.id;
+  item.dataset.eventStart=event.start;
   item.tabIndex=-1;
+  const title=eventTitle(event)||fallbackEventTitle(event);
+  const mainNote=primaryNote(event),count=event.photos.length;
   const head=makeElement('div','timeline-event-head');
-  const time=makeElement('time','timeline-clock',clockLabel(event));
-  time.dateTime=event.start;
-  const title=eventTitle(event);
-  const label=makeElement('div','timeline-event-label');
-  label.append(time);
-  const actions=makeElement('div','timeline-event-actions');
-  if(event.notes.length<=1){
-   const note=event.notes[0];
-   const change=iconAction('note',note?'Notiz bearbeiten':'Notiz schreiben',()=>editNote(event,note||null,change));
-   actions.append(change);
-  }
-  actions.append(iconAction('time','Zeitraum bearbeiten',()=>editTimeCollection(event)));
-  const count=event.photos.length;
-  if(count){
-   const photoCount=numberFormat.format(count);
-   const open=iconAction('gallery',photoCount+(count===1?' Foto ansehen':' Fotos ansehen'),()=>openGrid(event));
-   open.classList.add('timeline-photo-count');
-   const visibleCount=makeElement('span','',photoCount);
-   visibleCount.setAttribute('aria-hidden','true');
-   open.append(visibleCount);
-   actions.append(open);
-  }
-  head.append(label,actions);
-  item.append(head);
+  const change=iconAction('note','Ereignis bearbeiten',()=>editNote(event,mainNote||null,change,true));
+  head.append(makeElement('h3','timeline-event-title',title),change);
   const body=makeElement('div','timeline-event-body');
+  body.append(head);
   if(count){
    const photos=eventPreviews(event.photos);
    body.style.setProperty('--capture-ratio',String(photos[0].ratio||1.5));
    body.append(eventPhotos(event,photos));
   }else body.append(makeElement('p','subtle','Keine Fotos in diesem Zeitraum.'));
-  if(title)body.append(makeElement('h3','timeline-event-title',title));
   for(const note of event.notes){
    const block=makeElement('div','timeline-note');
    if(note.title&&note.title!==title)block.append(makeElement('strong','',note.title));
    if(note.html)block.append(noteBody(note.html));
-   if(event.notes.length>1){
-    const change=iconAction('note','Notiz bearbeiten',()=>editNote(event,note,change));
+   if(note!==mainNote){
+    const change=iconAction('note','Weitere Beschreibung bearbeiten',()=>editNote(event,note,change));
     block.append(change);
    }
    if(block.children.length)body.append(block);
@@ -497,11 +511,16 @@ const BildraumTimeline=(()=>{
    control.setAttribute('aria-pressed',String(document.queryCommandState(control.dataset.command)));
   }
  }
- function editNote(event,note,trigger){
+ function editNote(event,note,trigger,primary=false){
   const dialog=$('timelineNoteDialog'),editor=$('timelineNoteBody');
-  edit={event,note,trigger,folder:currentFolderId};
-  $('timelineNoteHeading').textContent=note?'Notiz bearbeiten':'Notiz schreiben';
-  $('timelineNoteTitle').value=note?.title||'';
+  edit={event,note,trigger,primary,folder:currentFolderId};
+  $('timelineNoteHeading').textContent=primary?'Ereignis bearbeiten':'Beschreibung bearbeiten';
+  $('timelineNoteTitle').value=primary?eventTitle(event)||'':note?.title||'';
+  const period=$('timelineEventPeriod');
+  period.hidden=!primary;
+  period.open=false;
+  $('timeCollectionDelete').hidden=!primary;
+  setTimeCollectionFields(event,$('timelinePeriodFields'));
   editor.replaceChildren(...noteBody(note?.html).childNodes);
   $('timelineNoteError').hidden=true;
   dialog.showModal();
@@ -512,7 +531,7 @@ const BildraumTimeline=(()=>{
  async function saveNote(e){
   e.preventDefault();
   if(!edit||edit.folder!==currentFolderId)return;
-  const draft=edit,{event,note,folder}=draft;
+  const draft=edit,{event,note,folder,primary}=draft;
   const form=$('timelineNoteForm'),submit=form.querySelector('button[type=submit]');
   const editor=$('timelineNoteBody'),error=$('timelineNoteError');
   if(submit.disabled)return;
@@ -523,18 +542,48 @@ const BildraumTimeline=(()=>{
    return;
   }
   const title=$('timelineNoteTitle').value.trim();
-  const previous=library.albums[folder]?.timeNotes||[],id=note?.id||crypto.randomUUID();
-  const record={id,event:event.id,anchor:event.photos[0]?.key||note?.anchor||'',start:event.start,end:event.end,title,html:body.textContent.trim()?body.innerHTML:''};
-  const next=previous.filter(item=>item.id!==id);
-  if(record.title||record.html)next.push(record);
-  library.albums[folder]={...library.albums[folder],timeNotes:next};
-  submit.disabled=true;
+  const start=primary?normalizeCapture($('timeCollectionStart').value):event.start;
+  const end=primary?normalizeCapture($('timeCollectionEnd').value):event.end;
+  if(!start||!end||start>end){
+   error.textContent='Gib einen gültigen Zeitraum ein. Der Beginn muss vor dem Ende liegen.';
+   error.hidden=false;
+   $('timelineEventPeriod').open=true;
+   return;
+  }
+  const previous=library.albums[folder]||{};
+  const rangeChanged=start!==event.start||end!==event.end;
+  const id=note?.id||crypto.randomUUID();
+  const record={id,event:event.id,anchor:event.photos[0]?.key||note?.anchor||'',start,end,title,html:body.textContent.trim()?body.innerHTML:''};
+  const notes=previous.timeNotes||[];
+  let nextNotes=notes.filter(item=>item.id!==id);
+  if(rangeChanged){
+   const linked=new Set(event.notes.map(item=>item.id));
+   nextNotes=nextNotes.map(item=>linked.has(item.id)?{...item,event:event.id,start,end}:item);
+  }
+  if(record.title||record.html)nextNotes.push(record);
+  const changes={timeNotes:nextNotes};
+  if(rangeChanged||(primary&&event.custom&&title!==(eventTitle(event)||''))){
+   const ranges=normalizeTimeCollections(previous.timeCollections);
+   const [range]=normalizeTimeCollections([{id:event.id,title:title||fallbackEventTitle({start,end}),start,end}]);
+   if(!range){
+    error.textContent='Der Zeitraum konnte nicht gespeichert werden.';
+    error.hidden=false;
+    return;
+   }
+   changes.timeCollections=[...ranges.filter(item=>item.id!==event.id),range];
+  }
+  library.albums[folder]={...previous,...changes};
+  const remove=$('timeCollectionDelete');
+  submit.disabled=remove.disabled=true;
   const saved=await saveLibrary(true);
-  submit.disabled=false;
+  submit.disabled=remove.disabled=false;
   if(!saved){
-   if(library.albums[folder]?.timeNotes===next)library.albums[folder].timeNotes=previous;
+   const album=library.albums[folder];
+   for(const [field,value] of Object.entries(changes)){
+    if(album?.[field]===value)album[field]=previous[field];
+   }
    if(edit===draft){
-    error.textContent='Die Notiz konnte nicht gespeichert werden. Versuche es erneut.';
+    error.textContent='Das Ereignis konnte nicht gespeichert werden. Versuche es erneut.';
     error.hidden=false;
    }
    return;
@@ -548,16 +597,46 @@ const BildraumTimeline=(()=>{
   const item=timelineEvent(event.id);
   (item?.querySelector('.timeline-icon')||$('timelineTitle')).focus({preventScroll:true});
  }
+ async function removeEditedEvent(){
+  const draft=edit,control=$('timeCollectionDelete');
+  if(!draft?.primary||draft.folder!==currentFolderId||!isOpen()||control.disabled)return;
+  const submit=$('timelineNoteForm').querySelector('[type=submit]');
+  submit.disabled=control.disabled=true;
+  const {folder,event}=draft;
+  const removed=await deleteEvent(folder,event);
+  submit.disabled=control.disabled=false;
+  if(!removed){
+   if(edit===draft){
+    const error=$('timelineNoteError');
+    error.textContent='Das Ereignis konnte nicht gelöscht werden. Versuche es erneut.';
+    error.hidden=false;
+   }
+   return;
+  }
+  if(edit===draft){
+   $('timelineNoteDialog').close();
+   const items=[...$('timelineDays').querySelectorAll('[data-event]')];
+   const next=items.find(item=>item.dataset.eventStart>=event.start)||items.at(-1);
+   (next||$('timelineTitle')).focus({preventScroll:true});
+  }
+  navNotice('Ereignis gelöscht.',async()=>{
+   const restored=await restoreEvent(folder,event.id);
+   navNotice(restored?'Ereignis wiederhergestellt.':'Das Ereignis konnte nicht wiederhergestellt werden.');
+  });
+ }
  function init(){
   const editor=$('timelineNoteBody');
   $('albumTimelineOpen').onclick=()=>open();
   $('timelineBack').onclick=close;
   $('gridTimelineBack').onclick=fromGrid;
   $('timelineNoteForm').onsubmit=saveNote;
+  $('timeCollectionDelete').onclick=removeEditedEvent;
   $('timelineNoteCancel').onclick=()=>$('timelineNoteDialog').close();
   $('timelineNoteDialog').addEventListener('close',()=>{
    const trigger=edit?.trigger;
    edit=null;
+   const fields=$('timeCollectionFields');
+   if(fields.parentNode===$('timelinePeriodFields'))$('timeCollectionFieldsSlot').append(fields);
    if(trigger?.isConnected)trigger.focus({preventScroll:true});
   });
   const toolbar=$('timelineFormat');
@@ -594,5 +673,5 @@ const BildraumTimeline=(()=>{
  function refresh(photo){
   for(const image of previews.get(photo)||[])albumPreview(image,photo);
  }
- return {init,isOpen,canReturn,openGallery,render,renderLanding,reset,cleanNotes,cleanDeletedEvents,deleteEvent,restoreEvent,refresh,previews:()=>previews};
+ return {init,isOpen,canReturn,openGallery,render,renderLanding,reset,cleanNotes,cleanDeletedEvents,refresh,previews:()=>previews};
 })();
