@@ -82,10 +82,12 @@
   if (!stacks.length) return visible.map((photo, i) => ({photo, i}));
   const byKey = new Map(allPhotos.map(photo => [photo.key, photo]));
   const membership = new Map();
+  const entryPhotoKey = gridPaletteFilter?.entryPhotoKey;
+  const entryPhoto = entryPhotoKey && visible.find(photo => photo.key === entryPhotoKey);
   for (const stack of stacks) {
    const members = stack.keys.map(key => byKey.get(key)).filter(Boolean);
    if (members.length < 2) continue;
-   const cover = members.find(photo => photo.key === stack.cover) || members[0];
+   const cover = members.includes(entryPhoto) ? entryPhoto : members.find(photo => photo.key === stack.cover) || members[0];
    const group = {stack, cover, members, visibleCount:0};
    for (const photo of members) membership.set(photo.key, group);
   }
