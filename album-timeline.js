@@ -202,10 +202,10 @@ const BildraumTimeline=(()=>{
   const more=button('','timeline-teaser timeline-teaser-more',()=>open(remaining[0]?.id||'','more'));
   more.dataset.timelineTeaser='more';
   more.setAttribute('aria-controls','albumTimeline');
-  const count=Math.min(remaining.length,previewLimit);
+  const count=remaining.length;
   const title=count===0?'Entdecke deine Momente im Zeitstrahl'
    :count===1?'Ein weiterer Moment wartet auf dich'
-   :count+' weitere Momente warten auf dich';
+   :numberFormat.format(count)+' weitere Momente warten auf dich';
   const action=makeElement('span','timeline-teaser-link','Zum Zeitstrahl');
   action.append(icon('arrow'));
   more.append(makeElement('strong','timeline-teaser-more-title',title),action);
@@ -231,15 +231,15 @@ const BildraumTimeline=(()=>{
   const spaced=Array.from({length:count},(_,i)=>others[count===1?0:Math.round(i*(others.length-1)/(count-1))]);
   return [cover,...spaced];
  }
- function eventPhotos(event){
-  const photos=eventPreviews(event.photos);
+ function eventPhotos(event,photos){
   const gallery=makeElement('div','timeline-photos');
-  gallery.style.setProperty('--capture-ratio',String(photos[0].ratio||1));
   const track=makeElement('div','timeline-photo-track');
   track.setAttribute('role','group');
   track.setAttribute('aria-label','Fotovorschau');
   for(const photo of photos){
-   track.append(preview(photo,previews));
+   const image=preview(photo,previews);
+   observeAlbumPreview(image,photo);
+   track.append(image);
   }
 
   gallery.append(track);
@@ -301,7 +301,6 @@ const BildraumTimeline=(()=>{
   const title=eventTitle(event);
   const label=makeElement('div','timeline-event-label');
   label.append(time);
-  if(title)label.append(makeElement('h3','timeline-event-title',title));
   const actions=makeElement('div','timeline-event-actions');
   if(event.notes.length<=1){
    const note=event.notes[0];
@@ -321,8 +320,13 @@ const BildraumTimeline=(()=>{
   }
   head.append(label,actions);
   item.append(head);
-  if(event.photos.length)item.append(eventPhotos(event));
-  else item.append(makeElement('p','subtle','Keine Fotos in diesem Zeitraum.'));
+  const body=makeElement('div','timeline-event-body');
+  if(count){
+   const photos=eventPreviews(event.photos);
+   body.style.setProperty('--capture-ratio',String(photos[0].ratio||1.5));
+   body.append(eventPhotos(event,photos));
+  }else body.append(makeElement('p','subtle','Keine Fotos in diesem Zeitraum.'));
+  if(title)body.append(makeElement('h3','timeline-event-title',title));
   for(const note of event.notes){
    const block=makeElement('div','timeline-note');
    if(note.title&&note.title!==title)block.append(makeElement('strong','',note.title));
@@ -331,8 +335,9 @@ const BildraumTimeline=(()=>{
     const change=iconAction('note','Notiz bearbeiten',()=>editNote(event,note,change));
     block.append(change);
    }
-   if(block.children.length)item.append(block);
+   if(block.children.length)body.append(block);
   }
+  item.append(body);
   return item;
  }
  function isOpen(){return !!visit?.open&&visit.folder===currentFolderId&&albumLanding&&!atHome&&!loading;}
@@ -342,10 +347,15 @@ const BildraumTimeline=(()=>{
   const settings=library.albums[currentFolderId],collections=normalizeTimeCollections(settings?.timeCollections),notes=settings?.timeNotes||[];
   const deleted=settings?.deletedTimeEvents||[];
   const token=JSON.stringify([collections,notes,deleted,allPhotos.map(photo=>photo.takenAt)]);
-  if(token===signature&&previousPhotos.length===allPhotos.length&&previousPhotos.every((photo,i)=>photo===allPhotos[i]))return;
+  if(token===signature&&previousPhotos.length===allPhotos.length&&previousPhotos.every((photo,i)=>photo===allPhotos[i])){
+   for(const [photo,images] of previews)for(const image of images)observeAlbumPreview(image,photo);
+   if(!gridObserver)startGridObserver();
+   return;
+  }
   signature=token;
   previousPhotos=allPhotos.slice();
   previews.clear();
+  removeAlbumPreviews($('timelineDays'));
   const content=document.createDocumentFragment();
   let day='',list;
   for(const event of events(allPhotos,collections,notes,deleted)){
@@ -371,7 +381,7 @@ const BildraumTimeline=(()=>{
    else empty.textContent='In diesem Album sind keine Aufnahmezeiten verfügbar.';
   }
   $('timelineDays').replaceChildren(content);
-  window.BildraumDrive?.observe();
+  startGridObserver();
  }
  async function changeDeletedEvents(folder,update){
   if(!recentFolders.some(record=>record.id===folder))return false;
@@ -379,7 +389,7 @@ const BildraumTimeline=(()=>{
   const previous=album.deletedTimeEvents||[];
   const next=update(previous);
   library.albums[folder]={...album,deletedTimeEvents:next};
-  if(!await saveLibrary()){
+  if(!await saveLibrary(true)){
    if(library.albums[folder]?.deletedTimeEvents===next)library.albums[folder].deletedTimeEvents=previous;
    return false;
   }
@@ -478,6 +488,7 @@ const BildraumTimeline=(()=>{
   signature='';
   previews.clear();
   previousPhotos=[];
+  removeAlbumPreviews($('timelineDays'));
   $('timelineDays').replaceChildren();
   if($('timelineNoteDialog').open)$('timelineNoteDialog').close();
  }
@@ -518,7 +529,7 @@ const BildraumTimeline=(()=>{
   if(record.title||record.html)next.push(record);
   library.albums[folder]={...library.albums[folder],timeNotes:next};
   submit.disabled=true;
-  const saved=await saveLibrary();
+  const saved=await saveLibrary(true);
   submit.disabled=false;
   if(!saved){
    if(library.albums[folder]?.timeNotes===next)library.albums[folder].timeNotes=previous;

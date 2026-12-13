@@ -11,12 +11,12 @@ function pin(folder,on){if(on)pins[folder]=true;else delete pins[folder];try{loc
 async function get(folder,p){try{const k=key(folder,p),r=await tx('readonly',s=>s.get(k));if(!(r?.blob instanceof Blob)||!r.blob.size)return null;if(Date.now()-r.used>3600000){void tx('readwrite',(s,m)=>{const req=m.get(k);req.onsuccess=()=>{if(req.result){req.result.used=Date.now();m.put(req.result);}};return req;}).catch(()=>{});}return r.blob;}catch{return null;}}
 async function inventory(){const db=await dbReady;return new Promise((resolve,reject)=>{const t=db.transaction('meta','readonly'),r=t.objectStore('meta').openCursor(),out=[];r.onsuccess=()=>{const c=r.result;if(c){const {key,folder,bytes,used}=c.value;out.push({key,folder,bytes,used});c.continue();}};t.oncomplete=()=>resolve(out);t.onerror=t.onabort=()=>reject(t.error);});}
 function put(folder,p,blob){if(!(blob instanceof Blob)||!blob.size||blob.size>entryMax)return Promise.resolve(false);const k=key(folder,p),rev=revision;const task=queue.catch(()=>{}).then(async()=>{if(rev!==revision)return false;const rows=await inventory();let total=rows.reduce((n,r)=>n+(r.key===k?0:r.bytes),0)+blob.size;let loose=rows.reduce((n,r)=>n+(r.key!==k&&!pinned(r.folder)?r.bytes:0),pinned(folder)?0:blob.size);const remove=[];for(const r of rows.filter(r=>r.key!==k&&!pinned(r.folder)).sort((a,b)=>a.used-b.used)){if(total<=hard&&loose<=soft)break;remove.push(r.key);total-=r.bytes;loose-=r.bytes;}if(total>hard||loose>soft||rev!==revision)return false;await tx('readwrite',(s,m)=>{for(const k of remove){s.delete(k);m.delete(k);}const meta={key:k,folder,bytes:blob.size,used:Date.now()};m.put(meta);return s.put({...meta,blob});});return true;}).catch(()=>false);queue=task;return task;}
-async function resize(blob){
+async function resize(blob,edge=1440){
  let im,url='',bitmap=false;
  try{if(typeof createImageBitmap==='function'){try{im=await createImageBitmap(blob);bitmap=true;}catch{}}
  if(!im){url=URL.createObjectURL(blob);im=new Image();im.src=url;await decodeOriginal(im);}
  const w=im.width||im.naturalWidth,h=im.height||im.naturalHeight;if(!w||!h)throw Error('Bild nicht lesbar');
- const scale=Math.min(1,1440/Math.max(w,h));if(scale===1&&blob.size<=400000&&/^image\/(?:jpeg|png|webp)$/.test(blob.type))return blob;
+ const scale=Math.min(1,edge/Math.max(w,h));if(scale===1&&blob.size<=400000&&/^image\/(?:jpeg|png|webp)$/.test(blob.type))return blob;
  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const ctx=c.getContext('2d',{alpha:false});if(!ctx)throw Error('Bildverarbeitung nicht verfügbar');ctx.drawImage(im,0,0,c.width,c.height);
  return await new Promise(resolve=>{const timer=setTimeout(()=>resolve(null),5000);c.toBlob(b=>{clearTimeout(timer);resolve(b);},'image/jpeg',.84);});
  }catch{return null;}finally{if(bitmap)im?.close?.();if(url)URL.revokeObjectURL(url);}

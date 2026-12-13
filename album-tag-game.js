@@ -133,9 +133,10 @@
 
  function imageFor(photo){
   const image=new Image();
-  image.src=photo.url;
+  albumPreview(image,photo);
   image.alt='';
   image.decoding='async';
+  observeAlbumPreview(image,photo);
   return image;
  }
 
@@ -146,6 +147,11 @@
   }
   if(current(preview)&&validBoard(preview.photos)){
    section.hidden=false;
+   [...$('albumTagGamePreview').children].forEach((image,index)=>{
+    const photo=preview.photos[index];
+    albumPreview(image,photo);
+    observeAlbumPreview(image,photo);
+   });
    return;
   }
   if(current(previewJob))return;
@@ -156,7 +162,10 @@
    section.hidden=photos.length!==4;
    if(section.hidden)return;
    preview={...run,photos};
-   $('albumTagGamePreview').replaceChildren(...photos.map(imageFor));
+   const target=$('albumTagGamePreview');
+   removeAlbumPreviews(target);
+   target.replaceChildren(...photos.map(imageFor));
+   if(!gridObserver)startGridObserver();
   }).finally(()=>{if(previewJob===run)previewJob=null;});
  }
 
@@ -291,6 +300,7 @@
   status.textContent='';
   grid.classList.toggle('has-portraits',round.photos.some(photo=>photo.ratio<1));
   skip.hidden=orientationGroups(pool(),photo=>photo).reduce((count,group)=>count+group.length,0)<=4;
+  removeAlbumPreviews(grid);
   grid.replaceChildren(...round.photos.map(photo=>{
    const button=document.createElement('button');
    button.type='button';
@@ -307,6 +317,7 @@
    };
    return button;
   }));
+  if(!gridObserver)startGridObserver();
   renderTags();
  }
 
@@ -377,6 +388,7 @@
  };
  $('albumTagGameDoneClose').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
+  removeAlbumPreviews(grid);
   if(round?.completed===albumRoundSize){
    round=null;
    preview=null;

@@ -1,7 +1,13 @@
 'use strict';
 (() => {
-const marker='bildraum-metadata-v1', groupMarker='bildraum-metadata-groups-v2', checkpointMarker='bildraum-metadata-checkpoint-v2', limit=12*1024*1024, wait=1800;
-let timer=0,running=false,again=false,retries=0,retryTimer=0,message='Tags und Bewertungen werden lokal gespeichert.', lastOwner='', lastError='';
+const marker='bildraum-metadata-v1', groupMarker='bildraum-metadata-groups-v2', checkpointMarker='bildraum-metadata-checkpoint-v2';
+const timelineMarker='bildraum-metadata-timeline-v1', limit=12*1024*1024, wait=1800;
+const timelineFields={
+ timeNote:{field:'timeNotes',clean:value=>BildraumTimeline.cleanNotes(value)},
+ timeRange:{field:'timeCollections',clean:normalizeTimeCollections},
+ timeDeletion:{field:'deletedTimeEvents',clean:value=>BildraumTimeline.cleanDeletedEvents(value)}
+};
+let timer=0,running=false,again=false,retries=0,retryTimer=0,message='Tags, Bewertungen und Ereignisse werden lokal gespeichert.', lastOwner='', lastError='';
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const map=()=>Object.create(null);
@@ -9,15 +15,19 @@ const key=(...parts)=>JSON.stringify(parts);
 const device=(()=>{try{let d=localStorage.getItem('bildraum.sync.device.v1');if(!d){d=crypto.randomUUID();localStorage.setItem('bildraum.sync.device.v1',d);}return d;}catch{return crypto.randomUUID();}})();
 const dbReady=new Promise((resolve,reject)=>{const r=indexedDB.open('bildraum-sync-v1',1),timer=setTimeout(()=>reject(Error('Lokaler Synchronisationsspeicher antwortet nicht.')),15000);r.onupgradeneeded=()=>r.result.createObjectStore('accounts');r.onsuccess=()=>{clearTimeout(timer);resolve(r.result);};r.onerror=r.onblocked=()=>{clearTimeout(timer);reject(Error('Lokaler Synchronisationsspeicher nicht verfügbar'));};});dbReady.catch(()=>{});
 async function store(owner,value){const db=await dbReady;return new Promise((resolve,reject)=>{const tx=db.transaction('accounts',value===undefined?'readonly':'readwrite'),s=tx.objectStore('accounts'),r=value===undefined?s.get(owner):s.put(value,owner);tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(tx.error||Error('Synchronisationsspeicher nicht verfügbar'));});}
-function status(){const session=window.BildraumDrive?.syncSession();if(!navigator.onLine)return 'Offline · Änderungen bleiben lokal gespeichert.';if(!session)return lastOwner?'Lokal gespeichert · bei Verbindung wird synchronisiert.':'Tags und Bewertungen werden lokal gespeichert.';if(!session.canAppData)return 'Automatische Sicherung erlauben · bisher lokal gespeichert.';return message;}
+function status(){const session=window.BildraumDrive?.syncSession();if(!navigator.onLine)return 'Offline · Änderungen bleiben lokal gespeichert.';if(!session)return lastOwner?'Lokal gespeichert · bei Verbindung wird synchronisiert.':'Tags, Bewertungen und Ereignisse werden lokal gespeichert.';if(!session.canAppData)return 'Automatische Sicherung erlauben · bisher lokal gespeichert.';return message;}
 function render(){const el=$('syncNavStatus'),text=status(),session=window.BildraumDrive?.syncSession();$('accountStorageNote').textContent=text;const manual=$('syncNow');if(manual){manual.disabled=running||!session?.canAppData||!navigator.onLine;manual.textContent=running?'Wird synchronisiert …':'Jetzt synchronisieren';}const detail=$('syncDetail');if(detail){detail.textContent=lastError;detail.hidden=!lastError;}if(el){const known=!!session||recentFolders.some(r=>r.driveId);el.hidden=!known;el.textContent=!navigator.onLine?'Offline · lokal gespeichert':running?'Synchronisiere …':text.startsWith('Alles synchronisiert')?'Synchronisiert':!session?'Lokal · Drive getrennt':!session.canAppData?'Lokal gespeichert':text.startsWith('Lokal gespeichert')?'Abgleich ausstehend':'Lokal gespeichert';el.title=text;}}
 function say(s){message=s;render();}
 function snapshot(owner){
  const out=map(),prefix='drive:'+owner+':',ids=new Set(recentFolders.filter(r=>r.driveAccount===owner&&r.id===prefix+r.driveId).map(r=>r.id));
- for(const id of Object.keys(folderTags))if(id.startsWith(prefix))ids.add(id);
+ for(const source of [folderTags,library.albums])for(const id of Object.keys(source))if(id.startsWith(prefix))ids.add(id);
  for(const id of ids){
   const rec=recentFolders.find(r=>r.id===id),r=folderTags[metadataFolder(id)];
   if(rec){out[key('folder',id)]={name:rec.name,driveId:rec.driveId};if(rec.prefs){const {sort,randomSeed,filter,threshold,orientation,dates,single,gap}=rec.prefs;out[key('prefs',id)]={sort,randomSeed,filter,threshold,orientation,dates,single,gap};}}
+  const album=library.albums[id];
+  for(const [kind,{field,clean}] of Object.entries(timelineFields)){
+   for(const event of clean(album?.[field]))out[key(kind,id,event.id)]=event;
+  }
   if(!r)continue;
   for(const t of r.tags)out[key('tag',id,t.id)]=t.name;
   for(const [order,g] of (r.tagGroups||[]).entries())out[key('group',id,g.id)]={name:g.name,order};
@@ -34,6 +44,8 @@ function validEntry(k,v,owner){
  const prefix='drive:'+owner+':',kind=p[0],id=p[1],n=p.length;
  if(kind==='direct'){if(n!==2||!validRatingKey(id)||!JSON.parse(id)[0].startsWith(prefix))return false;return v===null||Number.isInteger(v)&&v>=1&&v<=5;}
  if(typeof id!=='string'||!id.startsWith(prefix)||!/^[A-Za-z0-9_-]{1,200}$/.test(id.slice(prefix.length)))return false;
+ const timeline=own(timelineFields,kind)?timelineFields[kind]:null;
+ if(timeline)return n===3&&(v===null||timeline.clean([v])[0]?.id===p[2]);
  if(kind==='folder')return n===2&&(v===null||v&&typeof v.name==='string'&&v.name.length<=1024&&v.driveId===id.slice(prefix.length));
  if(kind==='prefs')return n===2&&(v===null||v&&typeof v==='object'&&!Array.isArray(v));
  if(kind==='tag')return n===3&&(v===null||typeof v==='string'&&!!normalTag(v));
@@ -62,11 +74,35 @@ function normalizeDuplicates(owner,registers,stamp,eventId){
  for(const [k,e] of best){const current=registers[k];if((current?.v??null)!==e.v)out[k]={v:e.v,t:stamp,id:eventId};}
  return out;
 }
+function applyTimeline(folder,rows){
+ const album=library.albums[folder]||{};
+ const updates={};
+ for(const [kind,{field,clean}] of Object.entries(timelineFields)){
+  const changes=rows.filter(row=>row[0]===kind);
+  if(!changes.length)continue;
+  const previous=album[field]||[];
+  const items=new Map(previous.map(item=>[item.id,item]));
+  for(const [,id,,value] of changes){
+   if(value===null)items.delete(id);
+   else items.set(id,value);
+  }
+  const next=clean([...items.values()].sort((a,b)=>a.id.localeCompare(b.id)));
+  if(!equal(previous,next))updates[field]=next;
+ }
+ if(!Object.keys(updates).length)return false;
+ library.albums[folder]={...album,...updates};
+ return true;
+}
 function apply(owner,registers){
- const prefix='drive:'+owner+':',byFolder=new Map(),direct=map();
+ const byFolder=new Map(),direct=map();
+ let timelineChanged=false;
  for(const [k,e] of Object.entries(registers)){const [kind,id,a,b]=JSON.parse(k),v=e.v;if(kind==='direct'){direct[id]=v;continue;}if(!byFolder.has(id))byFolder.set(id,[]);byFolder.get(id).push([kind,a,b,v]);}
  for(const [k,v] of Object.entries(direct)){if(v===null)delete ratings[k];else ratings[k]=v;}
  for(const [id,rows] of byFolder){
+  if(applyTimeline(id,rows)){
+   timelineChanged=true;
+   if(id===currentFolderId)albumCardsSignature='';
+  }
   const old=folderTags[metadataFolder(id)],r=cleanTagRecord(old),tagMap=new Map(r.tags.map(t=>[t.id,t.name])),groupMap=new Map(r.tagGroups.map((g,order)=>[g.id,{name:g.name,order}])),groupOf={...r.tagGroupOf},assign=map();
   for(const [k,ts] of Object.entries(r.images))assign[k]=new Set(ts);
   let rec=recentFolders.find(x=>x.id===id),folderChange=rows.find(x=>x[0]==='folder');
@@ -91,11 +127,13 @@ function apply(owner,registers){
   r.include=r.include.map(t=>remap.get(t)||t).filter(t=>valid.has(t));r.exclude=r.exclude.map(t=>remap.get(t)||t).filter(t=>valid.has(t));r.updatedAt=Math.max(r.updatedAt,Date.now());
   if(rows.some(x=>['tag','assign','rating','alias','hash','group','groupOf'].includes(x[0])))folderTags[metadataFolder(id)]=cleanTagRecord(r);
  }
+ const saved=timelineChanged?saveLibrary():Promise.resolve(true);
  saveRatings(false);persistTags(false);void persistRecents();renderRecents();if(!atHome&&!loading&&!active)applyFilter(false);if(active)updateRatingPanel();if(!$('filterPanel').hidden)renderTagSettings();
+ return saved;
 }
 function session(owner){const s=window.BildraumDrive?.syncSession();if(!s||s.owner!==owner||!s.canAppData||!navigator.onLine)throw Error('Verbindung erneuern');return s;}
 async function req(owner,path,params={},options={}){session(owner);const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);try{const r=await window.BildraumDrive.syncRequest(path,params,controller.signal,false,options);session(owner);return r;}catch(e){if(controller.signal.aborted)throw Error('Zeitlimit beim Drive-Abgleich erreicht.');throw e;}finally{clearTimeout(timer);}}
-async function list(owner){let pageToken='',files=[];const q=[marker,groupMarker,checkpointMarker].map(m=>"appProperties has { key='bildraumSync' and value='"+m+"' }").join(' or ');do{const r=await req(owner,'files',{spaces:'appDataFolder',q,fields:'nextPageToken,files(id,size,createdTime,appProperties)',pageSize:1000,...(pageToken?{pageToken}:{})});files.push(...(r.files||[]));pageToken=r.nextPageToken||'';}while(pageToken);return files;}
+async function list(owner){let pageToken='',files=[];const q=[marker,groupMarker,checkpointMarker,timelineMarker].map(m=>"appProperties has { key='bildraumSync' and value='"+m+"' }").join(' or ');do{const r=await req(owner,'files',{spaces:'appDataFolder',q,fields:'nextPageToken,files(id,size,createdTime,appProperties)',pageSize:1000,...(pageToken?{pageToken}:{})});files.push(...(r.files||[]));pageToken=r.nextPageToken||'';}while(pageToken);return files;}
 async function upload(owner,entries,eventId,format=marker,covered=[]){
  const payload=JSON.stringify({format,owner,entries,...(format===checkpointMarker?{covered}:{})});if(new Blob([payload]).size>limit)throw Error('Änderungspaket zu groß');
  const boundary='bildraum_'+crypto.randomUUID().replaceAll('-',''),meta={name:'bildraum-sync-'+eventId+'.json',parents:['appDataFolder'],mimeType:'application/json',appProperties:{bildraumSync:format,event:eventId}};
@@ -103,28 +141,58 @@ async function upload(owner,entries,eventId,format=marker,covered=[]){
  const result=await req(owner,'https://www.googleapis.com/upload/drive/v3/files',{uploadType:'multipart',fields:'id'},{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});return result?.id;
 }
 const isFileId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,200}$/.test(id);
-function isGroupEntry(k){return ['group','groupOf'].includes(JSON.parse(k)[0]);}
-async function sendChanges(owner,entries,eventId,registers,seen){for(const [format,group] of [[marker,false],[groupMarker,true]]){const part=Object.fromEntries(Object.entries(entries).filter(([k])=>isGroupEntry(k)===group));if(!Object.keys(part).length)continue;const id=await upload(owner,part,eventId+(group?'-g':''),format);merge(registers,part,owner);if(isFileId(id))seen.add(id);}}
+function entryFormat(k){
+ const [kind]=JSON.parse(k);
+ if(own(timelineFields,kind))return timelineMarker;
+ if(kind==='group'||kind==='groupOf')return groupMarker;
+ return marker;
+}
+async function sendChanges(owner,entries,eventId,registers,seen,timelineSeen){
+ for(const [format,suffix] of [[marker,''],[groupMarker,'-g'],[timelineMarker,'-t']]){
+  const part=Object.fromEntries(Object.entries(entries).filter(([k])=>entryFormat(k)===format));
+  if(!Object.keys(part).length)continue;
+  const id=await upload(owner,part,eventId+suffix,format);
+  merge(registers,part,owner);
+  if(isFileId(id))(format===timelineMarker?timelineSeen:seen).add(id);
+ }
+}
 async function readPacket(owner,f,format){if(!isFileId(f.id)||Number(f.size)>limit)throw Error('Synchronisationsdatei nicht lesbar');const p=await req(owner,'files/'+f.id,{alt:'media'});if(p?.format!==format||p.owner!==owner||!p.entries||Array.isArray(p.entries))throw Error('Ungültige Synchronisationsdaten');return p;}
-async function readCloud(owner,registers,seen,files,priorCheckpoint){
+async function readCloud(owner,registers,seen,timelineSeen,files,priorCheckpoint){
  const checkpoints=files.filter(f=>f.appProperties?.bildraumSync===checkpointMarker).sort((a,b)=>(b.createdTime||'').localeCompare(a.createdTime||'')||b.id.localeCompare(a.id));let covered=new Set();
  const latest=checkpoints[0];let checkpointId='';if(latest&&priorCheckpoint?.id===latest.id&&Array.isArray(priorCheckpoint.covered)&&priorCheckpoint.covered.every(id=>seen.has(id))){covered=new Set(priorCheckpoint.covered);checkpointId=latest.id;}else if(latest){try{say('Aktueller Metadatenstand wird geladen …');const p=await readPacket(owner,latest,checkpointMarker);if(!Array.isArray(p.covered)||!p.covered.every(isFileId))throw Error('Ungültiger Datenstand');const validated=merge(map(),p.entries,owner);merge(registers,validated,owner);covered=new Set(p.covered);for(const id of covered)seen.add(id);checkpointId=latest.id;}catch(e){console.warn('Bildraum checkpoint fallback:',e);}}
- const pending=files.filter(f=>[marker,groupMarker].includes(f.appProperties?.bildraumSync)&&!seen.has(f.id));let done=0;
- for(let i=0;i<pending.length;i+=4){say('Metadaten laden · '+done+' / '+pending.length+' Änderungspakete');const batch=pending.slice(i,i+4),packets=await Promise.all(batch.map(f=>readPacket(owner,f,f.appProperties.bildraumSync)));for(let j=0;j<batch.length;j++){merge(registers,packets[j].entries,owner);seen.add(batch[j].id);done++;}}
+ const pending=files.filter(file=>{
+  const format=file.appProperties?.bildraumSync;
+  return format===timelineMarker?!timelineSeen.has(file.id):[marker,groupMarker].includes(format)&&!seen.has(file.id);
+ });
+ let done=0;
+ for(let i=0;i<pending.length;i+=4){
+  say('Metadaten laden · '+done+' / '+pending.length+' Änderungspakete');
+  const batch=pending.slice(i,i+4);
+  const packets=await Promise.all(batch.map(file=>readPacket(owner,file,file.appProperties.bildraumSync)));
+  for(const [index,packet] of packets.entries()){
+   if(Object.keys(packet.entries).some(k=>(entryFormat(k)===timelineMarker)!==(packet.format===timelineMarker)))throw Error('Ungültiges Änderungspaket');
+   merge(registers,packet.entries,owner);
+   (packet.format===timelineMarker?timelineSeen:seen).add(batch[index].id);
+   done++;
+  }
+ }
  return {covered,hasCheckpoint:!!checkpointId,checkpointId};
 }
 async function run(owner){
  await Promise.all([storageReady,tagsReady,recentReady]);session(owner);
  const state=await store(owner)||{base:null,registers:map(),seen:[],clock:0};
  const registers=map();merge(registers,state.registers,owner);
- const initial=snapshot(owner),seen=new Set(state.seen||[]);say('Synchronisationsdateien werden gesucht …');const files=await list(owner);const cloud=await readCloud(owner,registers,seen,files,state.checkpoint);
+ const initial=snapshot(owner),seen=new Set(state.seen||[]),timelineSeen=new Set(state.timelineSeen||[]);
+ say('Synchronisationsdateien werden gesucht …');
+ const files=await list(owner);
+ const cloud=await readCloud(owner,registers,seen,timelineSeen,files,state.checkpoint);
  session(owner);
  const now=snapshot(owner),id=device+'-'+crypto.randomUUID(),maxTime=Object.values(registers).reduce((n,e)=>Math.max(n,e.t),state.clock||0),stamp=Math.max(Date.now(),maxTime+1);
  // First import is additive: never infer deletions from a device with no prior baseline.
  const seed=state.base===null?changes(map(),initial,0,id):changes(state.base,initial,stamp,id);
  const edits=changes(initial,now,stamp,id);Object.assign(seed,edits);
- if(Object.keys(seed).length){say('Lokale Änderungen werden gesichert …');await sendChanges(owner,seed,id,registers,seen);}
- session(owner);const cleanupId=device+'-'+crypto.randomUUID(),cleanup=normalizeDuplicates(owner,registers,stamp+1,cleanupId);if(Object.keys(cleanup).length)await sendChanges(owner,cleanup,cleanupId,registers,seen);
+ if(Object.keys(seed).length){say('Lokale Änderungen werden gesichert …');await sendChanges(owner,seed,id,registers,seen,timelineSeen);}
+ session(owner);const cleanupId=device+'-'+crypto.randomUUID(),cleanup=normalizeDuplicates(owner,registers,stamp+1,cleanupId);if(Object.keys(cleanup).length)await sendChanges(owner,cleanup,cleanupId,registers,seen,timelineSeen);
  session(owner);
  // Capture any edits made while the network request was running; retry instead of overwriting.
  if(!equal(now,snapshot(owner))){again=true;return;}
@@ -133,12 +201,19 @@ async function run(owner){
  if(state.base===null&&Object.keys(prior).length&&!await store(owner+':recovery'))await store(owner+':recovery',{at:Date.now(),data:prior});
  session(owner);if(!equal(now,snapshot(owner))){again=true;return;}
  say('Metadaten werden übernommen …');const remoteChanged=Object.entries(registers).some(([k,e])=>e.v===null?own(now,k):!equal(now[k],e.v));
- if(remoteChanged)apply(owner,registers);
+ const librarySaved=remoteChanged?apply(owner,registers):Promise.resolve(true);
  const base=snapshot(owner);
  await Promise.all([saveQueue.catch(()=>{}),tagQueue.catch(()=>{}),recentQueue.catch(()=>{})]);
- if(storageType==='none'||tagWriteFailed)throw Error('Lokaler Speicher nicht verfügbar');
- await store(owner,{base,registers,seen:[...seen],clock:stamp+1,checkpoint:{id:cloud.checkpointId,covered:[...cloud.covered]}});
- const uncovered=[...seen].filter(x=>!cloud.covered.has(x)).length;if(Object.keys(registers).length&&seen.size&&(!cloud.hasCheckpoint||uncovered>=20)){say('Aktueller Metadatenstand wird gesichert …');try{await upload(owner,registers,device+'-'+crypto.randomUUID(),checkpointMarker,[...seen]);}catch(e){console.warn('Bildraum checkpoint not saved:',e);}}
+ if(storageType==='none'||tagWriteFailed||!await librarySaved)throw Error('Lokaler Speicher nicht verfügbar');
+ await store(owner,{base,registers,seen:[...seen],timelineSeen:[...timelineSeen],clock:stamp+1,checkpoint:{id:cloud.checkpointId,covered:[...cloud.covered]}});
+ const uncovered=[...seen].filter(x=>!cloud.covered.has(x)).length;
+ if(seen.size&&(!cloud.hasCheckpoint||uncovered>=20)){
+  say('Aktueller Metadatenstand wird gesichert …');
+  // Older clients read these checkpoints and continue syncing their supported metadata.
+  const legacy=Object.fromEntries(Object.entries(registers).filter(([k])=>entryFormat(k)!==timelineMarker));
+  try{await upload(owner,legacy,device+'-'+crypto.randomUUID(),checkpointMarker,[...seen]);}
+  catch(e){console.warn('Bildraum checkpoint not saved:',e);}
+ }
  retries=0;lastError='';clearTimeout(retryTimer);say('Alles synchronisiert · '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));
 }
 async function sync(){

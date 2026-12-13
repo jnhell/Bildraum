@@ -194,6 +194,15 @@ $('driveCacheBuild').onclick=()=>{const c=ctx;if(!online(c)||!canAppData||!cache
 $('driveCacheDelete').onclick=async()=>{const c=ctx;if(!online(c)||!canAppData||c.cacheBuilding||c.cloudSaving||c.cloudLoading||!confirm('Private Vorschau-Sicherung dieses Ordners löschen? Originalbilder, Sterne und Tags bleiben erhalten.'))return;cacheOn.checked=false;cacheOn.onchange();c.cacheBuilding=true;cacheControls();try{for(const f of await cloudList(c))await trashCacheFile(c,f);c.cloudFiles=[];c.cloudLoaded=false;c.savedDirty=-1;c.manualFill=false;cacheSay('Private Vorschau-Sicherung gelöscht. Lokaler Cache bleibt erhalten.');}catch(e){cacheSay('Löschen fehlgeschlagen: '+e.message);}finally{c.cacheBuilding=false;cacheControls();}};
 
 
+async function largePreview(p,edge){
+ const c=ctx;
+ if(!online(c)||!allPhotos.includes(p))return null;
+ try{
+  const blob=await media(c,p);
+  if(!belongs(c)||!allPhotos.includes(p))return null;
+  return await window.BildraumMedia?.resize(blob,edge);
+ }catch{return null;}
+}
 async function screen(p){
  const c=ctx;if(!belongs(c)||!allPhotos.includes(p))return '';
  if(p.screenUrl)return p.screenUrl;if(p.screenJob)return p.screenJob;
@@ -266,5 +275,5 @@ async function stackPreview(photo){
  const blob=await remoteThumb(c,photo);
  if(blob&&online(c)&&allPhotos.includes(photo))await makeThumb(c,photo,blob);
 }
-window.BildraumDrive={stackPreview,open:openFolder,refresh,leave,observe,stopObserving,original,screen,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
+window.BildraumDrive={stackPreview,open:openFolder,refresh,leave,observe,stopObserving,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
 })();
