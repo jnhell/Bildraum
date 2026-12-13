@@ -6,6 +6,7 @@ const BildraumTimeline=(()=>{
  const shortDate=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short',timeZone:'UTC'});
  const numberFormat=new Intl.NumberFormat('de-DE');
  const noteLength=4000,markupLength=24000,previewLimit=5;
+ const teaserHistoryKey='bildraum.timelineTeasers.v1',teaserLimit=3;
  const noteTags=new Map(Object.entries({
   b:'strong',strong:'strong',i:'em',em:'em',div:'div',p:'p',br:'br',ul:'ul',ol:'ol',li:'li'
  }));
@@ -136,8 +137,11 @@ const BildraumTimeline=(()=>{
   control.append(icon(name));
   return control;
  }
- function eventCover(photos){
-  const score=photo=>Math.abs(Math.log((photo.ratio||1)/1.55));
+ function photoRatio(photo){
+  return Number.isFinite(photo.ratio)&&photo.ratio>0?photo.ratio:1;
+ }
+ function eventCover(photos,target=1.55){
+  const score=photo=>Math.abs(Math.log(photoRatio(photo)/target));
   return photos.reduce((best,photo)=>!best||score(photo)<score(best)?photo:best,null);
  }
  function preview(photo,registry){
@@ -177,25 +181,51 @@ const BildraumTimeline=(()=>{
   };
   return part(start)===part(end)?part(start):'Im Tagesverlauf';
  }
- function featuredEvents(items){
-  const limit=3;
-  const recent=items.filter(event=>event.photos.length).reverse();
-  const byInterest=[...recent.filter(event=>event.photos.length>1),...recent.filter(event=>event.photos.length===1)];
-  const withNote=recent.find(event=>event.notes.length);
-  const picked=new Set(withNote?[withNote]:[]);
-  const days=new Set(withNote?[withNote.start.slice(0,10)]:[]);
-  for(const event of byInterest){
-   if(picked.size===limit)break;
-   const day=event.start.slice(0,10);
-   if(days.has(day))continue;
-   picked.add(event);
-   days.add(day);
+ function teaserHistory(){
+  try{return new Map(JSON.parse(localStorage.getItem(teaserHistoryKey)||'[]'));}catch{return new Map();}
+ }
+ function rememberTeasers(ids){
+  const history=teaserHistory();
+  const previous=history.get(currentFolderId);
+  history.delete(currentFolderId);
+  history.set(currentFolderId,[...new Set([...ids,...(Array.isArray(previous)?previous:[])])].slice(0,96));
+  try{localStorage.setItem(teaserHistoryKey,JSON.stringify([...history].slice(-24)));}catch{}
+ }
+ function averageTeaserRatio(photos){
+  return photos.reduce((sum,photo)=>sum+photoRatio(photo),0)/photos.length;
+ }
+ function featuredTeasers(events){
+  const state=albumVisit.timelineTeasers??={history:teaserHistory().get(currentFolderId),deck:null};
+  const groups={portrait:new Map(),landscape:new Map(),square:new Map()};
+  for(const event of events){
+   for(const photo of event.photos){
+    const ratio=photoRatio(photo);
+    const group=groups[ratio<1?'portrait':ratio>1?'landscape':'square'];
+    if(!group.has(event.id))group.set(event.id,{event,photos:[]});
+    group.get(event.id).photos.push(photo);
+   }
   }
-  for(const event of byInterest){
-   if(picked.size===limit)break;
-   picked.add(event);
+  const orientations=groups.portrait.size||groups.landscape.size?['portrait','landscape']:['square'];
+  const count=Math.min(teaserLimit,Math.max(...orientations.map(orientation=>groups[orientation].size)));
+  if(!count)return [];
+  let deck=state.deck;
+  if(!deck||!orientations.includes(deck.orientation)||deck.ids.length!==count||deck.ids.some(id=>!groups[deck.orientation].has(id))){
+   const history=Array.isArray(state.history)?state.history:[];
+   const ages=new Map(history.map((id,index)=>[id,index]));
+   const age=id=>ages.get(id)??history.length;
+   const rank=id=>randomRank(id,albumVisit.seed);
+   const options=orientations.filter(orientation=>groups[orientation].size>=count).map(orientation=>{
+    const ids=[...groups[orientation].keys()].map(id=>({id,age:age(id),rank:rank(id)}))
+     .sort((a,b)=>b.age-a.age||a.rank-b.rank).slice(0,count).map(entry=>entry.id);
+    return {orientation,ids,unseen:ids.filter(id=>!ages.has(id)).length,age:ids.reduce((sum,id)=>sum+age(id),0)};
+   });
+   state.deck=deck=options.sort((a,b)=>b.unseen-a.unseen||b.age-a.age||rank(a.orientation)-rank(b.orientation))[0];
+   rememberTeasers(deck.ids);
   }
-  return items.filter(event=>picked.has(event));
+  const entries=deck.ids.map(id=>groups[deck.orientation].get(id));
+  const target={portrait:.7,landscape:1.55,square:1}[deck.orientation];
+  const average=averageTeaserRatio(entries.map(({photos})=>eventCover(photos,target)));
+  return entries.map(({event,photos})=>({event,photo:eventCover(photos,average)}));
  }
  function plainNote(body){
   const copy=body.cloneNode(true);
@@ -215,7 +245,7 @@ const BildraumTimeline=(()=>{
   if(weight>0&&source&&image.getAttribute('src')!==source)image.src=source;
   image.style.setProperty('--glow-weight',String(weight));
  }
- function teaserCard(event){
+ function teaserCard({event,photo}){
   const teaser=button('','timeline-teaser',()=>open(event.id));
   teaser.dataset.timelineTeaser=event.id;
   teaser.setAttribute('aria-controls','albumTimeline');
@@ -225,12 +255,12 @@ const BildraumTimeline=(()=>{
   copy.append(makeElement('strong','timeline-teaser-title',title));
   if(description)copy.append(makeElement('span','timeline-note-excerpt',plainNote(noteBody(description.html))));
   const art=makeElement('span','timeline-teaser-art');
-  const photo=eventCover(event.photos),cover=preview(photo,albumCardImages),glow=glowImage();
+  const cover=preview(photo,albumCardImages),glow=glowImage();
   const paint=()=>setGlow(glow,photo,1);
   cover.addEventListener('load',paint);
   paint();
   art.append(glow,cover);
-  teaser.append(copy,art);
+  teaser.append(art,copy);
   return teaser;
  }
  function moreTeaser(remaining){
@@ -250,9 +280,13 @@ const BildraumTimeline=(()=>{
   const gallery=$('albumTimelineTeasers');
   const settings=library.albums[currentFolderId],ranges=normalizeTimeCollections(settings?.timeCollections);
   const moments=events(allPhotos,ranges,settings?.timeNotes||[],settings?.deletedTimeEvents||[]);
-  const featured=featuredEvents(moments);
+  const featured=featuredTeasers(moments);
   const cards=featured.map(teaserCard);
-  if(cards.length)cards.push(moreTeaser(moments.filter(event=>!featured.includes(event))));
+  if(cards.length){
+   gallery.style.setProperty('--timeline-teaser-ratio',String(averageTeaserRatio(featured.map(({photo})=>photo))));
+   const shown=new Set(featured.map(({event})=>event));
+   cards.push(moreTeaser(moments.filter(event=>!shown.has(event))));
+  }
   const x=gallery.scrollLeft,focused=document.activeElement?.dataset.timelineTeaser;
   gallery.replaceChildren(...cards);
   gallery.hidden=!cards.length;
