@@ -185,9 +185,7 @@ const BildraumTimeline=(()=>{
   teaser.dataset.timelineTeaser=event.id;
   teaser.setAttribute('aria-controls','albumTimeline');
   const art=makeElement('span','timeline-teaser-art');
-  const first=event.photos[0],last=event.photos.at(-1);
-  const pair=last!==first&&(first.ratio||1)+(last.ratio||1)<=2.65;
-  for(const photo of pair?[first,last]:[first])art.append(preview(photo,albumCardImages));
+  art.append(preview(eventCover(event.photos),albumCardImages));
   const copy=makeElement('span','timeline-teaser-copy');
   const title=eventTitle(event);
   if(title)copy.append(makeElement('strong','timeline-teaser-title',title));
@@ -234,7 +232,7 @@ const BildraumTimeline=(()=>{
   return [cover,...spaced];
  }
  function eventPhotos(event){
-  const photos=eventPreviews(event.photos),count=event.photos.length,photoCount=numberFormat.format(count);
+  const photos=eventPreviews(event.photos);
   const gallery=makeElement('div','timeline-photos');
   gallery.style.setProperty('--capture-ratio',String(photos[0].ratio||1));
   const track=makeElement('div','timeline-photo-track');
@@ -244,12 +242,7 @@ const BildraumTimeline=(()=>{
    track.append(preview(photo,previews));
   }
 
-  const open=button('','timeline-photo-count',()=>openGrid(event));
-  open.setAttribute('aria-label',photoCount+(count===1?' Foto ansehen':' Fotos ansehen'));
-  const visibleCount=makeElement('span','',photoCount);
-  visibleCount.setAttribute('aria-hidden','true');
-  open.append(icon('gallery'),visibleCount);
-  gallery.append(track,open);
+  gallery.append(track);
 
   let pointerStart=null,swiped=false;
   track.addEventListener('pointerdown',e=>{pointerStart={x:e.clientX,y:e.clientY};swiped=false;});
@@ -316,6 +309,16 @@ const BildraumTimeline=(()=>{
    actions.append(change);
   }
   actions.append(iconAction('time','Zeitraum bearbeiten',()=>editTimeCollection(event)));
+  const count=event.photos.length;
+  if(count){
+   const photoCount=numberFormat.format(count);
+   const open=iconAction('gallery',photoCount+(count===1?' Foto ansehen':' Fotos ansehen'),()=>openGrid(event));
+   open.classList.add('timeline-photo-count');
+   const visibleCount=makeElement('span','',photoCount);
+   visibleCount.setAttribute('aria-hidden','true');
+   open.append(visibleCount);
+   actions.append(open);
+  }
   head.append(label,actions);
   item.append(head);
   if(event.photos.length)item.append(eventPhotos(event));
