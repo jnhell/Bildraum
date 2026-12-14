@@ -262,13 +262,7 @@
     button.append(marker);
     items.append(button);
    }
-   const plus=document.createElement('button');
-   plus.type='button';
-   plus.className='tag-chip tag-game-add';
-   plus.innerHTML=controlIcon('<path d="M12 5v14M5 12h14"/>');
-   plus.setAttribute('aria-label',group.id?`Tag in ${group.name} anlegen`:'Tag ohne Kategorie anlegen');
-   plus.onclick=()=>showEditor(group,items);
-   items.append(plus);
+   items.append(tagGroupAdd(group,()=>showEditor(group,items)));
    category.append(heading,items);
    return category;
   }));
@@ -288,7 +282,7 @@
   round.tags.set(key,tag);
   renderTags();
   const chip=[...choices.querySelectorAll('[data-tag-key]')].find(button=>button.dataset.tagKey===key);
-  (chip?.disabled ? chip.parentElement.querySelector('.tag-game-add') : chip)?.focus({preventScroll:true});
+  (chip?.disabled ? chip.parentElement.querySelector('.tag-group-add') : chip)?.focus({preventScroll:true});
   status.textContent='';
  }
 
@@ -408,7 +402,7 @@
  };
  add.onclick=addDraftTag;
  $('albumTagGameCancelTag').onclick=()=>{
-  const trigger=editor.previousElementSibling?.querySelector('.tag-game-add');
+  const trigger=editor.previousElementSibling?.querySelector('.tag-group-add');
   hideEditor();
   updateApply();
   trigger?.focus({preventScroll:true});
