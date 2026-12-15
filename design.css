@@ -1,0 +1,41 @@
+:root{
+ --ui-ink:#f4f3f1;
+ --ui-muted:#b8b5b1;
+ --ui-surface:#211f1e;
+ --ui-border:#45413e;
+ --ui-accent:#f0d7bc;
+ --ui-radius:20px;
+ --ui-pill:999px;
+ --ui-panel:#141312;
+ --ui-control:#2b2927;
+ --ui-divider:#ffffff20;
+ --ambient-brightness:.585;
+ --ambient-saturation:1.432;
+ --grid-tools-height:calc(48px + env(safe-area-inset-top,0px));
+ --menu-motion:480ms cubic-bezier(.42,0,.58,1);
+ --radius-image:8px;
+ --radius-button:12px;
+ --radius-card:16px;
+ --radius-panel:20px;
+ --radius-pill:999px;
+ --touch-size:44px;
+ --icon-stroke:1.75;
+ --backdrop:#0b0b0d;
+ --text-white:#fff;
+ --press-transition:transform 100ms;
+}
+:root[data-theme="photo"]{
+ --ui-accent:#fff;
+ --ui-panel:rgba(16,18,22,.80);
+ --ui-surface:rgba(38,42,49,.68);
+ --ui-border:rgba(255,255,255,.25);
+ --ui-control:rgba(48,52,60,.75);
+ --ui-muted:#e0e1e4;
+ --ui-ink:#fafafa;
+ --ui-divider:rgba(255,255,255,.17);
+ --ui-radius:20px;
+ --glass-dark:rgba(16,18,22,.80);
+ --glass-edge:rgba(255,255,255,.07);
+ --glass-shine:none;
+ color-scheme:dark;
+}

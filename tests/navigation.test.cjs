@@ -63,3 +63,33 @@ test('preview cleanup preserves active images without scanning the full grid',()
  c.pruneFull();assert.equal(dropped.length,1);assert.equal(dropped[0],unused);
  c.unloadGridOriginal(entry);c.pruneFull();assert.equal(dropped[1],used);
 });
+
+function historyApp(){
+ const states=[];let cursor=0,pop;
+ const history={
+  replaceState(state){states[cursor]=this.state=state},
+  pushState(state){states.splice(++cursor,states.length,state);this.state=state},
+  go(delta){cursor+=delta;this.state=states[cursor];pop({state:this.state})}
+ };
+ const ctx=vm.createContext({history,window:{addEventListener:(_,fn)=>pop=fn}});
+ const api=vm.runInContext(read('screen-history.js')+'\nBildraumHistory',ctx);
+ return {api,history};
+}
+test('back from detail returns to tag game, then album without skipping a level',()=>{
+ const {api,history}=historyApp(),steps=[];
+ api.enter('album',()=>steps.push('home'));
+ api.enter('tag-game',()=>steps.push('album'));
+ api.enter('detail',()=>steps.push('game'));
+ history.go(-1);assert.deepEqual(steps,['game']);assert.ok(api.includes('tag-game'));
+ history.go(-1);assert.deepEqual(steps,['game','album']);assert.ok(api.includes('album'));
+ assert.equal(api.close('tag-game'),false);
+});
+test('in-app close consumes a single history entry and does not replay the back handler',()=>{
+ const {api,history}=historyApp(),steps=[];
+ api.enter('album',()=>steps.push('home'));
+ api.enter('tag-game',()=>steps.push('replay'));
+ api.enter('detail',()=>steps.push('replay'));
+ api.close('detail',()=>steps.push('game'));
+ api.close('tag-game',()=>steps.push('album'));
+ history.go(-1);assert.deepEqual(steps,['game','album','home']);
+});

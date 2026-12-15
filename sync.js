@@ -197,7 +197,7 @@ function displayPoints(points){
   const button=document.createElement('button');
   button.type='button';
   button.className='small-action';
-  const label=slot==='import'?'Vor Import':slot.startsWith('sync')?'Vor Abgleich':'Vor 7.10';
+  const label=slot==='import'?'Vor Import':slot.startsWith('sync')?'Vor Abgleich':'Erste lokale Sicherung';
   button.textContent=label+' · '+new Date(time).toLocaleString('de-DE');
   button.onclick=async()=>{
    try{downloadMetadata(await store(pointKey(slot)));}
