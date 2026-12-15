@@ -292,7 +292,9 @@
   done.hidden=true;
   form.hidden=false;
   status.textContent='';
-  grid.classList.toggle('has-portraits',round.photos.some(photo=>photo.ratio<1));
+  const ratio=Math.exp(round.photos.reduce((sum,{ratio})=>
+   sum+Math.log(Number.isFinite(ratio)&&ratio>0?ratio:1),0)/round.photos.length);
+  grid.style.setProperty('--board-ratio',String(ratio));
   skip.hidden=orientationGroups(pool(),photo=>photo).reduce((count,group)=>count+group.length,0)<=4;
   removeAlbumPreviews(grid);
   grid.replaceChildren(...round.photos.map(photo=>{
@@ -332,6 +334,7 @@
  async function nextBoard(run){
   const request={};
   run.request=request;
+  const previousHeight=grid.firstElementChild?.getBoundingClientRect().height;
   run.photos=[];
   run.selected=new Set();
   run.tags=new Map();
@@ -350,6 +353,11 @@
   markUse(photos);
   if(dialog.open){
    renderBoard();
+   if(previousHeight && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const height=grid.firstElementChild.getBoundingClientRect().height;
+    for(const tile of grid.children)tile.animate(
+     [{height:previousHeight+'px'},{height:height+'px'}],{duration:240,easing:'ease-out'});
+   }
    dialog.scrollTop=0;
    title.focus({preventScroll:true});
   }
