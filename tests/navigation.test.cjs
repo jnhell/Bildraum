@@ -53,3 +53,13 @@ test('shared scripts compile together',()=>{
  const inline=read('index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
  new vm.Script(['detail-navigation.js','grid-layout.js','image-loader.js','metadata.js'].map(read).join('\n')+'\n'+inline);
 });
+
+test('preview cleanup preserves active images without scanning the full grid',()=>{
+ const c=app(),used={},unused={},dropped=[];
+ Object.assign(c,{preloaded:new Map(),morphRetained:null,albumHero:null,fullURLPhotos:new Set([used,unused]),
+  dropFullURL:p=>dropped.push(p),used});
+ c.gridOriginals.values=()=>{throw Error('full scan')};
+ const entry=vm.runInContext('const entry={p:used,full:true};livePreviews.add(entry);entry',c);
+ c.pruneFull();assert.equal(dropped.length,1);assert.equal(dropped[0],unused);
+ c.unloadGridOriginal(entry);c.pruneFull();assert.equal(dropped[1],used);
+});

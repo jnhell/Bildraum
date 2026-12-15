@@ -18,8 +18,10 @@ async function resolveOriginal(p){
  await p.originalJob;if(epoch!==selectionEpoch||!allPhotos.includes(p))return '';return fullURL(p);
 }
 async function resolveScreen(p){if(!p)return '';if(!p.driveId)return fullURL(p)||await resolveOriginal(p);return p.screenUrl||await window.BildraumDrive?.screen(p)||await resolveOriginal(p);}
-function pruneFull(){const keep=new Set(preloaded.keys());if(morphRetained)keep.add(morphRetained);if(albumHero&&(albumHeroSource||albumHeroRequest))keep.add(albumHero);if(active){if(photos[index])keep.add(photos[index]);if(target>=0&&photos[target])keep.add(photos[target]);}for(const e of gridOriginals.values())if(e.full)keep.add(e.p);for(const p of fullURLPhotos)if(!keep.has(p))dropFullURL(p);}
-function stopGridObserver(){window.BildraumDrive?.stopObserving();gridObserver?.disconnect();gridObserver=null;gridOriginalPending.clear();for(const e of gridOriginals.values())unloadGridOriginal(e);gridOriginals.clear();}
+// Track only high-resolution previews currently loading or displayed.
+const livePreviews=new Set();
+function pruneFull(){const keep=new Set(preloaded.keys());if(morphRetained)keep.add(morphRetained);if(albumHero&&(albumHeroSource||albumHeroRequest))keep.add(albumHero);if(active){if(photos[index])keep.add(photos[index]);if(target>=0&&photos[target])keep.add(photos[target]);}for(const e of livePreviews)keep.add(e.p);for(const p of fullURLPhotos)if(!keep.has(p))dropFullURL(p);}
+function stopGridObserver(){window.BildraumDrive?.stopObserving();gridObserver?.disconnect();gridObserver=null;gridOriginalPending.clear();for(const e of livePreviews)unloadGridOriginal(e);gridOriginals.clear();}
 function previewPixels(image,photo){
  const viewport=image.getBoundingClientRect();
  const ratio=photo.ratio||1;
@@ -32,7 +34,12 @@ function needsLargerPreview(entry){
  return pixels>520&&pixels>1.15*Math.max(entry.im.naturalWidth,entry.im.naturalHeight);
 }
 function observeAlbumPreview(image,photo){
- if(gridOriginals.get(image)?.p===photo)return;
+ const prior=gridOriginals.get(image);
+ if(prior?.p===photo)return;
+ if(prior){
+  gridOriginalPending.delete(image);
+  unloadGridOriginal(prior);
+ }
  gridOriginals.set(image,{p:photo,im:image,album:true,full:false,original:null});
  gridObserver?.observe(image);
 }
@@ -64,6 +71,7 @@ function pumpGridOriginals(){
 }
 async function loadGridOriginalNow(tile,e){
  e.full=true;
+ livePreviews.add(e);
  const original=new Image();
  e.original=original;
  original.className='grid-full';
@@ -101,6 +109,7 @@ async function loadGridOriginalNow(tile,e){
 }
 function decodeOriginal(im){return new Promise((resolve,reject)=>{let done=false;const finish=ok=>{if(done)return;done=true;clearTimeout(timer);im.onload=im.onerror=null;ok?resolve():reject(Error('Image unavailable'));};const timer=setTimeout(()=>finish(false),18000);if(im.decode)im.decode().then(()=>finish(true),()=>finish(false));else if(im.complete)finish(!!im.naturalWidth);else{im.onload=()=>finish(true);im.onerror=()=>finish(false);}});}
 function unloadGridOriginal(e){
+ livePreviews.delete(e);
  e.full=false;
  if(e.album&&e.original?.classList.contains('ready'))albumPreview(e.im,e.p,true);
  if(e.original){e.original.removeAttribute('src');e.original.remove();}
