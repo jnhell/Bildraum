@@ -286,6 +286,90 @@
   status.textContent='';
  }
 
+ let suspending=false;
+ function editPhoto(button,photo){
+  if(!dialog.open||!current(round)||!round.photos.includes(photo)||!grid.contains(button))return;
+  const run=round, y=dialog.scrollTop, pageY=window.scrollY;
+  const source=captureViewPhoto(button.firstElementChild,photo);
+  const draft=editingGroup&&{group:editingGroup,value:input.value};
+  suspending=true;
+  dialog.close();
+  openGameDetail(run.photos,photo,source,(item,from)=>{
+   if(round!==run||!current(run)||dialog.open)return;
+   window.scrollTo(0,pageY);
+   renderTags();
+   dialog.showModal();
+   fitOpenDialogs();
+   const target=grid.children[run.photos.indexOf(item)]||button;
+   target.focus({preventScroll:true});
+   if(draft){
+    const groups=tagRecord()?.tagGroups||[];
+    const n=draft.group.id?groups.findIndex(g=>g.id===draft.group.id):groups.length;
+    const items=choices.children[n]?.querySelector('.tag-chips');
+    if(items){
+     showEditor(draft.group,items);
+     input.value=draft.value;
+     input.oninput();
+    }
+   }
+   dialog.scrollTop=y;
+   if(from&&canMorph()){
+    const to=target.getBoundingClientRect();
+    if(!rectOnScreen(to))return;
+    const im=target.firstElementChild.cloneNode();
+    im.alt='';
+    Object.assign(im.style,{position:'fixed',pointerEvents:'none',objectFit:'cover',borderRadius:'8px',zIndex:10});
+    dialog.append(im);
+    const frame=r=>({left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+    im.animate([frame(from.rect),frame(to)],{duration:280,easing:'ease-out'}).finished.then(()=>im.remove(),()=>im.remove());
+   }
+  });
+ }
+ function bindEdit(button,photo){
+  let press,feedback,timer,ignoreClick=false;
+  function cancel(){
+   clearTimeout(timer);
+   clearTimeout(feedback);
+   press=null;
+   button.classList.remove('holding');
+  }
+  button.setAttribute('aria-keyshortcuts','T');
+  button.setAttribute('aria-description','Gedrückt halten oder T drücken, um dieses Foto zu taggen');
+  button.oncontextmenu=e=>e.preventDefault();
+  button.onkeydown=e=>{
+   if(e.key.toLowerCase()==='t'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){
+    e.preventDefault();
+    cancel();
+    editPhoto(button,photo);
+   }
+  };
+  button.onpointerdown=e=>{
+   cancel();
+   if(!e.isPrimary||e.button!==0)return;
+   ignoreClick=false;
+   press=e;
+   button.setPointerCapture(e.pointerId);
+   feedback=setTimeout(()=>button.classList.add('holding'),150);
+   timer=setTimeout(()=>{
+    cancel();
+    if(!dialog.open||!button.isConnected)return;
+    ignoreClick=true;
+    navigator.vibrate?.(12);
+    editPhoto(button,photo);
+   },450);
+  };
+  button.onpointermove=e=>{
+   if(press&&Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>10){
+    ignoreClick=true;
+    cancel();
+   }
+  };
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=cancel;
+  button.addEventListener('click',e=>{
+   if(ignoreClick&&e.detail){e.preventDefault();e.stopImmediatePropagation();}
+   ignoreClick=false;
+  },true);
+ }
  function renderBoard(){
   title.textContent='Vier Fotos, dein Blick. Was passt zusammen?';
   progress.textContent=`Aufgabe ${round.completed+1} von ${albumRoundSize}`;
@@ -304,6 +388,7 @@
    button.setAttribute('aria-label',photo.name||'Foto');
    button.setAttribute('aria-pressed',String(round.selected.has(photo.key)));
    button.append(imageFor(photo));
+   bindEdit(button,photo);
    button.onclick=()=>{
     if(round.selected.has(photo.key))round.selected.delete(photo.key);
     else round.selected.add(photo.key);
@@ -390,6 +475,7 @@
  };
  $('albumTagGameDoneClose').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
+  if(suspending){suspending=false;return;}
   removeAlbumPreviews(grid);
   if(round?.completed===albumRoundSize){
    round=null;
