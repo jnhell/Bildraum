@@ -1,0 +1,55 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const read=f=>require('node:fs').readFileSync(f,'utf8');
+function app(){
+ const ctx=vm.createContext({
+  window:{},document:{addEventListener(){}},selectionEpoch:4,innerWidth:390,innerHeight:800,
+  singleColumn:false,active:false,atHome:false,albumLanding:false,gridDetail:null,
+  grid:{clientWidth:390},imageGap:3,dateToggle:{checked:false},sort:{value:'name'},
+  dateSortSource:{value:'capture'},gridSimilarityFilter:null,gridPaletteFilter:null,gridTimeRange:null,
+  tileMap:new Map(),gridOriginals:new Map(),photos:[],tagsOf:p=>p.tags,ratingOf:p=>p.rating,
+  updates:[],syncGridSkeleton(){},updateTileTagIndicator:(tile,p,i)=>ctx.updates.push(i)
+ });
+ for(const path of ['detail-navigation.js','image-loader.js','grid-layout.js'])vm.runInContext(read(path),ctx);
+ return ctx;
+}
+test('return to same tile preserves partial offset, other views fall back to centering',()=>{
+ const c=app();
+ c.rememberPosition({isConnected:true,getBoundingClientRect:()=>({top:-30,bottom:120})},'A','grid');
+ const anchor=vm.runInContext('returnAnchor',c);
+ assert.equal(c.returnOffset(anchor,'A'),-30);
+ assert.equal(c.returnOffset(anchor,'B'),null);
+ c.singleColumn=true;assert.equal(c.returnOffset(anchor,'A'),null);
+ c.singleColumn=false;c.innerWidth=800;assert.equal(c.returnOffset(anchor,'A'),null);
+ c.innerWidth=390;c.selectionEpoch++;assert.equal(c.returnOffset(anchor,'A'),null);
+});
+test('visible preview before offscreen preview, FIFO fallback',()=>{
+ const c=app(),tile=top=>({getBoundingClientRect:()=>({top,bottom:top+50,left:0,right:60})});
+ const q=new Map([[tile(-60),1],[tile(840),2],[tile(60),3]]);
+ assert.equal(c.nextPreview(q)[1],3);
+ q.delete([...q.keys()][2]);assert.equal(c.nextPreview(q)[1],1);
+});
+function album(){
+ const c=app();
+ for(let i=0;i<1500;i++){
+  const p={key:String(i),url:'url'+i,ratio:1,tags:[],rating:0};
+  const tile={isConnected:true,style:{aspectRatio:'1'},dataset:{tagCount:'0',baseLabel:c.tileLabel(p,i)}};
+  c.photos.push(p);c.tileMap.set(p.key,tile);c.gridOriginals.set(tile,{p,im:{getAttribute:()=>p.url}});
+ }
+ vm.runInContext('lastLayout=layoutContext()',c);return c;
+}
+test('only two changed labels among 1,500 tiles are updated',()=>{
+ const c=album();c.photos[15].rating=5;c.photos[1300].tags.push('test');
+ assert.equal(c.refreshUnchangedGrid(),true);assert.deepEqual(c.updates,[15,1300]);
+});
+test('fallback for filter, order, geometry, stacks and ratio changes',()=>{
+ for(const change of [c=>c.photos.pop(),c=>c.photos.reverse(),c=>c.grid.clientWidth++,c=>c.window.BildraumStacks={entries:()=>[{group:{}}]},c=>c.photos[100].ratio=2]){
+  const c=album();c.photos[0].rating=4;change(c);
+  assert.equal(c.refreshUnchangedGrid(),false);assert.equal(c.updates.length,0);
+ }
+});
+test('shared scripts compile together',()=>{
+ const inline=read('index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+ new vm.Script(['detail-navigation.js','grid-layout.js','image-loader.js','metadata.js'].map(read).join('\n')+'\n'+inline);
+});
