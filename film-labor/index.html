@@ -151,6 +151,20 @@ body.explore{--dock:78px}
 @media(max-height:500px){#detail #rail{padding:35px 0 46px;mask-image:linear-gradient(transparent,black 35px,black calc(100% - 46px),transparent)}#rail .exposure{inset:35px 0 46px}}
 @media(prefers-reduced-motion:reduce){#views,#gridTools{transition:none}}
 #filmGrid[hidden],#filmGrid button[hidden]{display:none}
+
+#detail{background:transparent;overflow:visible;mask:none;inset-inline:0;border-radius:0}
+#detail #rail{mask:none}
+#rail .halo{inset:-110px -64px;mask-image:linear-gradient(transparent,black 104px,black calc(100% - 104px),transparent)}
+#rail .halo .light{inset:86px 48px;width:calc(100% - 96px);height:calc(100% - 172px);filter:blur(30px) brightness(.46) saturate(1.12)}
+#position i{transition:opacity .2s,transform .25s}
+#position i.absent{opacity:0;transform:scale(.3)}
+#dock #contact{width:clamp(72px,12dvh,116px);height:78%;isolation:isolate}
+#dock #contact canvas{position:absolute;height:auto;left:0;bottom:6%;width:100%;transform:rotate(6deg)}
+#dock #contact canvas:first-child{width:57%;bottom:4%;transform:rotate(-10deg)}
+#motion,#gloss,#edit,#prev,#next,#zoom,#reflect{border:0;background:#ffffff14;backdrop-filter:blur(14px)}
+#action{font-weight:500;padding-inline:22px}
+@media(max-height:500px){#dock #contact{width:54px}}
+@media(prefers-reduced-motion:reduce){#position i{transition:none}}
 </style>
 <main aria-label="Fototüten im Abholfach"><div id="objects" hidden>
 <section id="detail" hidden aria-label="Detailansicht">
@@ -159,7 +173,7 @@ body.explore{--dock:78px}
 </section><div id="pile" role="img" aria-label="Fotoabzüge"></div><div id="print" role="img" aria-label="Kontaktbogen mit 36 nummerierten Sommerfotos"></div></div></main>
 <div id="receipt" role="img" aria-label="Abholausweis 6086 66"></div><div id="sensor" role="status" hidden></div><header><span>FILM-LABOR　/　36</span><button id="motion" hidden>Neigung</button><button id="gloss" hidden>Glanz</button><button id="edit" aria-label="Abholname ändern"></button></header>
 <nav id="dock" hidden aria-label="Film">
-<button id="pack" aria-label="Einpacken" title="Einpacken"></button>
+
 <button id="contact" aria-label="Zum Kontaktbogen" title="Zum Kontaktbogen"></button>
 <button id="reflect" aria-label="Fotopapierglanz" title="Fotopapierglanz"></button></nav><footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
 <button id="prev" aria-label="Zurück" disabled>←</button><button id="action" disabled>Abholung</button><button id="zoom" hidden>Zoom</button><button id="next" aria-label="Nächste Tüte" disabled>→</button></footer>
@@ -170,7 +184,7 @@ body.explore{--dock:78px}
 </div><div id="feed" hidden></div><div id="filmGrid"></div>
 <div id="filmEmpty" hidden><p>Keine Fotos mit dieser Bewertung.</p><button id="showAll">Alle Fotos zeigen</button></div>
 </dialog><nav id="views" hidden aria-label="Ansichten">
-<button id="wallet" aria-label="Zur geöffneten Fototüte"></button>
+<button id="wallet" aria-label="Zum Kontaktbogen"></button>
 <button id="toGrid" aria-label="Grid"></button>
 <button id="toFeed" aria-label="Snappy Feed"></button>
 <button id="toDetail" aria-label="Detailansicht"></button>
@@ -180,5 +194,5 @@ body.explore{--dock:78px}
 <label>Fotoglanz bei Neigung<input id="reflection" type="checkbox"></label>
 <button type="button" id="allowMotion" hidden>Neigung erlauben</button>
 <button>Fertig</button></form></dialog>
-<script src="../ui-components.js"></script><script src="labor.js?v=8"></script>
+<script src="../ui-components.js"></script><script src="labor.js?v=9"></script>
 </html>
