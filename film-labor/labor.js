@@ -582,9 +582,13 @@ function setupSender(){
  dialog.showModal()
 }
 
+function focusPhoto(on){
+ document.body.classList.toggle('focusPhoto',on)
+}
 function navigation(next){
+ if(next!=='Detail'||step!==5||views.hidden)focusPhoto(false);
  mode=next;
- views.hidden=!gridVisited||step!==5;
+ views.hidden=step!==5;
  document.body.classList.toggle('explore',!views.hidden);
  for(const key of ['Landing','Grid','Feed'])$('#to'+key).setAttribute('aria-current',String(mode===key));
  overview.classList.remove('away');
@@ -605,6 +609,7 @@ function buildTiles(container){
   if(container===feed){
    const picture=frames[0].firstElementChild.cloneNode(true);
    picture.classList.remove('lit');
+   picture.querySelector('.halo')?.remove();
    tile.append(picture)
   }else{
    const thumb=document.createElement('canvas');thumb.width=photo.firstElementChild.width;thumb.height=photo.firstElementChild.height;tile.append(thumb)
@@ -734,6 +739,16 @@ $('#ambient').onchange=()=>{
  light();
  try{localStorage.setItem('film-labor.licht',$('#ambient').checked?'an':'aus')}catch{}
 };
+const showRatings=$('#showRatings');
+try{showRatings.checked=localStorage.getItem('film-labor.bewertungen')!=='aus'}catch{}
+function applyRatingVisibility(){
+ document.body.classList.toggle('noRatings',!showRatings.checked)
+}
+applyRatingVisibility();
+showRatings.onchange=()=>{
+ applyRatingVisibility();
+ try{localStorage.setItem('film-labor.bewertungen',showRatings.checked?'an':'aus')}catch{}
+};
 function syncPrefs(){
  $('#reflection').checked=gloss;
  $('#allowMotion').hidden=$('#motion').hidden
@@ -745,7 +760,9 @@ preferences.onclick=e=>{if(e.target===preferences)preferences.close()};
 function turnPrint(direction){
  if(packing||step!==5)return;
  if(current===35&&direction>0){landingY=0;openOverview();return}
+ const before=current;
  current=clamp(current+direction,0,35);
+ if(current!==before)focusPhoto(true);
  update()
 }
 function pack(){
@@ -1000,6 +1017,7 @@ stage.onpointermove=e=>{
  let dx=e.clientX-drag.x,dy=e.clientY-drag.y;
  if(!drag.mode&&Math.hypot(dx,dy)>7){
   if(step===5&&Math.abs(dx)>Math.abs(dy)){drag.mode='print';phase=5}
+  else if(step===5)drag.mode='menu';
   else if(step>=3&&zoom===1&&Math.abs(dx)>Math.abs(dy)){drag.mode='shine';return}
   else drag.mode=!step?(index===target&&dy<0?'lift':'browse'):step===1?(Math.abs(dx)>Math.abs(dy)?'flip':'return'):step===4&&zoom>1?'pan':'fold';
   lastTap=null
@@ -1025,14 +1043,23 @@ function release(e,cancel=false){
   drag={id,...p,px:panX,py:panY,mode:'pan'};return
  }
  if(drag?.id!==e.pointerId)return;
- const {mode,finish}=drag;drag=null;
+ const {mode,finish,y}=drag;drag=null;
  if(cancel||mode==='pan'||mode==='shine'){wake();return}
+ if(mode==='menu'){
+  const dy=e.clientY-y;
+  if(Math.abs(dy)>=menuScrollDistance)focusPhoto(dy>0);
+  return
+ }
  if(mode==='print'){
   if(finish){landingY=0;openOverview();return}
   turnPrint(Math.abs(cursor-current)>.19?Math.sign(cursor-current):0);return
  }
  if(!mode){
-  if(step===5){turnPrint(e.clientX<W*.3?-1:1);return}
+  if(step===5){
+   if(e.clientX>=W*.3&&e.clientX<=W*.7)focusPhoto(!document.body.classList.contains('focusPhoto'));
+   else turnPrint(e.clientX<W*.3?-1:1);
+   return
+  }
   if(step!==4){act();return}
   const now=performance.now();
   if(lastTap&&now-lastTap.time<340&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<38){
@@ -1048,7 +1075,9 @@ stage.onpointerup=e=>release(e);
 stage.onlostpointercapture=stage.onpointercancel=e=>release(e,true);
 window.onkeydown=e=>{
  if($('#sender').open||preferences.open||overview.open||packing||!draw||dialog.open||drag||e.target.tagName==='BUTTON'&&['Enter',' '].includes(e.key))return;
- if(step===5&&['ArrowLeft','ArrowRight'].includes(e.key))turnPrint(e.key==='ArrowLeft'?-1:1);
+ if(step===5&&e.key==='Tab'){focusPhoto(false);return}
+ if(step===5&&['ArrowUp','ArrowDown'].includes(e.key))focusPhoto(e.key==='ArrowDown');
+ else if(step===5&&['ArrowLeft','ArrowRight'].includes(e.key))turnPrint(e.key==='ArrowLeft'?-1:1);
  else if(['ArrowLeft','Escape'].includes(e.key))move(-1);
  else if(e.key==='ArrowRight'&&!step)move(1);
  else if(['Enter',' ','ArrowUp','ArrowRight','ArrowDown'].includes(e.key))act();

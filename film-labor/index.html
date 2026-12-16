@@ -142,10 +142,10 @@ body.explore{--dock:62px}
 #feed{--photo-height:min(76dvh,66.6667vw,600px);width:min(100%,900px);margin:auto;padding:calc((100dvh - var(--photo-height))/2) 0;display:grid;gap:clamp(16px,3dvh,36px)}
 #feed button{display:grid;place-items:center;position:relative;scroll-snap-align:center;scroll-snap-stop:always;height:var(--photo-height);border:0;border-radius:0;background:transparent;padding:0;container-type:size;isolation:isolate;filter:brightness(calc(1 - var(--feed-shade,.54))) saturate(calc(1 - var(--feed-shade,.54)*.45))}
 #feed .negative{width:min(100cqw,150cqh)}
-#feed .halo{z-index:-1}
+
 #feed .negative canvas{display:block}
 #feed .score{bottom:12px;right:12px}
-#rail .halo .light,#feed .halo .light{filter:blur(30px) brightness(var(--ambient-brightness)) saturate(var(--ambient-saturation))}
+#rail .halo .light{filter:blur(30px) brightness(var(--ambient-brightness)) saturate(var(--ambient-saturation))}
 #preferences label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px}
 #preferences input{width:22px;min-height:22px;margin:0;accent-color:white}
 #preferences h2{margin:0 0 12px;font-size:21px}
@@ -270,6 +270,19 @@ body.explore{--dock:62px}
 .pitch p{line-height:1.5;color:#dedbd8;margin:16px auto 24px}
 .pitch small{margin:16px auto 0;max-width:30ch}
 @media(min-width:820px){#landing .invite{display:grid;grid-template-columns:1fr 1fr;align-items:center;text-align:left;background:radial-gradient(ellipse at 25% 52%,#83442b,#2d201d 35%,#101010 70%)}.pitch small{margin-left:0}}
+
+body.noRatings .score{display:none!important}
+body.stack #position,body.stack #stars{transition:transform var(--menu-motion),opacity var(--menu-motion)}
+body.focusPhoto #views{transform:translateY(105%);pointer-events:none}
+body.focusPhoto #position{transform:translateY(-150%);opacity:0}
+body.focusPhoto #stars{transform:translateY(150%);opacity:0}
+body.focusPhoto #stars button,body.focusPhoto #views button{pointer-events:none}
+body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-reduced-motion:no-preference){
+ body.stack #detail{transition:bottom var(--menu-motion)}
+ @starting-style{body.stack:not(.focusPhoto) #views{transform:translateY(105%)}}
+}
+@media(prefers-reduced-motion:reduce){body.stack #position,body.stack #stars{transition:none}}
 </style>
 <main aria-label="Fototüten im Abholfach"><div id="objects" hidden>
 <section id="detail" hidden aria-label="Detailansicht">
@@ -286,7 +299,7 @@ body.explore{--dock:62px}
 <dialog id="overview" aria-label="Filmübersicht">
 <div id="landing" hidden>
 <div class="cover"><button id="titlePhoto" aria-label="Titelbild öffnen"></button><h1 id="filmTitle"></h1><button id="allPhotos">Alle Bilder ansehen</button></div>
-  <section id="albumRatedSection" class="album-section" aria-labelledby="albumRatedTitle">
+<section id="moments" class="album-section"><div class="album-section-head"><h2>Momente aus dem Album</h2></div><div class="album-rail" id="events"></div></section>  <section id="albumRatedSection" class="album-section" aria-labelledby="albumRatedTitle">
     <div class="album-section-head"><h2 id="albumRatedTitle">Bewertete Fotos</h2></div>
     <div id="albumRated" class="album-rail"></div>
   </section>
@@ -294,7 +307,7 @@ body.explore{--dock:62px}
     <div class="album-section-head"><h2 id="albumReviewTitle">Entdecken &amp; bewerten</h2><output id="albumReviewCount" aria-live="polite" aria-atomic="true"></output></div>
     <div id="albumReview"></div>
   </section>
-<section id="moments" class="album-section"><div class="album-section-head"><h2>Momente aus dem Album</h2></div><div class="album-rail" id="events"></div></section>
+
 <section class="invite">
 <div class="studio" aria-hidden="true">
 <div class="phone"><div class="screen"><div id="phoneGrid"></div><div id="phoneBar"></div></div></div>
@@ -321,8 +334,8 @@ body.explore{--dock:62px}
 <ellipse cx="-18" cy="-30" rx="21" ry="7" fill="#fff" opacity=".18" transform="rotate(-26)"/><circle cx="21" cy="19" r="5" fill="#eca661" opacity=".43"/>
 </g></svg>
 </div>
-<div class="pitch"><h2>Und jetzt bist<br>du dran.</h2>
-<p>Welche deiner Fotos würdest du mit fünf Sternen bewerten? Öffne dein eigenes Album in Bildraum und finde es heraus.</p>
+<div class="pitch"><h2>Teile die Momente,<br>die bleiben.</h2>
+<p>Der erste Sprung ins Wasser. Das letzte Licht am See. Welche Erinnerungen möchtest du mit den Menschen teilen, die dabei waren?</p>
 <a href="../" target="_blank" rel="noopener noreferrer">Bildraum öffnen <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
 <small>Im Browser ausprobieren und auf dem Startbildschirm installieren.</small></div>
 </section>
@@ -340,6 +353,7 @@ body.explore{--dock:62px}
 <button id="toFeed" aria-label="Snappy Feed"></button>
 <button id="prefs" aria-label="Einstellungen"></button></nav>
 <dialog id="preferences" aria-label="Einstellungen"><form method="dialog"><h2>Darstellung</h2>
+<label>Bewertungen auf Fotos anzeigen<input id="showRatings" type="checkbox" checked></label>
 <label>Ambilight<input id="ambient" type="checkbox" checked></label>
 <label>Fotoglanz bei Neigung<input id="reflection" type="checkbox"></label>
 <button type="button" id="allowMotion" hidden>Neigung erlauben</button>
@@ -351,5 +365,5 @@ body.explore{--dock:62px}
 <div id="drafts"></div><button id="addEvent">+ Ereignis</button>
 <p><button id="shareFilm">Filmlink erstellen</button></p><output id="report"></output>
 <div id="result" hidden><input readonly aria-label="Filmlink" id="filmURL"><button id="copyLink">Link kopieren</button> <a id="previewFilm">Vorschau</a></div>
-</dialog><script src="../ui-components.js"></script><script src="labor.js?v=9.3"></script>
+</dialog><script src="../ui-components.js"></script><script src="labor.js?v=9.4"></script>
 </html>
