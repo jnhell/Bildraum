@@ -111,6 +111,46 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 @media(min-width:740px){#filmGrid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}
 @media(max-width:740px){#gridRatingPicks{width:100%}#gridRatingPicks button{padding-inline:6px;flex:auto;justify-content:center}}
 @media(max-width:400px){#dock{gap:10px}#contact{max-height:70px}#pack{max-height:72px}}
+.exposure{container-type:normal}
+#rail{container-type:size}
+.negative .halo{position:absolute;inset:-76px -54px;pointer-events:none;mask-image:linear-gradient(transparent,black 76px,black calc(100% - 76px),transparent);mask-composite:intersect}
+.negative .halo .light{width:calc(100% - 80px);height:calc(100% - 112px);inset:56px 40px;filter:blur(30px) brightness(.65) saturate(1.12);opacity:.85;mask:none}
+body.noLight .halo{display:none}
+#detail{mask-image:linear-gradient(black,black)}
+#detail #rail{mask-image:linear-gradient(transparent,black 46px,black calc(100% - 54px),transparent);inset:0;padding:48px 0 56px}
+#rail .exposure{inset:48px 0 56px}
+#overview{overflow-y:auto;scroll-padding:0}
+#gridTools,#views{transition:transform .23s ease,opacity .2s}
+#gridTools{padding-bottom:0}
+#gridRatingPicks{margin:auto;justify-content:center}
+#gridRatingPanel{padding-inline:0}
+#gridRatingPicks button{min-height:42px}
+#filmGrid{padding-bottom:calc(100px + var(--bottom))}
+#views{position:fixed;z-index:12;left:50%;bottom:calc(12px + var(--bottom));transform:translateX(-50%);display:flex;padding:5px;border-radius:36px;background:#1f2023e6;backdrop-filter:blur(22px);box-shadow:0 6px 26px #0006,inset 0 0 0 1px #fff1}
+#views button{width:clamp(48px,15vw,64px);height:48px;padding:0;border:none;background:none;display:grid;place-items:center}
+#views [aria-current=true]{background:#fafafa;color:#151518}
+#views #wallet{position:absolute;right:calc(100% + 6px);bottom:-12px;width:clamp(44px,13vw,68px);height:66px}
+#wallet canvas{width:70%;transform:rotate(-14deg);bottom:-7px;left:0;box-shadow:0 2px 6px #0009}
+#wallet canvas+canvas{width:100%;bottom:9px;left:2px;transform:rotate(12deg)}
+#views[hidden],#views #wallet[hidden],body.explore #dock,#gridTools[hidden],#feed[hidden]{display:none}
+body.explore{--dock:78px}
+.away #views{transform:translate(-50%,150%);opacity:0;pointer-events:none}
+.away #gridTools{transform:translateY(-105%);opacity:0;pointer-events:none}
+.away #views button,.away #gridTools button{pointer-events:none}
+#overview.snapping{scroll-snap-type:y mandatory}
+#feed{width:min(100%,900px);margin:auto;padding:14dvh 8px;display:grid;gap:4dvh}
+#feed button{display:grid;place-items:center;position:relative;scroll-snap-align:center;scroll-snap-stop:always;height:72dvh;border:0;border-radius:16px;background:#1d1d1d;overflow:hidden;padding:0;container-type:size;isolation:isolate}
+#feed .negative{width:min(100cqw,126cqh)}
+#feed .negative canvas{display:block}
+#feed .score{bottom:12px;right:12px}
+#preferences label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px}
+#preferences input{width:22px;min-height:22px;margin:0;accent-color:white}
+#preferences h2{margin:0 0 12px;font-size:21px}
+#preferences button{margin-top:12px}
+@media(max-width:355px){#views button{width:44px}#gridRatingPicks button{padding-inline:4px}#gridRatingPicks{gap:2px}}
+@media(max-height:500px){#detail #rail{padding:35px 0 46px;mask-image:linear-gradient(transparent,black 35px,black calc(100% - 46px),transparent)}#rail .exposure{inset:35px 0 46px}}
+@media(prefers-reduced-motion:reduce){#views,#gridTools{transition:none}}
+#filmGrid[hidden],#filmGrid button[hidden]{display:none}
 </style>
 <main aria-label="Fototüten im Abholfach"><div id="objects" hidden>
 <section id="detail" hidden aria-label="Detailansicht">
@@ -121,15 +161,24 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 <nav id="dock" hidden aria-label="Film">
 <button id="pack" aria-label="Einpacken" title="Einpacken"></button>
 <button id="contact" aria-label="Zum Kontaktbogen" title="Zum Kontaktbogen"></button>
-<button id="overviewLink" hidden aria-label="Filmübersicht"></button><button id="reflect" aria-label="Fotopapierglanz" title="Fotopapierglanz"></button></nav><footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
+<button id="reflect" aria-label="Fotopapierglanz" title="Fotopapierglanz"></button></nav><footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
 <button id="prev" aria-label="Zurück" disabled>←</button><button id="action" disabled>Abholung</button><button id="zoom" hidden>Zoom</button><button id="next" aria-label="Nächste Tüte" disabled>→</button></footer>
 <dialog><form method="dialog"><label>Auf welchen Namen?<input required maxlength="26" autocomplete="off" id="who"></label><small>Der Name steht nur auf deiner Tüte und bleibt in diesem Tab.</small><button formnovalidate value="cancel">Abbrechen</button> <button value="save">Übernehmen</button></form></dialog>
-<dialog id="overview" aria-labelledby="overviewTitle">
-<div id="gridTools"><div class="film-row"><button id="backToPrint" aria-label="Zurück zum Foto"></button><h1 id="overviewTitle">Filmübersicht</h1><output id="matchCount"></output><button id="filterStars" aria-expanded="true" aria-controls="gridRatingPanel" aria-label="Sterne filtern"></button></div>
-<section id="gridRatingPanel" class="grid-filter-choices" aria-label="Sterne filtern">
-<label for="gridRatingMode">Sterne</label><select id="gridRatingMode"><option value="all">Alle Bewertungen</option><option value="eq">Genau</option><option value="min">Mindestens</option><option value="max">Höchstens</option></select>
+<dialog id="overview" aria-label="Filmübersicht">
+<div id="gridTools"><section id="gridRatingPanel" aria-label="Sterne filtern">
 <div id="gridRatingPicks" class="tag-chips" role="group" aria-label="Anzahl Sterne"></div></section>
-</div><div id="filmGrid"></div>
+</div><div id="feed" hidden></div><div id="filmGrid"></div>
 <div id="filmEmpty" hidden><p>Keine Fotos mit dieser Bewertung.</p><button id="showAll">Alle Fotos zeigen</button></div>
-</dialog><script src="../ui-components.js"></script><script src="labor.js?v=7"></script>
+</dialog><nav id="views" hidden aria-label="Ansichten">
+<button id="wallet" aria-label="Zur geöffneten Fototüte"></button>
+<button id="toGrid" aria-label="Grid"></button>
+<button id="toFeed" aria-label="Snappy Feed"></button>
+<button id="toDetail" aria-label="Detailansicht"></button>
+<button id="prefs" aria-label="Einstellungen"></button></nav>
+<dialog id="preferences" aria-label="Einstellungen"><form method="dialog"><h2>Darstellung</h2>
+<label>Ambilight<input id="ambient" type="checkbox" checked></label>
+<label>Fotoglanz bei Neigung<input id="reflection" type="checkbox"></label>
+<button type="button" id="allowMotion" hidden>Neigung erlauben</button>
+<button>Fertig</button></form></dialog>
+<script src="../ui-components.js"></script><script src="labor.js?v=8"></script>
 </html>
