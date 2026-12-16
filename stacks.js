@@ -115,35 +115,19 @@
  }
 
  function bindHold(tile, open) {
-  let timer = 0;
-  let press = null;
-  let suppressClick = false;
-  function cancel() {
-   clearTimeout(timer);
-   press = null;
-  }
-  tile.onpointerdown = event => {
-   if (selecting || !event.isPrimary || event.button !== 0) return;
-   cancel();
-   suppressClick = false;
-   press = {id:event.pointerId, x:event.clientX, y:event.clientY};
-   timer = setTimeout(() => {
-    if (!tile.isConnected || grid.inert || !press) return;
-    suppressClick = true;
-    suppressReleaseClick = true;
-    cancel();
-    open();
-   }, 480);
-  };
-  tile.onpointermove = event => {
-   if (event.pointerId === press?.id && Math.hypot(event.clientX-press.x, event.clientY-press.y) > 10) cancel();
-  };
-  tile.onpointerup = tile.onpointercancel = tile.onpointerleave = cancel;
+  let suppressClick=false;
+  const hold=Gestures.bindHold(tile,()=>{
+   suppressClick=true;
+   suppressReleaseClick=true;
+   open();
+  },{enabled:()=>!selecting&&!active&&!grid.inert&&!dialog.open});
+  const down=tile.onpointerdown;
+  tile.onpointerdown=event=>{suppressClick=false;down(event);};
   tile.oncontextmenu = event => {
    event.preventDefault();
    const alreadyOpened = suppressClick && dialog.open;
-   if (press) suppressReleaseClick=true;
-   cancel();
+   if (hold.pending()) suppressReleaseClick=true;
+   hold.cancel();
    suppressClick = true;
    if (!selecting && !alreadyOpened && !dialog.open && !active) open();
   };
@@ -156,7 +140,7 @@
   };
   const tap = tile.onclick;
   tile.onclick = event => {
-   if (suppressClick && event.detail) {
+   if (hold.consume(event)||(suppressClick && event.detail)) {
     suppressClick = false;
     return;
    }
@@ -177,7 +161,7 @@
   if (!selecting) return false;
   tile.removeAttribute('aria-description');
   tile.removeAttribute('aria-keyshortcuts');
-  tile.onpointerdown=tile.onpointermove=tile.onpointerup=tile.onpointercancel=tile.onpointerleave=tile.onkeydown=null;
+  tile.onpointerdown=tile.onpointermove=tile.onpointerup=tile.onpointercancel=tile.onpointerleave=tile.onlostpointercapture=tile.onkeydown=null;
   tile.oncontextmenu=event => event.preventDefault();
   if (group || !eligible.has(photo.key)) {
    tile.classList.add('stack-unavailable');

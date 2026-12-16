@@ -15,8 +15,8 @@ const key=(...parts)=>JSON.stringify(parts);
 const device=(()=>{try{let d=localStorage.getItem('bildraum.sync.device.v1');if(!d){d=crypto.randomUUID();localStorage.setItem('bildraum.sync.device.v1',d);}return d;}catch{return crypto.randomUUID();}})();
 const dbReady=new Promise((resolve,reject)=>{const r=indexedDB.open('bildraum-sync-v1',1),timer=setTimeout(()=>reject(Error('Lokaler Synchronisationsspeicher antwortet nicht.')),15000);r.onupgradeneeded=()=>r.result.createObjectStore('accounts');r.onsuccess=()=>{clearTimeout(timer);resolve(r.result);};r.onerror=r.onblocked=()=>{clearTimeout(timer);reject(Error('Lokaler Synchronisationsspeicher nicht verfügbar'));};});dbReady.catch(()=>{});
 async function store(owner,value){const db=await dbReady;return new Promise((resolve,reject)=>{const tx=db.transaction('accounts',value===undefined?'readonly':'readwrite'),s=tx.objectStore('accounts'),r=value===undefined?s.get(owner):s.put(value,owner);tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(tx.error||Error('Synchronisationsspeicher nicht verfügbar'));});}
-function status(){const session=window.BildraumDrive?.syncSession();if(!navigator.onLine)return 'Offline · Änderungen bleiben lokal gespeichert.';if(!session)return lastOwner?'Lokal gespeichert · bei Verbindung wird synchronisiert.':'Tags, Bewertungen und Ereignisse werden lokal gespeichert.';if(!session.canAppData)return 'Automatische Sicherung erlauben · bisher lokal gespeichert.';return message;}
-function render(){const el=$('syncNavStatus'),text=status(),session=window.BildraumDrive?.syncSession();$('accountStorageNote').textContent=text;const manual=$('syncNow');if(manual){manual.disabled=running||!session?.canAppData||!navigator.onLine;manual.textContent=running?'Wird synchronisiert …':'Jetzt synchronisieren';}const detail=$('syncDetail');if(detail){detail.textContent=lastError;detail.hidden=!lastError;}if(el){const known=!!session||recentFolders.some(r=>r.driveId);el.hidden=!known;el.textContent=!navigator.onLine?'Offline · lokal gespeichert':running?'Synchronisiere …':text.startsWith('Alles synchronisiert')?'Synchronisiert':!session?'Lokal · Drive getrennt':!session.canAppData?'Lokal gespeichert':text.startsWith('Lokal gespeichert')?'Abgleich ausstehend':'Lokal gespeichert';el.title=text;}}
+function status(){if(Metadata.problem())return Metadata.problem();if(Metadata.busy())return 'Wird lokal gespeichert …';const session=window.BildraumDrive?.syncSession();if(!navigator.onLine)return 'Offline · Änderungen bleiben lokal gespeichert.';if(!session)return lastOwner?'Lokal gespeichert · bei Verbindung wird synchronisiert.':'Tags, Bewertungen und Ereignisse werden lokal gespeichert.';if(!session.canAppData)return 'Automatische Sicherung erlauben · bisher lokal gespeichert.';return message;}
+function render(){const el=$('syncNavStatus'),text=status(),session=window.BildraumDrive?.syncSession();$('accountStorageNote').textContent=text;const manual=$('syncNow');if(manual){manual.disabled=running||!session?.canAppData||!navigator.onLine;manual.textContent=running?'Wird synchronisiert …':'Jetzt synchronisieren';}const detail=$('syncDetail');if(detail){detail.textContent=lastError;detail.hidden=!lastError;}if(el){const known=!!session||recentFolders.some(r=>r.driveId);el.hidden=!known;el.textContent=Metadata.problem()?'Speichern prüfen':Metadata.busy()?'Speichere …':!navigator.onLine?'Offline · lokal gespeichert':running?'Synchronisiere …':text.startsWith('Alles synchronisiert')?'Synchronisiert':!session?'Lokal · Drive getrennt':!session.canAppData?'Lokal gespeichert':text.includes('ausstehend')?'Abgleich ausstehend':'Lokal gespeichert';el.title=text;}}
 function say(s){message=s;render();}
 function snapshot(owner){
  const out=map(),prefix='drive:'+owner+':',ids=new Set(recentFolders.filter(r=>r.driveAccount===owner&&r.id===prefix+r.driveId).map(r=>r.id));
@@ -128,7 +128,7 @@ function apply(owner,registers){
   if(rows.some(x=>['tag','assign','rating','alias','hash','group','groupOf'].includes(x[0])))folderTags[metadataFolder(id)]=cleanTagRecord(r);
  }
  const saved=timelineChanged?saveLibrary():Promise.resolve(true);
- saveRatings(false);persistTags(false);void persistRecents();renderRecents();if(!atHome&&!loading&&!active)applyFilter(false);if(active)updateRatingPanel();if(!$('filterPanel').hidden)renderTagSettings();
+ saveQueue=tagQueue=Metadata.write('both');renderGridTags();void persistRecents();renderRecents();if(!atHome&&!loading&&!active)applyFilter(false);if(active)updateRatingPanel();if(!$('filterPanel').hidden)renderTagSettings();
  return saved;
 }
 function session(owner){const s=window.BildraumDrive?.syncSession();if(!s||s.owner!==owner||!s.canAppData||!navigator.onLine)throw Error('Verbindung erneuern');return s;}
@@ -178,8 +178,62 @@ async function readCloud(owner,registers,seen,timelineSeen,files,priorCheckpoint
  }
  return {covered,hasCheckpoint:!!checkpointId,checkpointId};
 }
+// Local recovery points use the existing export schema. No image bytes or handles.
+const slots=['upgrade-7.10','import','sync-0','sync-1','sync-2'];
+const pointKey=slot=>'local:recovery:'+slot;
+async function listPoints(){
+ const db=await dbReady;
+ const tx=db.transaction('accounts','readonly'),table=tx.objectStore('accounts');
+ return Promise.all(slots.map(slot=>new Promise((resolve,reject)=>{
+  const req=table.get(pointKey(slot)+':date');
+  req.onsuccess=()=>resolve({slot,time:req.result||0});
+  req.onerror=()=>reject(req.error);
+ })));
+}
+function displayPoints(points){
+ const list=$('recoveryList');
+ list.replaceChildren();
+ for(const {slot,time} of points.filter(p=>p.time).sort((a,b)=>b.time-a.time)){
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='small-action';
+  const label=slot==='import'?'Vor Import':slot.startsWith('sync')?'Vor Abgleich':'Erste lokale Sicherung';
+  button.textContent=label+' · '+new Date(time).toLocaleString('de-DE');
+  button.onclick=async()=>{
+   try{downloadMetadata(await store(pointKey(slot)));}
+   catch{button.textContent='Sicherung konnte nicht gelesen werden';}
+  };
+  list.append(button);
+ }
+ $('recoveryPoints').hidden=!list.childElementCount;
+}
+async function backup(reason){
+ try{
+  await Promise.all([storageReady,tagsReady,recentReady]);
+  const points=await listPoints();
+  displayPoints(points);
+  await Metadata.ready();
+  if(reason==='upgrade-7.10'&&points[0].time)return true;
+  const data=Metadata.payload();
+  if(!data.folders.length&&!Object.keys(data.ratings).length&&!Object.keys(data.folderTags).length&&!Object.keys(data.library.albums).length&&!data.library.groups.length)return true;
+  const slot=reason==='sync'?points.slice(2).sort((a,b)=>a.time-b.time)[0].slot:reason;
+  const db=await dbReady;
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction('accounts','readwrite'),table=tx.objectStore('accounts');
+   tx.oncomplete=resolve;
+   tx.onabort=()=>reject(tx.error);
+   table.put(data,pointKey(slot));
+   table.put(data.savedAt,pointKey(slot)+':date');
+  });
+  displayPoints(await listPoints());
+  return true;
+ }catch(error){console.warn('Bildraum recovery:',error);return false;}
+}
+const upgradePoint=backup('upgrade-7.10');
 async function run(owner){
- await Promise.all([storageReady,tagsReady,recentReady]);session(owner);
+ await Promise.all([storageReady,tagsReady,recentReady,upgradePoint]);await Metadata.ready();
+ if(!await upgradePoint&&!await backup('upgrade-7.10'))throw Error('Wiederherstellungspunkt konnte nicht gespeichert werden.');
+ session(owner);
  const state=await store(owner)||{base:null,registers:map(),seen:[],clock:0};
  const registers=map();merge(registers,state.registers,owner);
  const initial=snapshot(owner),seen=new Set(state.seen||[]),timelineSeen=new Set(state.timelineSeen||[]);
@@ -187,10 +241,35 @@ async function run(owner){
  const files=await list(owner);
  const cloud=await readCloud(owner,registers,seen,timelineSeen,files,state.checkpoint);
  session(owner);
+ await Metadata.ready();
  const now=snapshot(owner),id=device+'-'+crypto.randomUUID(),maxTime=Object.values(registers).reduce((n,e)=>Math.max(n,e.t),state.clock||0),stamp=Math.max(Date.now(),maxTime+1);
  // First import is additive: never infer deletions from a device with no prior baseline.
  const seed=state.base===null?changes(map(),initial,0,id):changes(state.base,initial,stamp,id);
  const edits=changes(initial,now,stamp,id);Object.assign(seed,edits);
+ if(state.base&&Object.keys(seed).some(k=>seed[k].v===null)&&!Object.keys(now).length){
+  throw Error('Lokale Metadaten fehlen. Automatische Löschung in Drive gestoppt.');
+ }
+ // A missing local record is not an edit. Let apply() restore it from the
+ // saved registers. Explicit removals keep the record and set ratings to 0.
+ const protectedRatings=new Set();
+ for(const k of Object.keys(state.base||{})){
+  const [kind,folder,photo]=JSON.parse(k);
+  if(kind==='rating'&&now[k]===undefined&&now[key('folder',folder)]){
+   protectedRatings.add(photo);
+   if(seed[k]?.v===null)delete seed[k];
+  }
+  if(seed[k]?.v===null&&['tag','group','groupOf','assign','alias','hash'].includes(kind)
+    &&now[key('folder',folder)]&&!folderTags[metadataFolder(folder)])delete seed[k];
+ }
+ for(const [k,value] of Object.entries(now)){
+  if(!value)continue;
+  const [kind,,photo]=JSON.parse(k);
+  if(kind==='rating')protectedRatings.add(photo);
+ }
+ for(const photo of protectedRatings){
+  const k=key('direct',photo);
+  if(seed[k]?.v===null)delete seed[k];
+ }
  if(Object.keys(seed).length){say('Lokale Änderungen werden gesichert …');await sendChanges(owner,seed,id,registers,seen,timelineSeen);}
  session(owner);const cleanupId=device+'-'+crypto.randomUUID(),cleanup=normalizeDuplicates(owner,registers,stamp+1,cleanupId);if(Object.keys(cleanup).length)await sendChanges(owner,cleanup,cleanupId,registers,seen,timelineSeen);
  session(owner);
@@ -201,9 +280,17 @@ async function run(owner){
  if(state.base===null&&Object.keys(prior).length&&!await store(owner+':recovery'))await store(owner+':recovery',{at:Date.now(),data:prior});
  session(owner);if(!equal(now,snapshot(owner))){again=true;return;}
  say('Metadaten werden übernommen …');const remoteChanged=Object.entries(registers).some(([k,e])=>e.v===null?own(now,k):!equal(now[k],e.v));
+ if(remoteChanged){
+  if(!await backup('sync'))throw Error('Wiederherstellungspunkt konnte nicht gespeichert werden.');
+  await Metadata.ready();
+  session(owner);
+  if(!equal(now,snapshot(owner))){again=true;return;}
+ }
  const librarySaved=remoteChanged?apply(owner,registers):Promise.resolve(true);
  const base=snapshot(owner);
- await Promise.all([saveQueue.catch(()=>{}),tagQueue.catch(()=>{}),recentQueue.catch(()=>{})]);
+ await Promise.all([saveQueue,tagQueue,recentQueue]);
+ await Metadata.ready();
+ if(recentStorage==='none')throw Error('Ordner konnten nicht gespeichert werden');
  if(storageType==='none'||tagWriteFailed||!await librarySaved)throw Error('Lokaler Speicher nicht verfügbar');
  await store(owner,{base,registers,seen:[...seen],timelineSeen:[...timelineSeen],clock:stamp+1,checkpoint:{id:cloud.checkpointId,covered:[...cloud.covered]}});
  const uncovered=[...seen].filter(x=>!cloud.covered.has(x)).length;
@@ -214,17 +301,19 @@ async function run(owner){
   try{await upload(owner,legacy,device+'-'+crypto.randomUUID(),checkpointMarker,[...seen]);}
   catch(e){console.warn('Bildraum checkpoint not saved:',e);}
  }
+ await Metadata.ready();
+ if(!equal(base,snapshot(owner))){again=true;return;}
  retries=0;lastError='';clearTimeout(retryTimer);say('Alles synchronisiert · '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));
 }
 async function sync(){
  if(running){again=true;return;}const s=window.BildraumDrive?.syncSession();if(!s||!s.canAppData||!navigator.onLine){say(status());return;}
  lastOwner=s.owner;running=true;say('Wird synchronisiert …');
  try{if(navigator.locks?.request)await navigator.locks.request('bildraum-sync-'+s.owner,{ifAvailable:true},lock=>{if(!lock)throw Error('Abgleich läuft in einem anderen Fenster.');return run(s.owner);});else await run(s.owner);}
- catch(e){lastError=String(e?.message||'Unbekannter Fehler').slice(0,180);say('Lokal gespeichert · Synchronisation ausstehend.');console.warn('Bildraum sync:',e);if(navigator.onLine&&window.BildraumDrive?.syncSession()?.canAppData&&!document.hidden){clearTimeout(retryTimer);retries++;retryTimer=setTimeout(()=>schedule(0),Math.min(60000,3000*2**Math.min(retries,5)));}}
+ catch(e){lastError=String(e?.message||'Unbekannter Fehler').slice(0,180);say(Metadata.problem()||'Synchronisation ausstehend.');console.warn('Bildraum sync:',e);if(!Metadata.blocked()&&navigator.onLine&&window.BildraumDrive?.syncSession()?.canAppData&&!document.hidden){clearTimeout(retryTimer);retries++;retryTimer=setTimeout(()=>schedule(0),Math.min(60000,3000*2**Math.min(retries,5)));}}
  finally{running=false;render();if(again){again=false;schedule();}}
 }
-function schedule(delay=wait){if(delay===wait&&!running&&window.BildraumDrive?.syncSession()?.canAppData)say('Lokal gespeichert · Synchronisation ausstehend.');if(timer&&delay!==0)return;clearTimeout(timer);timer=setTimeout(()=>{timer=0;void sync();},delay);}
-window.BildraumSync={schedule,status,render,busy:()=>running};
+function schedule(delay=wait){if(delay===wait&&!running&&window.BildraumDrive?.syncSession()?.canAppData)say('Synchronisation ausstehend.');if(timer&&delay!==0)return;clearTimeout(timer);timer=setTimeout(()=>{timer=0;void sync();},delay);}
+window.BildraumSync={backup,schedule,status,render,busy:()=>running};
 $('syncNow').onclick=()=>{lastError='';schedule(0);};
 void recentReady.then(render);
 window.addEventListener('online',()=>{retries=0;render();schedule(0);});window.addEventListener('offline',render);window.addEventListener('focus',()=>schedule(300));document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(300);});

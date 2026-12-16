@@ -321,53 +321,26 @@
     Object.assign(im.style,{position:'fixed',pointerEvents:'none',objectFit:'cover',borderRadius:'8px',zIndex:10});
     dialog.append(im);
     const frame=r=>({left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
-    im.animate([frame(from.rect),frame(to)],{duration:280,easing:'ease-out'}).finished.then(()=>im.remove(),()=>im.remove());
+    im.animate([frame(from.rect),frame(to)],{duration:Motion.returnPhoto,easing:'ease-out'}).finished.then(()=>im.remove(),()=>im.remove());
    }
   });
  }
  function bindEdit(button,photo){
-  let press,feedback,timer,ignoreClick=false;
-  function cancel(){
-   clearTimeout(timer);
-   clearTimeout(feedback);
-   press=null;
-   button.classList.remove('holding');
-  }
+  const hold=Gestures.bindHold(button,()=>editPhoto(button,photo),{
+   enabled:()=>dialog.open&&grid.contains(button),feedback:true,capture:true
+  });
   button.setAttribute('aria-keyshortcuts','T');
   button.setAttribute('aria-description','Gedrückt halten oder T drücken, um dieses Foto zu taggen');
   button.oncontextmenu=e=>e.preventDefault();
   button.onkeydown=e=>{
    if(e.key.toLowerCase()==='t'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){
     e.preventDefault();
-    cancel();
+    hold.cancel();
     editPhoto(button,photo);
    }
   };
-  button.onpointerdown=e=>{
-   cancel();
-   if(!e.isPrimary||e.button!==0)return;
-   ignoreClick=false;
-   press=e;
-   button.setPointerCapture(e.pointerId);
-   feedback=setTimeout(()=>button.classList.add('holding'),150);
-   timer=setTimeout(()=>{
-    cancel();
-    if(!dialog.open||!button.isConnected)return;
-    ignoreClick=true;
-    navigator.vibrate?.(12);
-    editPhoto(button,photo);
-   },450);
-  };
-  button.onpointermove=e=>{
-   if(press&&Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>10){
-    ignoreClick=true;
-    cancel();
-   }
-  };
-  button.onpointerup=button.onpointercancel=button.onlostpointercapture=cancel;
   button.addEventListener('click',e=>{
-   if(ignoreClick&&e.detail){e.preventDefault();e.stopImmediatePropagation();}
-   ignoreClick=false;
+   if(hold.consume(e)){e.preventDefault();e.stopImmediatePropagation();}
   },true);
  }
  function renderBoard(){
@@ -441,7 +414,7 @@
    if(previousHeight && !matchMedia('(prefers-reduced-motion: reduce)').matches){
     const height=grid.firstElementChild.getBoundingClientRect().height;
     for(const tile of grid.children)tile.animate(
-     [{height:previousHeight+'px'},{height:height+'px'}],{duration:240,easing:'ease-out'});
+     [{height:previousHeight+'px'},{height:height+'px'}],{duration:Motion.board,easing:'ease-out'});
    }
    dialog.scrollTop=0;
    title.focus({preventScroll:true});
@@ -458,8 +431,9 @@
  }
 
  teaser.onclick=()=>{
-  if(!albumLanding||dialog.open)return;
+  if(!albumLanding||active||dialog.open)return;
   dialog.showModal();
+  BildraumHistory.enter('tag-game',()=>{if(dialog.open)dialog.close();});
   fitOpenDialogs();
   if(!current(round))newRound();
   else if(round.completed>=albumRoundSize)renderReward();
@@ -476,6 +450,8 @@
  $('albumTagGameDoneClose').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
   if(suspending){suspending=false;return;}
+  if(dialog.open)return;
+  BildraumHistory.close('tag-game');
   removeAlbumPreviews(grid);
   if(round?.completed===albumRoundSize){
    round=null;
