@@ -56,11 +56,47 @@ body.stack footer{grid-template-columns:48px auto 48px}
 body.stack #prev,body.stack #next{padding:0;width:46px;font-size:21px}
 #pack{position:fixed;right:16px;bottom:max(116px,calc(env(safe-area-inset-bottom) + 108px));z-index:7;font-size:14px}
 @media(max-height:500px){#pack{bottom:6px;right:5px}}
+:root{--dock:clamp(84px,14dvh,136px);--bottom:env(safe-area-inset-bottom,0px)}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+#prev,#next{padding:0;width:44px}
+#edit svg{width:17px;margin-left:9px}
+#detail{position:absolute;inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(var(--dock) + var(--bottom)) max(8px,env(safe-area-inset-left));overflow:hidden;background:#1d1d1d;border-radius:14px;isolation:isolate;z-index:3}
+#detail[hidden],#dock[hidden],body.stack footer,body.stack header,body.stack #sensor{display:none}
+#position,#stars{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;z-index:2}
+#position{top:12px;gap:7px}
+#position i{border-radius:50%;width:6px;height:6px;background:#fffc}
+#position i:first-child,#position i:last-child{width:4px;height:4px;opacity:.62}
+#position output{background:#101014aa;backdrop-filter:blur(12px);border:1px solid #ffffff20;border-radius:99px;color:white;font:500 14px/26px Barlow,sans-serif;min-width:66px;text-align:center;padding:0 10px;font-variant-numeric:tabular-nums}
+#stars{bottom:6px}
+#stars button{padding:0;width:46px;height:46px;border:0;background:transparent;color:#f4f4f4;filter:drop-shadow(0 1px 4px #0007)}
+#stars svg{width:25px;height:25px;stroke-width:1.6}
+#stars .is-filled svg{fill:currentColor;color:#ffd36b}
+#rail{position:absolute;inset:48px 0 56px}
+.exposure{position:absolute;inset:0;display:grid;place-items:center;container-type:size}
+.negative{position:relative;width:min(100cqw,150cqh);aspect-ratio:3/2}
+.negative canvas{width:100%;height:100%;inset:0}
+.negative .light{width:calc(100% + 96px);height:calc(100% + 92px);inset:-46px -48px;filter:blur(31px) saturate(1.3);mask-image:radial-gradient(ellipse 56% 56% at center,#000 22%,#000b 57%,transparent);opacity:.64;mix-blend-mode:screen}
+#dock{position:fixed;bottom:var(--bottom);height:var(--dock);left:0;right:0;display:flex;align-items:center;justify-content:center;gap:clamp(12px,5vw,36px);z-index:8;pointer-events:none}
+#dock button{position:relative;padding:0;inset:auto;min-width:44px;min-height:44px;border:0;color:white}
+#dock #pack,#contact{height:74%;width:auto;background:none;border-radius:0}
+#dock canvas{position:relative;display:block;width:auto;height:100%;filter:drop-shadow(0 4px 5px #0009)}
+#pack canvas{transform:rotate(-8deg)}
+#contact canvas{transform:rotate(4deg)}
+#reflect{background:#ffffff12}
+#reflect[aria-pressed=false]{opacity:.56}
+@media(max-height:500px){:root{--dock:62px}#position{top:5px}#stars{bottom:0}#rail{inset:35px 0 46px}}
 </style>
-<main aria-label="Fototüten im Abholfach"><div id="objects" hidden><div id="pile" role="img" aria-label="Fotoabzüge"></div><div id="print" role="img" aria-label="Kontaktbogen mit 36 nummerierten Sommerfotos"></div></div></main>
+<main aria-label="Fototüten im Abholfach"><div id="objects" hidden>
+<section id="detail" hidden aria-label="Detailansicht">
+<div id="position"><i></i><i></i><output id="number" aria-live="polite"></output><i></i><i></i></div>
+<div id="rail"></div><div id="stars" role="group" aria-label="Foto bewerten"></div>
+</section><div id="pile" role="img" aria-label="Fotoabzüge"></div><div id="print" role="img" aria-label="Kontaktbogen mit 36 nummerierten Sommerfotos"></div></div></main>
 <div id="receipt" role="img" aria-label="Abholausweis 6086 66"></div><div id="sensor" role="status" hidden></div><header><span>FILM-LABOR　/　36</span><button id="motion" hidden>Neigung</button><button id="gloss" hidden>Glanz</button><button id="edit" aria-label="Abholname ändern"></button></header>
-<button id="pack" hidden>Einpacken</button><footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
+<nav id="dock" hidden aria-label="Film">
+<button id="pack" aria-label="Einpacken" title="Einpacken"></button>
+<button id="contact" aria-label="Zum Kontaktbogen" title="Zum Kontaktbogen"></button>
+<button id="reflect" aria-label="Fotopapierglanz" title="Fotopapierglanz"></button></nav><footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
 <button id="prev" aria-label="Zurück" disabled>←</button><button id="action" disabled>Abholung</button><button id="zoom" hidden>Zoom</button><button id="next" aria-label="Nächste Tüte" disabled>→</button></footer>
 <dialog><form method="dialog"><label>Auf welchen Namen?<input required maxlength="26" autocomplete="off" id="who"></label><small>Der Name steht nur auf deiner Tüte und bleibt in diesem Tab.</small><button formnovalidate value="cancel">Abbrechen</button> <button value="save">Übernehmen</button></form></dialog>
-<script src="labor.js?v=5"></script>
+<script src="../ui-components.js"></script><script src="labor.js?v=6"></script>
 </html>
