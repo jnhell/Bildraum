@@ -178,12 +178,10 @@ function buildPrint(img,source){
   const cw=Math.min(sw,(bottom-top)*374/188),ch=cw*188/374;
   c.drawImage(source,left+(sw-cw)/2,top+(bottom-top-ch)/2,cw,ch,x,y,374,188);
   c.fillText(String(i+1).padStart(2,'0'),x+187,y+217);
-  if([0,1,3,4,5].includes(i)){
-   const tile=document.createElement('canvas');tile.width=450;tile.height=300;
-   tile.getContext('2d').drawImage(source,left+(sw-(bottom-top)*1.5)/2,top,(bottom-top)*1.5,bottom-top,0,0,450,300);
-   tile.style.transform='translateY('+i*.45+'%) rotate('+[0,2,0,-2,1,-1][i]+'deg)';
-   $('#pile').prepend(tile)
-  }
+  const holder=document.createElement('div'),tile=document.createElement('canvas');
+  holder.className='photo';tile.width=450;tile.height=300;
+  tile.getContext('2d').drawImage(source,left+(sw-(bottom-top)*1.5)/2,top,(bottom-top)*1.5,bottom-top,0,0,450,300);
+  holder.append(tile);prints.push(holder);$('#pile').append(holder)
  }
  c.translate(2400,1600);c.rotate(Math.PI);
  c.drawImage(source,115,74,399,67,60,14,310,52);
@@ -218,6 +216,60 @@ function walletBox(){
  const y=H/2-14+width*.105*open+pull*H*.62;
  return {w,y,top:y-.75*w,lip:y-.75*w+237*w/1024}
 }
+// One reversible path per print. A fractional cursor is a print in flight.
+const prints=[];
+let current=0,cursor=0,packing=false;
+function stackLayout(w,slide){
+ const portrait=H>W*1.1;
+ const travel=portrait?w*.68:Math.min(w*.93,(W+w)/2-w*.17);
+ const rise=portrait?Math.min(w*.43,(H-w*2/3)*.33):w*.045;
+ const split=clamp(cursor)*slide;
+ const shift=split*Math.min(w*.098,(W-w)*.27);
+ const top=Math.floor(cursor);
+ const part=cursor-top;
+ for(let i=0;i<prints.length;i++){
+  const el=prints[i],s=el.style;
+  const f=clamp(cursor-i),moving=f>0&&f<1;
+  const left=f===1;
+  const depth=left?top-i-1:i-top-(part>0?1:0);
+  // Only expose the upper papers. The compressed edges represent the rest.
+  el.hidden=(!moving&&depth>3)||(left&&slide===0);
+  if(el.hidden)continue;
+  const lift=Math.sin(f*Math.PI);
+  const x=shift-f*travel*slide;
+  const y=split*rise*.38-f*rise*slide-lift*w*.08;
+  const n=left?top:36-Math.ceil(cursor);
+  const layers=Math.max(0,depth);
+  const angle=(Math.sin(i*17.3)*(.85+layers*.55)-f*7-lift*9)*slide;
+  s.zIndex=moving?100:left?i+1:80-i;
+  s.transform='translate3d('+x+'px,'+(y+layers*w*.006)+'px,0) perspective('+(w*3)+'px) rotateZ('+angle+'deg) rotateY('+(lift*13)+'deg) rotateX('+(-lift*6)+'deg) scale('+(1+.055*lift)+')';
+  const edge=layers===Math.min(n-1,3)&&!moving?Math.max(0,(n-4)*w*.00115):0;
+  s.setProperty('--edge',edge+'px');
+  s.setProperty('--sweep',(-lift*26)+'%');
+  el.classList.toggle('lit',moving||depth===0);
+  s.boxShadow=moving?'0 16px 24px #0009':'0 2px 4px #0007';
+ }
+}
+function turnPrint(direction){
+ if(packing||step!==5)return;
+ current=clamp(current+direction,0,35);
+ update()
+}
+function pack(){
+ if(packing)return;
+ packing=true;
+
+ const steps=[4,3,2,1,0];
+ function next(){
+  step=steps.shift();
+  if(step===3)current=cursor=0;
+  if(!step){packing=false;index=target;pos=index}
+  update();
+  if(packing)setTimeout(next,reduce.matches?25:560)
+ }
+ next()
+}
+
 function showObjects(){
  const group=$('#objects');
  group.hidden=phase<=2.52;
@@ -231,7 +283,8 @@ function showObjects(){
  // Release only once the entire sheet clears the lip. The foreground
  // remains independent of the envelope while zooming and panning.
  const release=clamp((pull-.5)*2);
- const pileW=mix(w0,sheetWidth()*.86,slide);
+ const pileW=mix(w0,Math.min(sheetWidth()*.86,W*.82),slide);
+ stackLayout(pileW,slide);
  const stackY=mix(start+box.w*.033-pull*H*.31,cy-pileW/3,slide);
  place($('#pile'),cx,stackY,pileW,-2*slide,slide>0?1:(box.lip-stackY)/(pileW*2/3),reveal);
  const w=mix(w0,sheetWidth()*zoom,release);
@@ -344,9 +397,9 @@ function render(){
 function wake(){if(draw&&!raf)raf=requestAnimationFrame(frame)}
 function frame(now){
  raf=0;let k=reduce.matches?1:1-Math.exp(-Math.min(34,now-last)/88);last=now;
- if(!drag){pos+=(index-pos)*k;phase+=(step-phase)*k}
- let moving=Math.abs(index-pos)+Math.abs(step-phase)>.001;
- if(!moving&&!drag){pos=index;phase=step}
+ if(!drag){cursor+=(current-cursor)*k;pos+=(index-pos)*k;phase+=(step-phase)*k}
+ let moving=Math.abs(current-cursor)+Math.abs(index-pos)+Math.abs(step-phase)>.001;
+ if(!moving&&!drag){pos=index;phase=step;cursor=current}
  render();showObjects();if(moving&&!drag)wake()
 }
 function update(){
@@ -357,40 +410,52 @@ function update(){
  if(step>=3)enableMotion();else stopMotion();
 
  $('#edit').textContent=names[target]+'　✎';
- $('#prev').disabled=!step&&!index;
- $('#next').hidden=step>0;$('#next').disabled=index===names.length-1;
+ const viewing=step===5;
+ document.body.classList.toggle('stack',viewing);
+ $('#pack').hidden=!viewing;
+ $('#edit').disabled=packing;
+ $('#action').disabled=packing;
+ $('#zoom').disabled=packing;
+ $('#prev').disabled=packing||(viewing?current===0:!step&&!index);
+ $('#prev').setAttribute('aria-label',viewing?'Vorheriger Abzug':'Zurück');
+ $('#next').setAttribute('aria-label',viewing?'Nächster Abzug':'Nächste Tüte');
+ $('#pile').setAttribute('aria-label','Abzug '+(current+1)+' von 36');
+ $('#next').hidden=step>0&&!viewing;$('#next').disabled=viewing?current===35:index===names.length-1;
  $('#action').textContent=[index===target?'Herausziehen':'Weiterblättern','Umdrehen','Lasche öffnen','Kontaktbogen','Zum Stapel','Zum Kontaktbogen'][step];
  $('#hint').textContent=[index===target?'Deine Tüte · Nach oben ziehen':'Nach unten blättern · '+names[index],
- 'Zum Umdrehen seitlich wischen','Die Lasche nach oben ziehen','Kontaktbogen nach oben ziehen',zoom>1?'Verschieben · Doppeltipp für Übersicht':'Doppeltipp zum Zoomen · Hoch zum Stapel','Stapelvorschau · Nach unten zum Bogen'][step];
+ 'Zum Umdrehen seitlich wischen','Die Lasche nach oben ziehen','Kontaktbogen nach oben ziehen',zoom>1?'Verschieben · Doppeltipp für Übersicht':'Doppeltipp zum Zoomen · Hoch zum Stapel',(current+1)+' / 36 · '+(current===35?'Letzter Abzug':'Seitlich blättern')][step];
  wake()
 }
 function move(delta){
+ if(packing)return;
  if(zoom>1){zoomTo(1);return}
  if(step)step=clamp(step+delta,0,5);
  else index=clamp(index+delta,0,names.length-1);
  update()
 }
 function act(){
+ if(packing)return;
  if(step===5){step=4}
  else if(step||index===target)step++;
  else index=(index+1)%names.length;
  update()
 }
-$('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);$('#action').onclick=act;
+$('#pack').onclick=pack;
+$('#prev').onclick=()=>step===5?turnPrint(-1):move(-1);$('#next').onclick=()=>step===5?turnPrint(1):move(1);$('#action').onclick=act;
 $('#edit').disabled=true;
 $('#edit').onclick=()=>{$('#who').value=names[target];dialog.returnValue='';dialog.showModal();$('#who').select()};
 dialog.onclose=()=>{
  if(dialog.returnValue!=='save'||!$('#who').value.trim())return;
  names[target]=$('#who').value.trim();
  draw.forget(fronts[target]);fronts[target]=front(art,target);
- step=index=0;update()
+ step=index=current=cursor=0;update()
 };
 function pair(){
  const [a,b]=[...touches.values()];
  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
 }
 stage.onpointerdown=e=>{
- if(!draw||e.button!==0||touches.size>=2||(drag&&step!==4))return;
+ if(!draw||packing||e.button!==0||touches.size>=2||(drag&&step!==4))return;
  stage.setPointerCapture(e.pointerId);
  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(touches.size===2){
@@ -408,11 +473,16 @@ stage.onpointermove=e=>{
  if(drag?.id!==e.pointerId)return;
  let dx=e.clientX-drag.x,dy=e.clientY-drag.y;
  if(!drag.mode&&Math.hypot(dx,dy)>7){
-  if(step>=3&&zoom===1&&Math.abs(dx)>Math.abs(dy)){drag.mode='shine';return}
-  drag.mode=!step?(index===target&&dy<0?'lift':'browse'):step===1?(Math.abs(dx)>Math.abs(dy)?'flip':'return'):step===4&&zoom>1?'pan':'fold';
+  if(step===5&&Math.abs(dx)>Math.abs(dy)){drag.mode='print';phase=5}
+  else if(step>=3&&zoom===1&&Math.abs(dx)>Math.abs(dy)){drag.mode='shine';return}
+  else drag.mode=!step?(index===target&&dy<0?'lift':'browse'):step===1?(Math.abs(dx)>Math.abs(dy)?'flip':'return'):step===4&&zoom>1?'pan':'fold';
   lastTap=null
  }
  const mode=drag.mode;
+ if(mode==='print'){
+  const distance=Math.min(sheetWidth()*.86,W*.82)*(H>W*1.1?.68:.93);
+  cursor=clamp(current-clamp(dx/distance,-1,1),0,35)
+ }
  if(mode==='browse')pos=clamp(index+clamp(dy/(width*.49),-1,1),0,names.length-1);
  if(mode==='lift')phase=clamp(-dy/(width*.6));
  if(mode==='return')phase=1-clamp(dy/(width*.6));
@@ -430,7 +500,11 @@ function release(e,cancel=false){
  if(drag?.id!==e.pointerId)return;
  const mode=drag.mode;drag=null;
  if(cancel||mode==='pan'||mode==='shine'){wake();return}
+ if(mode==='print'){
+  turnPrint(Math.abs(cursor-current)>.28?Math.sign(cursor-current):0);return
+ }
  if(!mode){
+  if(step===5){turnPrint(e.clientX<W*.3?-1:1);return}
   if(step!==4){act();return}
   const now=performance.now();
   if(lastTap&&now-lastTap.time<340&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<38){
@@ -445,8 +519,9 @@ function release(e,cancel=false){
 stage.onpointerup=e=>release(e);
 stage.onlostpointercapture=stage.onpointercancel=e=>release(e,true);
 window.onkeydown=e=>{
- if(!draw||dialog.open||drag||e.target.tagName==='BUTTON'&&['Enter',' '].includes(e.key))return;
- if(['ArrowLeft','Escape'].includes(e.key))move(-1);
+ if(packing||!draw||dialog.open||drag||e.target.tagName==='BUTTON'&&['Enter',' '].includes(e.key))return;
+ if(step===5&&['ArrowLeft','ArrowRight'].includes(e.key))turnPrint(e.key==='ArrowLeft'?-1:1);
+ else if(['ArrowLeft','Escape'].includes(e.key))move(-1);
  else if(e.key==='ArrowRight'&&!step)move(1);
  else if(['Enter',' ','ArrowUp','ArrowRight','ArrowDown'].includes(e.key))act();
  else return;

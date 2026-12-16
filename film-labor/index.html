@@ -31,7 +31,7 @@ small{display:block;color:#ccc;margin-bottom:18px}
 #print,#pile{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;filter:drop-shadow(0 10px 12px #0008)}
 #print canvas,#pile canvas{width:100%;height:100%;inset:0}
 #pile canvas{box-shadow:0 2px 3px #0007}
-#print:after,#pile:after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 35%,#fff2 44%,#fffc 50%,#fff3 54%,transparent 64%);background-size:220% 100%;background-position:var(--shine,78%) 0;opacity:var(--power,.5);mix-blend-mode:screen;transition:background-position 65ms linear}
+#print:after,.lit:after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 35%,#fff2 44%,#fffc 50%,#fff3 54%,transparent 64%);background-size:220% 100%;background-position:calc(var(--shine,78%) + var(--sweep,0%)) 0;opacity:var(--power,.5);mix-blend-mode:screen;transition:background-position 65ms linear}
 header,footer{z-index:6}
 #gloss,#motion{font-size:14px;padding:0 12px}
 #edit{max-width:42vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -45,11 +45,22 @@ body.reading #hint{grid-column:1/-1}
 #receipt canvas{width:100%;height:auto;position:relative;display:block}
 #sensor{position:fixed;top:max(60px,calc(50px + env(safe-area-inset-top)));z-index:7;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font-size:13px;border-radius:20px;padding:4px 11px;background:#111d}
 @media(max-height:500px){#receipt{bottom:56px;width:210px;left:18%}#sensor{left:10px;transform:none}}
+#pile{isolation:isolate}
+#print{z-index:2}
+.photo{position:absolute;inset:0;transform-origin:50% 65%;background:#272525}
+.photo:before{content:"";position:absolute;top:100%;width:100%;height:var(--edge,0px);background:repeating-linear-gradient(#d5c9b8 0 1px,#73695e 1px 2px);box-shadow:0 4px 12px #0006}
+.photo canvas{display:block}
+#pile canvas{box-shadow:none}
+body.stack #hint{font-variant-numeric:tabular-nums}
+body.stack footer{grid-template-columns:48px auto 48px}
+body.stack #prev,body.stack #next{padding:0;width:46px;font-size:21px}
+#pack{position:fixed;right:16px;bottom:max(116px,calc(env(safe-area-inset-bottom) + 108px));z-index:7;font-size:14px}
+@media(max-height:500px){#pack{bottom:6px;right:5px}}
 </style>
-<main aria-label="Fototüten im Abholfach"><div id="objects" hidden><div id="pile"></div><div id="print" role="img" aria-label="Kontaktbogen mit 36 nummerierten Sommerfotos"></div></div></main>
+<main aria-label="Fototüten im Abholfach"><div id="objects" hidden><div id="pile" role="img" aria-label="Fotoabzüge"></div><div id="print" role="img" aria-label="Kontaktbogen mit 36 nummerierten Sommerfotos"></div></div></main>
 <div id="receipt" role="img" aria-label="Abholausweis 6086 66"></div><div id="sensor" role="status" hidden></div><header><span>FILM-LABOR　/　36</span><button id="motion" hidden>Neigung</button><button id="gloss" hidden>Glanz</button><button id="edit" aria-label="Abholname ändern"></button></header>
-<footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
+<button id="pack" hidden>Einpacken</button><footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
 <button id="prev" aria-label="Zurück" disabled>←</button><button id="action" disabled>Abholung</button><button id="zoom" hidden>Zoom</button><button id="next" aria-label="Nächste Tüte" disabled>→</button></footer>
 <dialog><form method="dialog"><label>Auf welchen Namen?<input required maxlength="26" autocomplete="off" id="who"></label><small>Der Name steht nur auf deiner Tüte und bleibt in diesem Tab.</small><button formnovalidate value="cancel">Abbrechen</button> <button value="save">Übernehmen</button></form></dialog>
-<script src="labor.js?v=4"></script>
+<script src="labor.js?v=5"></script>
 </html>
