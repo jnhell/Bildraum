@@ -168,6 +168,45 @@ body.explore{--dock:62px}
 #action{font-weight:500;padding-inline:22px}
 @media(max-height:500px){#dock #contact{width:54px}}
 @media(prefers-reduced-motion:reduce){#position i{transition:none}}
+#clearEvent{max-width:100%;overflow-wrap:anywhere}
+#filmGrid button{border-radius:0}
+#landing{background:#101010;--inset:clamp(16px,4vw,48px);padding-bottom:calc(104px + var(--bottom))}
+.cover{height:75dvh;min-height:300px;position:relative;display:flex;flex-direction:column;justify-content:end;align-items:start;gap:14px;padding:0 var(--inset) 24px;isolation:isolate}
+#titlePhoto,.cover:after{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;padding:0;z-index:-2}
+.cover:after{content:"";z-index:-1;background:linear-gradient(transparent 38%,#10101077 65%,#101010);pointer-events:none;backdrop-filter:blur(12px);mask-image:linear-gradient(transparent 48%,black 90%)}
+#filmTitle{margin:0;font-size:clamp(30px,7vw,72px);line-height:1.04;letter-spacing:-.035em;text-shadow:0 2px 12px #0009;overflow-wrap:anywhere;pointer-events:none}
+#landing canvas,#sender canvas{position:static;display:block;width:100%;height:auto}
+#titlePhoto canvas{height:100%;object-fit:cover}
+#allPhotos,.invite a,#shareFilm{display:inline-flex;align-items:center;gap:9px;padding:0 18px;min-height:46px;color:#151515;background:#ededed;border-radius:40px;font-weight:600;text-decoration:none}
+#landing section{margin:auto;max-width:1450px;padding-top:clamp(48px,6vw,72px)}
+#landing h2{margin:0 var(--inset) 14px;font-size:clamp(18px,3vw,23px);display:flex;align-items:center;justify-content:space-between;gap:8px}
+#progress{margin:0;font-size:14px;font-weight:400}
+.strip{display:flex;overflow-x:auto;gap:16px;scroll-snap-type:x mandatory;scroll-padding:var(--inset);padding:0 var(--inset) 10px;scrollbar-width:none}
+.strip button{flex:0 0 min(78vw,360px);scroll-snap-align:start;text-align:left;background:none;border:0;padding:0;border-radius:0;align-self:start;white-space:normal;overflow-wrap:anywhere}
+.strip p,.invite p{color:#c6c6c8;line-height:1.45;margin:6px 0 16px;white-space:pre-line}
+.strip strong{display:block;font-size:18px;margin-top:12px}
+.strip svg{fill:#ffd36b;stroke:#ffd36b;width:18px}
+.stackPreview{position:relative;aspect-ratio:1.62;margin:12px 0}
+#landing .stackPreview canvas{position:absolute;inset:0;width:90%;border-radius:10px;box-shadow:0 3px 14px #0009}
+#landing .stackPreview canvas:nth-last-child(2){transform:translateX(6%) rotate(3deg)}
+#landing .stackPreview canvas:nth-last-child(3){transform:translateX(10%) rotate(5deg)}
+#events canvas{border-radius:10px}
+#review{margin:0 var(--inset);text-align:center;background:#1d1d1d;border-radius:16px;overflow:hidden;padding:18px 0}
+#reviewPhoto{display:block;width:min(100%,660px);padding:0;border:0;border-radius:0;margin:auto;overflow:hidden}
+#reviewStars button{padding:0;width:48px;background:none;border:none;margin-top:12px}
+#reviewStars svg{width:26px;height:26px}
+#landing .invite{text-align:center;margin:64px var(--inset) 0;padding:38px 18px 24px;background:linear-gradient(145deg,#292727,#19191a);border-radius:20px;max-width:none}
+#landing .invite h2{justify-content:center;font-size:clamp(24px,5vw,36px)}
+.invite p{max-width:420px;margin:12px auto 22px}
+.invite p:last-child{font-size:14px;margin-bottom:0}
+#sender{width:min(720px,96vw);max-height:92dvh}
+#sender textarea{width:100%;min-height:80px;color:white;background:#292929;font:inherit;padding:12px;border-radius:12px}
+#sender fieldset{margin:16px 0;border:1px solid #fff3;border-radius:14px;min-width:0}
+#sender a{color:white}
+.picker{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:12px 0}
+.picker button{padding:0;border:0;border-radius:0;opacity:.5;position:relative;min-height:32px}
+.picker [aria-pressed=true]{opacity:1;outline:2px solid white}
+@media(max-width:480px){.picker{grid-template-columns:repeat(4,1fr)}}
 </style>
 <main aria-label="Fototüten im Abholfach"><div id="objects" hidden>
 <section id="detail" hidden aria-label="Detailansicht">
@@ -182,12 +221,21 @@ body.explore{--dock:62px}
 <button id="prev" aria-label="Zurück" disabled>←</button><button id="action" disabled>Abholung</button><button id="zoom" hidden>Zoom</button><button id="next" aria-label="Nächste Tüte" disabled>→</button></footer>
 <dialog><form method="dialog"><label>Auf welchen Namen?<input required maxlength="26" autocomplete="off" id="who"></label><small>Der Name steht nur auf deiner Tüte und bleibt in diesem Tab.</small><button formnovalidate value="cancel">Abbrechen</button> <button value="save">Übernehmen</button></form></dialog>
 <dialog id="overview" aria-label="Filmübersicht">
-<div id="gridTools"><section id="gridRatingPanel" aria-label="Sterne filtern">
+<div id="landing" hidden>
+<div class="cover"><button id="titlePhoto" aria-label="Titelbild öffnen"></button><h1 id="filmTitle"></h1><button id="allPhotos">Alle Bilder ansehen</button></div>
+<section><h2>Bewertete Fotos</h2><div class="strip" id="collections"></div></section>
+<section><h2>Entdecken &amp; bewerten <small id="progress"></small></h2><div id="review"></div></section>
+<section id="moments"><h2>Momente aus dem Album</h2><div class="strip" id="events"></div></section>
+<section class="invite"><h2>Deine Fotos in Bildraum</h2><p>Entdecke deine eigenen Alben, vergib Sterne und halte gemeinsame Momente fest.</p><a href="../" target="_blank" rel="noopener noreferrer">Bildraum öffnen &amp; installieren</a><p>Zum Installieren in Bildraum „App installieren“ wählen oder im Browser zum Startbildschirm hinzufügen.</p></section>
+</div>
+
+<div id="gridTools"><button id="clearEvent" hidden></button><section id="gridRatingPanel" aria-label="Sterne filtern">
 <div id="gridRatingPicks" class="tag-chips" role="group" aria-label="Anzahl Sterne"></div></section>
 </div><div id="feed" hidden></div><div id="filmGrid"></div>
 <div id="filmEmpty" hidden><p>Keine Fotos mit dieser Bewertung.</p><button id="showAll">Alle Fotos zeigen</button></div>
 </dialog><nav id="views" hidden aria-label="Ansichten">
 <button id="wallet" aria-label="Zum Kontaktbogen"></button>
+<button id="toLanding" aria-label="Albumübersicht"></button>
 <button id="toGrid" aria-label="Grid"></button>
 <button id="toFeed" aria-label="Snappy Feed"></button>
 <button id="prefs" aria-label="Einstellungen"></button></nav>
@@ -196,5 +244,12 @@ body.explore{--dock:62px}
 <label>Fotoglanz bei Neigung<input id="reflection" type="checkbox"></label>
 <button type="button" id="allowMotion" hidden>Neigung erlauben</button>
 <button>Fertig</button></form></dialog>
-<script src="../ui-components.js"></script><script src="labor.js?v=9.1"></script>
+<dialog id="sender" aria-label="Film gestalten">
+<h2>Dein 36er-Film</h2>
+<p>Gruppiere die 36 Demofotos. Alle mit dem Link können deine Texte lesen.</p>
+<label>Filmtitel<input id="senderTitle" maxlength="70"></label>
+<div id="drafts"></div><button id="addEvent">+ Ereignis</button>
+<p><button id="shareFilm">Filmlink erstellen</button></p><output id="report"></output>
+<div id="result" hidden><input readonly aria-label="Filmlink" id="filmURL"><button id="copyLink">Link kopieren</button> <a id="previewFilm">Vorschau</a></div>
+</dialog><script src="../ui-components.js"></script><script src="labor.js?v=9.2"></script>
 </html>
