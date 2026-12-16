@@ -1,6 +1,9 @@
-#gridToolsRow,#gridFilterRail{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px}
-:is(#gridToolsRow,#gridFilterRail):not(.expanded) :is([data-grid-filter],.grid-filter-reset){display:none}
-#gridToolsRow .filmKey,#gridFilterRail .filmKey{display:inline-flex;gap:7px;align-items:center;justify-content:center;height:42px;padding:0 12px;border-radius:22px;background:#ffffff10;font-size:14px}
+#gridToolsRow,#gridFilterRail{display:flex;flex-wrap:wrap;justify-content:flex-start;column-gap:6px;row-gap:0}
+:is(#gridToolsRow,#gridFilterRail) .filmKey{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;min-width:44px;min-height:44px;padding:0;border-radius:22px;background:#ffffff10}
+:is(#gridToolsRow,#gridFilterRail) .filmKey[aria-expanded=true]{background:#ffffff24}
+.gridFilterChoices{display:flex;flex:0 0 100%;align-items:center;gap:6px;padding-block:2px}
+:is(#gridToolsRow,#gridFilterRail):not(.expanded) .gridFilterChoices{display:none}
+:is(#gridToolsRow,#gridFilterRail):has(.gridFilterChoices .has-filter) .filmKey:first-child::after{content:'';position:absolute;top:8px;right:9px;width:5px;height:5px;background:#ffd36b;border-radius:50%}
 .filmKey svg,#roll svg,#studio svg{height:21px;width:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .filmKey[aria-pressed=true],body.picking .filmStart{background:white!important;color:#141415}
 body.picking #navigation,body.picking #gridBackTop{display:none!important}

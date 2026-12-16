@@ -146,21 +146,28 @@
   if(!enabled())return;
   let skip=false;try{skip=localStorage.getItem('staging8:filmIntro')==='off'}catch{}
   if(book().films.length||skip){manager();return}
-  sheet('36 Bilder. Ein persönlicher Film.');
-  make('p',studio,'Lege für jede Person einen eigenen Film an. Wähle 36 Fotos und gestalte die Fototüte. Die Vorschau bleibt lokal.');
+  sheet('Dein persönlicher Film');
+  make('p',studio,'Lege für jede Person einen eigenen Film an. Wähle 1 bis 36 Fotos und gestalte die Fototüte. Die Vorschau bleibt lokal.');
   const label=make('label',studio),check=make('input',label);check.type='checkbox';label.append(' Nicht mehr anzeigen');
   button(studio,'Film zusammenstellen',()=>{if(check.checked)try{localStorage.setItem('staging8:filmIntro','off')}catch{}create()}).className='primary'
  }
  for(const bar of [$('gridFilterRail'),$('gridToolsRow')]){
-  const toggle=button(bar,'',()=>{});toggle.innerHTML=icon('M3 6h18M6 12h12m-9 6h6')+'Filter';toggle.className='filmKey';
-  const launch=button(bar,'',enter);launch.className='filmKey filmStart';launch.innerHTML=filmIcon+'36er-Film';
+  const toggle=button(bar,'',()=>{});toggle.innerHTML=icon('M3 6h18M6 12h12m-9 6h6');toggle.className='filmKey grid-filter-icon';
+  toggle.setAttribute('aria-label',toggle.title='Filter');
+  const launch=button(bar,'',enter);launch.className='filmKey filmStart';launch.innerHTML=filmIcon;
+  launch.setAttribute('aria-label',launch.title='36er-Film');
+  const choices=make('div',bar);
+  choices.id=bar.id+'Choices';choices.className='gridFilterChoices';
+  choices.setAttribute('role','group');choices.setAttribute('aria-label','Bildfilter');
+  toggle.setAttribute('aria-controls',choices.id);
+  choices.append(...bar.querySelectorAll('[data-grid-filter]:not([data-grid-filter="sort"])'));
   bar.prepend(toggle,launch);
   let timer,held=false;
   function expand(on){
    for(const row of [$('gridFilterRail'),$('gridToolsRow')]){
     row.classList.toggle('expanded',on);row.querySelector('.filmKey').setAttribute('aria-expanded',String(on))
    }
-   if(!on){gridFilterPanel='';setGridTagPopup(false);updateGridTools()}
+   if(!on||gridFilterPanel==='sort'){gridFilterPanel='';setGridTagPopup(false);updateGridTools()}
   }
   toggle.onpointerdown=()=>{held=false;timer=setTimeout(()=>{held=true;expand(true)},430)};
   toggle.onpointerup=toggle.onpointercancel=toggle.onpointerleave=()=>clearTimeout(timer);
@@ -199,7 +206,7 @@
  }
  function paint(){
   save();$('filmActive').textContent=filmName(draft);paintTiles();const scroll=strip.scrollLeft;strip.replaceChildren();
-  $('rollCount').textContent=selected().length+' / 36';next.disabled=selected().length!==36;
+  $('rollCount').textContent=selected().length+' / 36';next.disabled=!selected().length;
   hint.textContent=selected().length?'Bild antippen oder ziehen, um die Reihenfolge zu ändern.':'Tippe im Grid auf deine Fotos.';
   selected().forEach((p,i)=>{
    const b=button(strip,'',()=>{if(!muted)reorder(i)});thumb(b,p);make('span',b,i+1);b.setAttribute('aria-label','Bild '+(i+1)+' bearbeiten');b.draggable=true;
@@ -265,7 +272,7 @@
   });refresh()
  }
  function design(){
-  if(selected().length!==36)return;
+  if(!selected().length)return;
   sheet('Film gestalten');studio.dataset.design=draft.id;
   const personal=section('Fototüte & Nachricht',true);
   const name=field(personal,'Name auf der Fototüte',draft,'name',26);
@@ -315,7 +322,7 @@
   const cancelled=()=>request!==token||!studio.open||draft.epoch!==selectionEpoch;
   for(const [i,p] of pics.entries()){
    if(cancelled())return;
-   status.textContent='Vorschau wird vorbereitet · '+(i+1)+' / 36';
+   status.textContent='Vorschau wird vorbereitet · '+(i+1)+' / '+pics.length;
    const image=new Image();
    try{
     image.src=await resolveScreen(p)||p.url;await image.decode()
@@ -332,9 +339,9 @@
    images.push(blob)
   }
   if(cancelled())return;
-  status.textContent='Lokale Vorschau · 36 Bilder';
+  status.textContent='Lokale Vorschau · '+pics.length+(pics.length===1?' Bild':' Bilder');
   const frame=make('iframe',screen);frame.title='Empfängervorschau';
-  frame.src='./preview81.html?v=813';
+  frame.src='./preview81.html?v=814';
   frame.onload=()=>frame.contentWindow?.postMessage({kind:'film81',data,images},location.origin);
   screen.showModal()
  }

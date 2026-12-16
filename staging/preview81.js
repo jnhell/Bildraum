@@ -1,8 +1,11 @@
 'use strict';
 window.addEventListener('message',function receive(event){
- if(event.origin!==location.origin||event.source!==parent||parent===window||event.data?.kind!=='film81'||event.data.images?.length!==36)return;
+ if(event.origin!==location.origin||event.source!==parent||parent===window||event.data?.kind!=='film81'||!Array.isArray(event.data.images)||!event.data.images.length||event.data.images.length>36)return;
  window.removeEventListener('message',receive);
  const film=event.data.data,photos81=event.data.images;
+ const count81=photos81.length,last81=count81-1;
+ document.querySelector('header span').textContent='FILM-LABOR　/　'+count81;
+ document.querySelector('#print').setAttribute('aria-label','Kontaktbogen mit '+count81+(count81===1?' Foto':' Fotos'));
  const store81=new Map(),session81={getItem:k=>store81.get(k)??null,setItem:(k,v)=>store81.set(k,v)};
 
 const $=s=>document.querySelector(s), stage=$('main');
@@ -183,21 +186,25 @@ async function buildPrint(img,source){
  c.drawImage(img,68,1364,367,90,1920,24,425,100);
  c.fillStyle='#1e1a1b';c.font='54px monospace';c.fillText(numbers[target],1610,92);
  c.textAlign='center';c.font='bold 27px sans-serif';
+ const cols=Math.ceil(Math.sqrt(count81)),rows=Math.ceil(count81/cols);
+ const cellW=2316/cols,cellH=1374/rows;
  for(const [i,blob] of photos81.entries()){
-  const x=48+(i%6)*386,y=148+Math.floor(i/6)*229;
+  const row=Math.floor(i/cols),inRow=Math.min(cols,count81-row*cols);
+  const x=42+(i%cols+(cols-inRow)/2)*cellW,y=148+row*cellH;
+  const wMax=cellW-12,hMax=cellH-41;
   const url=URL.createObjectURL(blob);
   try{
    const photo=await image(url),holder=document.createElement('div'),tile=document.createElement('canvas');
-   const w=photo.naturalWidth,h=photo.naturalHeight,scale=Math.min(374/w,188/h);
-   c.drawImage(photo,x+(374-w*scale)/2,y+(188-h*scale)/2,w*scale,h*scale);
-   c.fillText(String(i+1).padStart(2,'0'),x+187,y+217);
+   const w=photo.naturalWidth,h=photo.naturalHeight,scale=Math.min(wMax/w,hMax/h);
+   c.drawImage(photo,x+(cellW-w*scale)/2,y+(hMax-h*scale)/2,w*scale,h*scale);
+   c.fillText(String(i+1).padStart(2,'0'),x+cellW/2,y+hMax+29);
    holder.className='photo';tile.width=w;tile.height=h;tile.getContext('2d').drawImage(photo,0,0);
    holder.append(tile);prints.push(holder);$('#pile').append(holder)
   }finally{URL.revokeObjectURL(url)}
  }
  c.translate(2400,1600);c.rotate(Math.PI);
  c.drawImage(source,115,74,399,67,60,14,310,52);
- c.font='30px monospace';c.fillText('B 274    /    36',2090,50);
+ c.font='30px monospace';c.fillText('B 274    /    '+count81,2090,50);
  $('#print').append(sheet)
 }
 let zoom=1,panX=0,panY=0,lastTap=null,pinch=null,gloss=true,tilted=false,origin=null;
@@ -233,10 +240,10 @@ const prints=[];
 let current=0,cursor=0,packing=false;
 // The demo film has its own local rating store, separate from album metadata.
 const ratingsKey='film-labor.sommer98.sterne.v1';
-const votes=Array(36).fill(0);
+const votes=Array(count81).fill(0);
 try{
  const saved=JSON.parse(session81.getItem(ratingsKey));
- if(Array.isArray(saved))saved.slice(0,36).forEach((n,i)=>{if(Number.isInteger(n)&&n>=0&&n<=5)votes[i]=n})
+ if(Array.isArray(saved))saved.slice(0,count81).forEach((n,i)=>{if(Number.isInteger(n)&&n>=0&&n<=5)votes[i]=n})
 }catch{}
 const starIcon=controlIcon('<path d="M12 2.4 15 8.6l6.9 1-5 4.8 1.2 6.8-6.1-3.25-6.1 3.25 1.2-6.8-5-4.8 6.9-1Z"/>');
 $('#prev').innerHTML=controlIcon('<path d="m15 6-6 6 6 6"/>');
@@ -282,7 +289,7 @@ function renderDetail(slide){
  const middle=Math.round(cursor);
  for(let i=middle-1;i<=middle+1;i++){
   const item=frames[(i+3)%3];
-  item.hidden=i<0||i>35;
+  item.hidden=i<0||i>last81;
   item.style.display=item.hidden?'none':'grid';
   if(item.hidden)continue;
   if(item.frame!==i){
@@ -319,7 +326,7 @@ function stackLayout(w,slide){
   const lift=Math.sin(f*Math.PI);
   const x=shift-f*travel*slide;
   const y=split*rise*.38-f*rise*slide-lift*w*.08;
-  const n=left?top:36-Math.ceil(cursor);
+  const n=left?top:count81-Math.ceil(cursor);
   const layers=Math.max(0,depth);
   const angle=(Math.sin(i*17.3)*(.85+layers*.55)-f*7-lift*9)*slide;
   s.zIndex=moving?100:left?i+1:80-i;
@@ -331,7 +338,7 @@ function stackLayout(w,slide){
   s.boxShadow=moving?'0 16px 24px #0009':'0 2px 4px #0007';
  }
 }
-// End-of-film overview. The grid filters the 36 original frame numbers.
+// End-of-film overview. The grid filters the original frame numbers.
 const overview=$('#overview'),grid=$('#filmGrid');
 const views=$('#views'),feed=$('#feed'),preferences=$('#preferences');
 let threshold=null,gridVisited=false,gridScroll=0,mode='Detail',lastScroll=0;
@@ -383,7 +390,7 @@ function renderCollections(){
  }
  $('#albumRatedSection').hidden=!list.children.length;
  list.scrollLeft=left;
- $('#albumReviewCount').textContent=votes.filter(Boolean).length+' von 36 bewertet'
+ $('#albumReviewCount').textContent=votes.filter(Boolean).length+' von '+count81+' bewertet'
 }
 function renderReview(){
  const pending=allFrames.filter(i=>!votes[i]);
@@ -395,7 +402,7 @@ function renderReview(){
 }
 function renderFilmMockup(){
  const display=$('#phoneGrid');if(display.children.length)return;
- for(const i of [3,12,16,2,9,10,19,25,29,30,7,23])display.append(photoCanvas(i,150));
+ for(const i of [...new Set([3,12,16,2,9,10,19,25,29,30,7,23,...allFrames])].filter(i=>i<count81).slice(0,12))display.append(photoCanvas(i,150));
  for(const id of ['toLanding','toGrid','toFeed','prefs'])$('#phoneBar').append($('#'+id+' svg').cloneNode(true))
 }
 function celebrateAlbumRound(card){
@@ -747,9 +754,9 @@ $('#allowMotion').onclick=async()=>{await $('#motion').onclick();syncPrefs()};
 preferences.onclick=e=>{if(e.target===preferences)preferences.close()};
 function turnPrint(direction){
  if(packing||step!==5)return;
- if(current===35&&direction>0){landingY=0;openOverview();return}
+ if(current===last81&&direction>0){landingY=0;openOverview();return}
  const before=current;
- current=clamp(current+direction,0,35);
+ current=clamp(current+direction,0,last81);
  if(current!==before)focusPhoto(true);
  update()
 }
@@ -933,7 +940,7 @@ function update(){
  if(!step&&gridVisited){landingY=0;eventFilter=null;gridVisited=false;threshold=null;gridScroll=0}
  if(viewing){
   const output=$('#number'),old=parseInt(output.textContent,10)-1;
-  output.textContent=(current+1)+' / 36';
+  output.textContent=(current+1)+' / '+count81;
   const offsets=[-2,-1,1,2];
   document.querySelectorAll('#position i').forEach((dot,j)=>{
    const n=current+offsets[j],absent=n<0||n>=votes.length;
@@ -948,11 +955,11 @@ function update(){
  $('#prev').disabled=packing||(viewing?current===0:!step&&!index);
  $('#prev').setAttribute('aria-label',viewing?'Vorheriger Abzug':step===3?'Einpacken':'Zurück');
  $('#next').setAttribute('aria-label',viewing?'Nächster Abzug':'Nächste Tüte');
- $('#pile').setAttribute('aria-label','Abzug '+(current+1)+' von 36');
- $('#next').hidden=step>0&&!viewing;$('#next').disabled=viewing?current===35:index===names.length-1;
+ $('#pile').setAttribute('aria-label','Abzug '+(current+1)+' von '+count81);
+ $('#next').hidden=step>0&&!viewing;$('#next').disabled=viewing?current===last81:index===names.length-1;
  $('#action').textContent=[index===target?'Herausziehen':'Weiterblättern','Umdrehen','Lasche öffnen','Kontaktbogen','Fotos ansehen','Zum Kontaktbogen'][step];
  $('#hint').textContent=[index===target?'Deine Tüte · Nach oben ziehen':'Nach unten blättern · '+names[index],
- 'Zum Umdrehen seitlich wischen','Die Lasche nach oben ziehen','Kontaktbogen nach oben ziehen',zoom>1?'Verschieben · Doppeltipp für Übersicht':'Doppeltipp zum Zoomen · Hoch zu den Fotos',(current+1)+' / 36 · '+(current===35?'Letzter Abzug':'Seitlich blättern')][step];
+ 'Zum Umdrehen seitlich wischen','Die Lasche nach oben ziehen','Kontaktbogen nach oben ziehen',zoom>1?'Verschieben · Doppeltipp für Übersicht':'Doppeltipp zum Zoomen · Hoch zu den Fotos',(current+1)+' / '+count81+' · '+(current===last81?'Letzter Abzug':'Seitlich blättern')][step];
  wake()
 }
 function move(delta){
@@ -1013,8 +1020,8 @@ stage.onpointermove=e=>{
  if(mode==='print'){
   const distance=W*.95;
   if(Math.abs(dx)>menuScrollDistance)focusPhoto(true);
-  drag.finish=current===35&&dx < -Math.min(96,distance*.19);
-  cursor=clamp(current-clamp(dx/distance,-1,1),0,35)
+  drag.finish=current===last81&&dx < -Math.min(96,distance*.19);
+  cursor=clamp(current-clamp(dx/distance,-1,1),0,last81)
  }
  if(mode==='browse')pos=clamp(index+clamp(dy/(width*.49),-1,1),0,names.length-1);
  if(mode==='lift')phase=clamp(-dy/(width*.6));
