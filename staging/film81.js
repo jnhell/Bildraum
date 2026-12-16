@@ -334,7 +334,7 @@
   if(cancelled())return;
   status.textContent='Lokale Vorschau · 36 Bilder';
   const frame=make('iframe',screen);frame.title='Empfängervorschau';
-  frame.src='./preview81.html';
+  frame.src='./preview81.html?v=813';
   frame.onload=()=>frame.contentWindow?.postMessage({kind:'film81',data,images},location.origin);
   screen.showModal()
  }

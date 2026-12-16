@@ -136,13 +136,13 @@ body.explore{--dock:62px}
 .away #views button,.away #gridTools button{pointer-events:none}
 #filmGrid{display:block;position:relative;padding:0;margin:var(--photo-gap) env(safe-area-inset-right,0px) calc(76px + var(--bottom)) env(safe-area-inset-left,0px)}
 #filmGrid button{position:absolute;background:transparent;border-radius:var(--radius-image)}
-#overview.snapping{scroll-snap-type:y mandatory}
-#feed{--photo-height:min(76dvh,66.6667vw,600px);width:min(100%,900px);margin:auto;padding:calc((100dvh - var(--photo-height))/2) 0;display:grid;gap:var(--photo-gap,3px)}
-#feed button{display:grid;place-items:center;position:relative;scroll-snap-align:center;scroll-snap-stop:always;height:var(--photo-height);border:0;border-radius:0;background:transparent;padding:0;container-type:size;isolation:isolate;filter:brightness(calc(1 - var(--feed-shade,.54))) saturate(calc(1 - var(--feed-shade,.54)*.45))}
-#feed .negative{width:min(100cqw,150cqh)}
-
-#feed .negative canvas{display:block}
-#feed .score{bottom:12px;right:12px}
+#overview.snapping{scroll-snap-type:y mandatory;background:#000;overflow-anchor:none}
+#feed{display:flex;flex-direction:column;gap:var(--photo-gap,3px);padding:var(--first-space,0px) calc(var(--photo-gap,3px)/3) var(--last-space,0px)}
+#feed button{display:block;position:relative;width:100%;flex:none;min-height:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#151515;scroll-snap-align:center;scroll-snap-stop:normal}
+#feed button:active{transform:none}
+#feed canvas{display:block;width:100%;height:100%;inset:0}
+#feed button::after{content:'';position:absolute;inset:0;background:#000;opacity:var(--feed-shade,.54);pointer-events:none}
+#feed .score{display:none!important}
 #rail .halo .light{filter:blur(30px) brightness(var(--ambient-brightness)) saturate(var(--ambient-saturation))}
 #preferences label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px}
 #preferences input{width:22px;min-height:22px;margin:0;accent-color:white}
@@ -287,7 +287,7 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
  body.stack.explore #views{transition:transform var(--menu-motion)}
 }
 #pile canvas{object-fit:cover}
-#rail .negative,#feed .negative{aspect-ratio:var(--ratio);width:min(100cqw,calc(100cqh * var(--ratio)))}
+#rail .negative{aspect-ratio:var(--ratio);width:min(100cqw,calc(100cqh * var(--ratio)))}
 #landing #message81{margin:18px var(--inset) 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:19px}
 #phoneGrid canvas{aspect-ratio:1.5;object-fit:cover}
 </style>
@@ -374,5 +374,5 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 <div id="drafts"></div><button id="addEvent">+ Ereignis</button>
 <p><button id="shareFilm">Filmlink erstellen</button></p><output id="report"></output>
 <div id="result" hidden><input readonly aria-label="Filmlink" id="filmURL"><button id="copyLink">Link kopieren</button> <a id="previewFilm">Vorschau</a></div>
-</dialog><script src="../ui-components.js"></script><script src="preview81.js"></script>
+</dialog><script src="../ui-components.js"></script><script src="preview81.js?v=813"></script>
 </html>
