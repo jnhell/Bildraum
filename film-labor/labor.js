@@ -331,14 +331,12 @@ const views=$('#views'),feed=$('#feed'),preferences=$('#preferences');
 let threshold=null,gridVisited=false,gridScroll=0,mode='Detail',lastScroll=0;
 $('#toGrid').innerHTML=controlIcon('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>');
 $('#toFeed').innerHTML=controlIcon('<rect x="5" y="3" width="14" height="7" rx="1"/><rect x="5" y="14" width="14" height="7" rx="1"/>');
-$('#toDetail').innerHTML=controlIcon('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/>');
 $('#prefs').innerHTML=controlIcon('<path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>');
 function navigation(next){
  mode=next;
  views.hidden=!gridVisited||step!==5;
  document.body.classList.toggle('explore',!views.hidden);
- $('#wallet').hidden=mode!=='Detail';
- for(const key of ['Grid','Feed','Detail'])$('#to'+key).setAttribute('aria-current',String(mode===key));
+ for(const key of ['Grid','Feed'])$('#to'+key).setAttribute('aria-current',String(mode===key));
  overview.classList.remove('away');
  const parent=overview.open?overview:document.body;
  if(views.parentNode!==parent)parent.append(views)
@@ -358,7 +356,7 @@ function buildTiles(container){
    picture.classList.remove('lit');
    tile.append(picture)
   }else{
-   const thumb=document.createElement('canvas');thumb.width=300;thumb.height=200;tile.append(thumb)
+   const thumb=document.createElement('canvas');thumb.width=photo.firstElementChild.width;thumb.height=photo.firstElementChild.height;tile.append(thumb)
   }
   for(const canvas of tile.querySelectorAll('canvas'))canvas.getContext('2d').drawImage(photo.firstElementChild,0,0,canvas.width,canvas.height);
   badge.className='score';tile.append(badge);
@@ -381,6 +379,7 @@ function filterGrid(reset=true){
  }
  for(const b of $('#gridRatingPicks').children)b.setAttribute('aria-pressed',String(Number(b.dataset.value)===threshold));
  $('#filmEmpty').hidden=count>0;
+ if(mode==='Grid')layoutFilm();
  if(reset){overview.scrollTop=lastScroll=gridScroll=0;overview.classList.remove('away')}
 }
 function openOverview(next='Grid'){
@@ -393,7 +392,10 @@ function openOverview(next='Grid'){
  overview.classList.toggle('snapping',snapping);
  if(!overview.open)overview.showModal();
  navigation(next);filterGrid(false);
- overview.scrollTop=snapping?current*(feed.children[1].offsetTop-feed.children[0].offsetTop):gridScroll;
+ if(snapping){
+  overview.scrollTop+=center(feed.children[current])-overview.clientHeight/2;
+  focusFeed()
+ }else overview.scrollTop=gridScroll;
  lastScroll=overview.scrollTop;
  overview.focus({preventScroll:true})
 }
@@ -407,19 +409,61 @@ for(let n=0;n<=5;n++){
 $('#showAll').onclick=()=>{threshold=null;filterGrid()};
 $('#toGrid').onclick=()=>openOverview();
 $('#toFeed').onclick=()=>openOverview('Feed');
-$('#toDetail').onclick=()=>detail(current);
 overview.oncancel=e=>{e.preventDefault();detail(current)};
-overview.onscroll=()=>{
- if(!overview.open)return;
- const y=Math.max(0,overview.scrollTop);
- if(mode==='Feed')current=cursor=clamp(Math.round(y/(feed.children[1].offsetTop-feed.children[0].offsetTop)),0,35);
- if(y<5||y>=overview.scrollHeight-overview.clientHeight-2||Math.abs(y-lastScroll)>7){
-  overview.classList.toggle('away',y>4&&y>lastScroll&&y<overview.scrollHeight-overview.clientHeight-2);
-  lastScroll=y
+// Use the shortest column while keeping film order in the DOM.
+function layoutFilm(){
+ const gap=6,width=(grid.clientWidth-gap)/2,heights=[0,0];
+ for(const tile of grid.children){
+  if(tile.hidden)continue;
+  const col=heights[0]<=heights[1]?0:1,photo=tile.firstElementChild;
+  const height=width*photo.height/photo.width;
+  Object.assign(tile.style,{width:width+'px',height:height+'px',left:col*(width+gap)+'px',top:heights[col]+'px'});
+  heights[col]+=height+gap
  }
+ grid.style.height=Math.max(0,...heights.map(y=>y-gap))+'px'
+}
+const menuScrollDistance=36,feedDim=.54;
+let scrollFrame=0,litFrames=[];
+function center(tile){
+ const box=tile.getBoundingClientRect();
+ return (box.top+box.bottom)/2
+}
+function focusFeed(){
+ const tiles=feed.children,mid=overview.clientHeight/2;
+ const stride=center(tiles[1])-center(tiles[0]);
+ if(stride<=0)return;
+ const position=clamp((mid-center(tiles[0]))/stride,0,tiles.length-1);
+ const first=Math.floor(position),progress=position-first;
+ const next=[tiles[first],tiles[first+1]].filter(Boolean);
+ for(const tile of litFrames)if(!next.includes(tile))tile.style.removeProperty('--feed-shade');
+ next[0].style.setProperty('--feed-shade',feedDim*progress);
+ if(next[1])next[1].style.setProperty('--feed-shade',feedDim*(1-progress));
+ litFrames=next;
+ if(Math.abs(position-current)*stride>stride/2+18)current=cursor=Math.round(position)
+}
+function scrollFilm(){
+ scrollFrame=0;
+ if(!overview.open)return;
+ if(mode==='Feed')focusFeed();
+ const y=clamp(overview.scrollTop,0,overview.scrollHeight-overview.clientHeight);
+ const visible=!overview.classList.contains('away');
+ if(y<=8){overview.classList.remove('away');lastScroll=y;return}
+ lastScroll=visible?Math.min(lastScroll,y):Math.max(lastScroll,y);
+ if(Math.abs(y-lastScroll)>=menuScrollDistance){
+  overview.classList.toggle('away',visible);lastScroll=y
+ }
+}
+overview.onscroll=()=>{if(!scrollFrame)scrollFrame=requestAnimationFrame(scrollFilm)};
+overview.onfocusin=e=>{
+ if(e.target.matches(':focus-visible')){overview.classList.remove('away');lastScroll=overview.scrollTop}
 };
-overview.onfocusin=e=>{if(e.target.matches(':focus-visible'))overview.classList.remove('away')};
-$('#wallet').onclick=act;
+$('#wallet').onclick=()=>{
+ if(overview.open){
+  if(mode==='Grid')gridScroll=overview.scrollTop;
+  overview.close()
+ }
+ act()
+};
 try{$('#ambient').checked=localStorage.getItem('film-labor.licht')!=='aus'}catch{}
 function light(){document.body.classList.toggle('noLight',!$('#ambient').checked)}
 light();
@@ -748,7 +792,11 @@ window.onkeydown=e=>{
  else return;
  e.preventDefault()
 };
-window.onresize=resize;
+window.onresize=()=>{resize();if(overview.open)requestAnimationFrame(()=>{
+ if(!overview.open)return;
+ if(mode==='Grid')layoutFilm();else focusFeed();
+ lastScroll=overview.scrollTop
+})};
 page.addEventListener('webglcontextrestored',()=>{draw=renderer();wake()});
 Promise.all([image('auftrag.jpg'),image('indexprint.jpg'),document.fonts.load('102px Hand').catch(()=>{})]).then(([img,print])=>{
  receipt(img);buildPrint(img,print);art=img;fronts=names.map((_,i)=>front(img,i));back=reverse(img,print);flaps=[lid(img,false),lid(img,true)];

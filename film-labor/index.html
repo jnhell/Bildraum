@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-theme="photo">
+<link rel="stylesheet" href="../design.css">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#09090b">
@@ -60,7 +61,7 @@ body.stack #prev,body.stack #next{padding:0;width:46px;font-size:21px}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 #prev,#next{padding:0;width:44px}
 #edit svg{width:17px;margin-left:9px}
-#detail{position:absolute;inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(var(--dock) + var(--bottom)) max(8px,env(safe-area-inset-left));overflow:hidden;background:#1d1d1d;border-radius:14px;isolation:isolate;z-index:3}
+#detail{position:absolute;inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(var(--dock) + var(--bottom)) max(8px,env(safe-area-inset-left));overflow:visible;background:transparent;border-radius:0;isolation:isolate;z-index:3}
 #detail[hidden],#dock[hidden],body.stack footer,body.stack header,body.stack #sensor{display:none}
 #position,#stars{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;z-index:2}
 #position{top:12px;gap:7px}
@@ -102,13 +103,11 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 #gridRatingPicks button{display:flex;gap:3px;align-items:center;padding:3px 9px;min-height:36px;font-size:14px;border:0;background:#ffffff17}
 #gridRatingPicks button[aria-pressed=true]{background:#fafafa;color:#161616}
 #gridRatingPicks svg,.score svg{width:14px;height:14px;fill:currentColor}
-#filmGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,31%),1fr));gap:3px;padding:3px max(3px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(3px,env(safe-area-inset-left))}
 #filmGrid button{position:relative;min-height:0;padding:0;border:0;border-radius:0;overflow:hidden;aspect-ratio:3/2}
 #filmGrid canvas{inset:0;width:100%;height:100%}
 .score{position:absolute;right:4px;bottom:4px;border-radius:14px;background:#09090bd4;padding:2px 6px;display:flex;align-items:center;gap:3px;font-size:13px;color:#ffd36b}
 #filmEmpty{text-align:center;padding:32px 10px}
 #filmGrid button:focus-visible{outline:2px solid white;outline-offset:-3px}
-@media(min-width:740px){#filmGrid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}
 @media(max-width:740px){#gridRatingPicks{width:100%}#gridRatingPicks button{padding-inline:6px;flex:auto;justify-content:center}}
 @media(max-width:400px){#dock{gap:10px}#contact{max-height:70px}#pack{max-height:72px}}
 .exposure{container-type:normal}
@@ -120,29 +119,33 @@ body.noLight .halo{display:none}
 #detail #rail{mask-image:linear-gradient(transparent,black 46px,black calc(100% - 54px),transparent);inset:0;padding:48px 0 56px}
 #rail .exposure{inset:48px 0 56px}
 #overview{overflow-y:auto;scroll-padding:0}
-#gridTools,#views{transition:transform .23s ease,opacity .2s}
-#gridTools{padding-bottom:0}
+#overview{background:var(--backdrop)}
+#gridTools,#views{background:var(--glass-dark);backdrop-filter:blur(12px);transition:transform var(--menu-motion)}
+#gridTools{padding-top:env(safe-area-inset-top,0px)}
 #gridRatingPicks{margin:auto;justify-content:center}
 #gridRatingPanel{padding-inline:0}
-#gridRatingPicks button{min-height:42px}
-#filmGrid{padding-bottom:calc(100px + var(--bottom))}
-#views{position:fixed;z-index:12;left:50%;bottom:calc(12px + var(--bottom));transform:translateX(-50%);display:flex;padding:5px;border-radius:36px;background:#1f2023e6;backdrop-filter:blur(22px);box-shadow:0 6px 26px #0006,inset 0 0 0 1px #fff1}
-#views button{width:clamp(48px,15vw,64px);height:48px;padding:0;border:none;background:none;display:grid;place-items:center}
-#views [aria-current=true]{background:#fafafa;color:#151518}
-#views #wallet{position:absolute;right:calc(100% + 6px);bottom:-12px;width:clamp(44px,13vw,68px);height:66px}
-#wallet canvas{width:70%;transform:rotate(-14deg);bottom:-7px;left:0;box-shadow:0 2px 6px #0009}
-#wallet canvas+canvas{width:100%;bottom:9px;left:2px;transform:rotate(12deg)}
-#views[hidden],#views #wallet[hidden],body.explore #dock,#gridTools[hidden],#feed[hidden]{display:none}
-body.explore{--dock:78px}
-.away #views{transform:translate(-50%,150%);opacity:0;pointer-events:none}
-.away #gridTools{transform:translateY(-105%);opacity:0;pointer-events:none}
+#gridRatingPicks button{min-height:var(--touch-size)}
+#views{position:fixed;inset:auto 0 0;z-index:12;display:flex;align-items:center;justify-content:center;padding:6px max(8px,env(safe-area-inset-right)) calc(6px + var(--bottom)) max(8px,env(safe-area-inset-left));border-top:1px solid var(--glass-edge);gap:clamp(6px,4vw,36px)}
+#views button{width:clamp(48px,15vw,64px);height:48px;padding:0;border:none;background:none;display:grid;place-items:center;color:var(--ui-muted)}
+#views [aria-current=true]{background:#ffffff21;color:white}
+#views #wallet{position:relative;width:52px;height:48px}
+#wallet canvas{width:55%;transform:rotate(-14deg);bottom:3px;left:2px;box-shadow:0 2px 6px #0009}
+#wallet canvas+canvas{width:90%;bottom:5px;left:5px;transform:rotate(10deg)}
+#views[hidden],body.explore #dock,#gridTools[hidden],#feed[hidden]{display:none}
+body.explore{--dock:62px}
+.away #views{transform:translateY(105%);pointer-events:none}
+.away #gridTools{transform:translateY(-105%);pointer-events:none}
 .away #views button,.away #gridTools button{pointer-events:none}
+#filmGrid{display:block;position:relative;padding:0;margin:6px max(6px,env(safe-area-inset-right)) calc(76px + var(--bottom)) max(6px,env(safe-area-inset-left))}
+#filmGrid button{position:absolute;background:transparent;border-radius:var(--radius-image)}
 #overview.snapping{scroll-snap-type:y mandatory}
-#feed{width:min(100%,900px);margin:auto;padding:14dvh 8px;display:grid;gap:4dvh}
-#feed button{display:grid;place-items:center;position:relative;scroll-snap-align:center;scroll-snap-stop:always;height:72dvh;border:0;border-radius:16px;background:#1d1d1d;overflow:hidden;padding:0;container-type:size;isolation:isolate}
-#feed .negative{width:min(100cqw,126cqh)}
+#feed{--photo-height:min(76dvh,66.6667vw,600px);width:min(100%,900px);margin:auto;padding:calc((100dvh - var(--photo-height))/2) 0;display:grid;gap:clamp(16px,3dvh,36px)}
+#feed button{display:grid;place-items:center;position:relative;scroll-snap-align:center;scroll-snap-stop:always;height:var(--photo-height);border:0;border-radius:0;background:transparent;padding:0;container-type:size;isolation:isolate;filter:brightness(calc(1 - var(--feed-shade,.54))) saturate(calc(1 - var(--feed-shade,.54)*.45))}
+#feed .negative{width:min(100cqw,150cqh)}
+#feed .halo{z-index:-1}
 #feed .negative canvas{display:block}
 #feed .score{bottom:12px;right:12px}
+#rail .halo .light,#feed .halo .light{filter:blur(30px) brightness(var(--ambient-brightness)) saturate(var(--ambient-saturation))}
 #preferences label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px}
 #preferences input{width:22px;min-height:22px;margin:0;accent-color:white}
 #preferences h2{margin:0 0 12px;font-size:21px}
@@ -155,7 +158,7 @@ body.explore{--dock:78px}
 #detail{background:transparent;overflow:visible;mask:none;inset-inline:0;border-radius:0}
 #detail #rail{mask:none}
 #rail .halo{inset:-110px -64px;mask-image:linear-gradient(transparent,black 104px,black calc(100% - 104px),transparent)}
-#rail .halo .light{inset:86px 48px;width:calc(100% - 96px);height:calc(100% - 172px);filter:blur(30px) brightness(.46) saturate(1.12)}
+#rail .halo .light{inset:86px 48px;width:calc(100% - 96px);height:calc(100% - 172px);filter:blur(30px) brightness(var(--ambient-brightness)) saturate(var(--ambient-saturation))}
 #position i{transition:opacity .2s,transform .25s}
 #position i.absent{opacity:0;transform:scale(.3)}
 #dock #contact{width:clamp(72px,12dvh,116px);height:78%;isolation:isolate}
@@ -187,12 +190,11 @@ body.explore{--dock:78px}
 <button id="wallet" aria-label="Zum Kontaktbogen"></button>
 <button id="toGrid" aria-label="Grid"></button>
 <button id="toFeed" aria-label="Snappy Feed"></button>
-<button id="toDetail" aria-label="Detailansicht"></button>
 <button id="prefs" aria-label="Einstellungen"></button></nav>
 <dialog id="preferences" aria-label="Einstellungen"><form method="dialog"><h2>Darstellung</h2>
 <label>Ambilight<input id="ambient" type="checkbox" checked></label>
 <label>Fotoglanz bei Neigung<input id="reflection" type="checkbox"></label>
 <button type="button" id="allowMotion" hidden>Neigung erlauben</button>
 <button>Fertig</button></form></dialog>
-<script src="../ui-components.js"></script><script src="labor.js?v=9"></script>
+<script src="../ui-components.js"></script><script src="labor.js?v=9.1"></script>
 </html>
