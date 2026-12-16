@@ -231,7 +231,9 @@ async function backup(reason){
 }
 const upgradePoint=backup('upgrade-7.10');
 async function run(owner){
- await Promise.all([storageReady,tagsReady,recentReady,upgradePoint]);await Metadata.ready();session(owner);
+ await Promise.all([storageReady,tagsReady,recentReady,upgradePoint]);await Metadata.ready();
+ if(!await upgradePoint&&!await backup('upgrade-7.10'))throw Error('Wiederherstellungspunkt konnte nicht gespeichert werden.');
+ session(owner);
  const state=await store(owner)||{base:null,registers:map(),seen:[],clock:0};
  const registers=map();merge(registers,state.registers,owner);
  const initial=snapshot(owner),seen=new Set(state.seen||[]),timelineSeen=new Set(state.timelineSeen||[]);
@@ -246,6 +248,27 @@ async function run(owner){
  const edits=changes(initial,now,stamp,id);Object.assign(seed,edits);
  if(state.base&&Object.keys(seed).some(k=>seed[k].v===null)&&!Object.keys(now).length){
   throw Error('Lokale Metadaten fehlen. Automatische Löschung in Drive gestoppt.');
+ }
+ // A missing local record is not an edit. Let apply() restore it from the
+ // saved registers. Explicit removals keep the record and set ratings to 0.
+ const protectedRatings=new Set();
+ for(const k of Object.keys(state.base||{})){
+  const [kind,folder,photo]=JSON.parse(k);
+  if(kind==='rating'&&now[k]===undefined&&now[key('folder',folder)]){
+   protectedRatings.add(photo);
+   if(seed[k]?.v===null)delete seed[k];
+  }
+  if(seed[k]?.v===null&&['tag','group','groupOf','assign','alias','hash'].includes(kind)
+    &&now[key('folder',folder)]&&!folderTags[metadataFolder(folder)])delete seed[k];
+ }
+ for(const [k,value] of Object.entries(now)){
+  if(!value)continue;
+  const [kind,,photo]=JSON.parse(k);
+  if(kind==='rating')protectedRatings.add(photo);
+ }
+ for(const photo of protectedRatings){
+  const k=key('direct',photo);
+  if(seed[k]?.v===null)delete seed[k];
  }
  if(Object.keys(seed).length){say('Lokale Änderungen werden gesichert …');await sendChanges(owner,seed,id,registers,seen,timelineSeen);}
  session(owner);const cleanupId=device+'-'+crypto.randomUUID(),cleanup=normalizeDuplicates(owner,registers,stamp+1,cleanupId);if(Object.keys(cleanup).length)await sendChanges(owner,cleanup,cleanupId,registers,seen,timelineSeen);
