@@ -82,7 +82,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 #dock canvas{position:relative;display:block;width:auto;height:100%;filter:drop-shadow(0 4px 5px #0009)}
 #pack canvas{transform:rotate(-8deg)}
 #contact canvas{transform:rotate(4deg)}
-#reflect{background:#ffffff12}
+#reflect{background:#ffffff12} body.stack main{background:#09090b}
 #reflect[aria-pressed=false]{opacity:.56}
 @media(max-height:500px){:root{--dock:62px}#position{top:5px}#stars{bottom:0}#rail{inset:35px 0 46px}}
 </style>
@@ -98,5 +98,5 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 <button id="reflect" aria-label="Fotopapierglanz" title="Fotopapierglanz"></button></nav><footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
 <button id="prev" aria-label="Zurück" disabled>←</button><button id="action" disabled>Abholung</button><button id="zoom" hidden>Zoom</button><button id="next" aria-label="Nächste Tüte" disabled>→</button></footer>
 <dialog><form method="dialog"><label>Auf welchen Namen?<input required maxlength="26" autocomplete="off" id="who"></label><small>Der Name steht nur auf deiner Tüte und bleibt in diesem Tab.</small><button formnovalidate value="cancel">Abbrechen</button> <button value="save">Übernehmen</button></form></dialog>
-<script src="../ui-components.js"></script><script src="labor.js?v=6"></script>
+<script src="../ui-components.js"></script><script src="labor.js?v=6.1"></script>
 </html>

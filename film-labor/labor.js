@@ -444,7 +444,7 @@ function render(){
   const w=width*(.86+.14*emphasis-.047*behind)*(chosen?1-.19*open:1),h=w*1.5;
   let x=cx+Math.sin(i*4+1)*width*.054*(1-emphasis)+past*width*.05;
   let y=cy+width*(.055*(1-emphasis)-.121*behind+.68*Math.min(1,past)+.19*Math.max(0,past-1)+.105*open*(chosen?1:0));
-  if(chosen&&phase>=2)y=walletBox().y;
+  if(chosen&&phase>=2)y=walletBox().y+clamp(phase-4)*H;
   if(!chosen)y+=lift*H*(d<0?1:-1);
   const a=(Math.sin(i*2.7+.3)*.095+.035+past*.08)*(1-emphasis);
   let t=chosen?turn*pi:0;
