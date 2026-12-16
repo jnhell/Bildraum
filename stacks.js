@@ -78,6 +78,7 @@
  }
 
  function entries(visible) {
+  if(document.body.classList.contains('picking'))return visible.map((photo,i)=>({photo,i}));
   const stacks = currentFolderId && !singleColumn ? read() : [];
   if (!stacks.length) return visible.map((photo, i) => ({photo, i}));
   const byKey = new Map(allPhotos.map(photo => [photo.key, photo]));
@@ -353,6 +354,9 @@
   start(origin);
   const run = state;
   const current = () => state === run && dialog.open && heading.textContent === 'Bildaktionen';
+  if(document.body.classList.contains('picking')&&window.BildraumFilms?.enabled()){
+   state=null;window.BildraumFilms.add(photo);return
+  }
   const panel = showDialog('Bildaktionen');
   const {section:accordion,actions}=actionGroup('Ähnliche Bilder und Filter',
    '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="#22252b"/><circle cx="15" cy="12" r="2" fill="#22252b"/><circle cx="10" cy="17" r="2" fill="#22252b"/>');
@@ -411,6 +415,13 @@
   stackAction.prepend($('stackDetailToggle').querySelector('svg').cloneNode(true));
   const options=document.createElement('div');
   options.className='stack-menu-actions';
+  if(window.BildraumFilms?.enabled()){
+   const addFilm=button('Zum 36er-Film hinzufügen',()=>{
+    dialog.close();window.BildraumFilms.add(photo)
+   },'stack-action stack-menu-standalone');
+   addFilm.insertAdjacentHTML('afterbegin',window.BildraumFilms.icon);
+   options.append(addFilm)
+  }
   options.append(stackAction);
   const occupied=new Set(read().flatMap(stack=>stack.keys));
   stackAction.disabled=occupied.has(photo.key)||photos.filter(item=>!occupied.has(item.key)).length<2;

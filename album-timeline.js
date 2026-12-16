@@ -818,5 +818,14 @@ const BildraumTimeline=(()=>{
  function refresh(photo){
   for(const image of previews.get(photo)||[])albumPreview(image,photo);
  }
- return {init,isOpen,canReturn,openGallery,render,renderLanding,reset,cleanNotes,cleanDeletedEvents,refresh,previews:()=>previews};
+ function filmMoments(picks){
+  const settings=library.albums[currentFolderId],allowed=new Set(picks.map(p=>p.key));
+  return events(allPhotos,normalizeTimeCollections(settings?.timeCollections),settings?.timeNotes||[],settings?.deletedTimeEvents||[]).flatMap(event=>{
+   const keys=event.photos.map(p=>p.key).filter(key=>allowed.has(key));
+   if(!keys.length)return [];
+   const note=primaryNote(event),body=note?.html||event.notes.find(n=>n.html)?.html;
+   return [{id:event.id,title:eventTitle(event)||fallbackEventTitle(event),description:plainNote(noteBody(body)).slice(0,1000),keys}]
+  })
+ }
+ return {filmMoments,init,isOpen,canReturn,openGallery,render,renderLanding,reset,cleanNotes,cleanDeletedEvents,refresh,previews:()=>previews};
 })();
