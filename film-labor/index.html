@@ -26,11 +26,25 @@ dialog::backdrop{background:#000b;backdrop-filter:blur(8px)}
 input{width:100%;margin:16px 0;cursor:text}
 small{display:block;color:#ccc;margin-bottom:18px}
 @media(max-height:500px){footer{bottom:4px}#hint{display:none}header{top:4px}}
+
+#objects{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+#print,#pile{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;filter:drop-shadow(0 10px 12px #0008)}
+#print canvas,#pile canvas{width:100%;height:100%;inset:0}
+#pile canvas{box-shadow:0 2px 3px #0007}
+#print:after,#pile:after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 25%,#fff2 43%,#fff9 50%,#fff3 54%,transparent 70%);background-size:380% 100%;background-position:var(--shine,78%) 0;opacity:var(--power,.5);mix-blend-mode:screen;transition:background-position 100ms linear}
+header,footer{z-index:6}
+#gloss,#motion{font-size:14px;padding:0 12px}
+#edit{max-width:42vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body.reading header span{display:none}body.reading header{background:linear-gradient(#070709ef,transparent)}
+body.reading #edit{max-width:31vw}body.reading #hint{background:#09090bd4;border-radius:20px;padding:4px 10px;width:auto;max-width:100%;font-size:14px}
+body.reading footer{display:grid;grid-template-columns:auto auto auto;justify-items:center}
+body.reading #hint{grid-column:1/-1}
+@media(max-width:410px){body.reading header span{display:none}footer button{padding:0 12px}}
 </style>
-<main aria-label="Fototüten im Abholfach"></main>
-<header><span>FILM-LABOR　/　36</span><button id="edit" aria-label="Abholname ändern"></button></header>
+<main aria-label="Fototüten im Abholfach"><div id="objects" hidden><div id="pile"></div><div id="print" role="img" aria-label="Kontaktbogen mit 36 nummerierten Sommerfotos"></div></div></main>
+<header><span>FILM-LABOR　/　36</span><button id="motion" hidden>Neigung</button><button id="gloss" hidden>Glanz</button><button id="edit" aria-label="Abholname ändern"></button></header>
 <footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
-<button id="prev" aria-label="Zurück" disabled>←</button><button id="action" disabled>Abholung</button><button id="next" aria-label="Nächste Tüte" disabled>→</button></footer>
+<button id="prev" aria-label="Zurück" disabled>←</button><button id="action" disabled>Abholung</button><button id="zoom" hidden>Zoom</button><button id="next" aria-label="Nächste Tüte" disabled>→</button></footer>
 <dialog><form method="dialog"><label>Auf welchen Namen?<input required maxlength="26" autocomplete="off" id="who"></label><small>Der Name steht nur auf deiner Tüte und bleibt in diesem Tab.</small><button formnovalidate value="cancel">Abbrechen</button> <button value="save">Übernehmen</button></form></dialog>
-<script src="labor.js?v=2"></script>
+<script src="labor.js?v=3"></script>
 </html>
