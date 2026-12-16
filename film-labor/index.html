@@ -178,27 +178,6 @@ body.explore{--dock:62px}
 #landing canvas,#sender canvas{position:static;display:block;width:100%;height:auto}
 #titlePhoto canvas{height:100%;object-fit:cover}
 #allPhotos,.invite a,#shareFilm{display:inline-flex;align-items:center;gap:9px;padding:0 18px;min-height:46px;color:#151515;background:#ededed;border-radius:40px;font-weight:600;text-decoration:none}
-#landing section{margin:auto;max-width:1450px;padding-top:clamp(48px,6vw,72px)}
-#landing h2{margin:0 var(--inset) 14px;font-size:clamp(18px,3vw,23px);display:flex;align-items:center;justify-content:space-between;gap:8px}
-#progress{margin:0;font-size:14px;font-weight:400}
-.strip{display:flex;overflow-x:auto;gap:16px;scroll-snap-type:x mandatory;scroll-padding:var(--inset);padding:0 var(--inset) 10px;scrollbar-width:none}
-.strip button{flex:0 0 min(78vw,360px);scroll-snap-align:start;text-align:left;background:none;border:0;padding:0;border-radius:0;align-self:start;white-space:normal;overflow-wrap:anywhere}
-.strip p,.invite p{color:#c6c6c8;line-height:1.45;margin:6px 0 16px;white-space:pre-line}
-.strip strong{display:block;font-size:18px;margin-top:12px}
-.strip svg{fill:#ffd36b;stroke:#ffd36b;width:18px}
-.stackPreview{position:relative;aspect-ratio:1.62;margin:12px 0}
-#landing .stackPreview canvas{position:absolute;inset:0;width:90%;border-radius:10px;box-shadow:0 3px 14px #0009}
-#landing .stackPreview canvas:nth-last-child(2){transform:translateX(6%) rotate(3deg)}
-#landing .stackPreview canvas:nth-last-child(3){transform:translateX(10%) rotate(5deg)}
-#events canvas{border-radius:10px}
-#review{margin:0 var(--inset);text-align:center;background:#1d1d1d;border-radius:16px;overflow:hidden;padding:18px 0}
-#reviewPhoto{display:block;width:min(100%,660px);padding:0;border:0;border-radius:0;margin:auto;overflow:hidden}
-#reviewStars button{padding:0;width:48px;background:none;border:none;margin-top:12px}
-#reviewStars svg{width:26px;height:26px}
-#landing .invite{text-align:center;margin:64px var(--inset) 0;padding:38px 18px 24px;background:linear-gradient(145deg,#292727,#19191a);border-radius:20px;max-width:none}
-#landing .invite h2{justify-content:center;font-size:clamp(24px,5vw,36px)}
-.invite p{max-width:420px;margin:12px auto 22px}
-.invite p:last-child{font-size:14px;margin-bottom:0}
 #sender{width:min(720px,96vw);max-height:92dvh}
 #sender textarea{width:100%;min-height:80px;color:white;background:#292929;font:inherit;padding:12px;border-radius:12px}
 #sender fieldset{margin:16px 0;border:1px solid #fff3;border-radius:14px;min-width:0}
@@ -207,6 +186,90 @@ body.explore{--dock:62px}
 .picker button{padding:0;border:0;border-radius:0;opacity:.5;position:relative;min-height:32px}
 .picker [aria-pressed=true]{opacity:1;outline:2px solid white}
 @media(max-width:480px){.picker{grid-template-columns:repeat(4,1fr)}}
+/* Bildraum album components from bildraum.css */
+.album-section{margin:0 auto;padding-top:clamp(48px,6vw,72px);max-width:1450px}
+.album-section h2{margin:0;font-size:clamp(17px,3vw,23px)}
+.album-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 var(--album-inset) 12px}
+#albumReviewCount{flex:none;margin-inline-start:auto;text-align:end;white-space:nowrap;color:var(--ui-muted);font-size:clamp(12px,2.4vw,14px);font-variant-numeric:tabular-nums}
+.album-rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;scroll-padding-inline:var(--album-inset);padding:3px var(--album-inset) 10px;scrollbar-width:thin}
+.album-card{display:block;width:100%;padding:0;overflow:hidden;border-radius:14px;background:#1d1d1d;text-align:left;white-space:normal}
+.album-rail .album-card{flex:0 0 min(82%,340px);scroll-snap-align:start}
+.album-card-art{display:block;width:100%;overflow:hidden}
+.album-card-art img{display:block;width:100%;height:auto;object-fit:contain;background:#292929}
+.album-card-art.album-photos-row{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 8px 8px}
+.album-photos-row img{width:auto;height:clamp(72px,19vw,108px);min-width:0;object-fit:contain;background:transparent}
+.album-card-copy{display:grid;align-content:start;gap:6px;padding:11px}
+.album-card strong{font-size:15px;overflow-wrap:anywhere}
+.album-card small,#albumEmpty{color:#bdbdbd;font-size:13px}
+.album-pills{display:flex;flex-wrap:wrap;gap:4px}
+.album-pill{max-width:100%;padding:4px 7px;border-radius:var(--radius-pill);background:#333337;color:var(--text-white);font-size:12px;overflow-wrap:anywhere}
+.album-stars{color:#ffd36b;letter-spacing:.1em}
+#albumReview{margin-inline:var(--album-inset);max-width:560px}
+.review-done{position:relative;display:grid;place-items:center;flex:0 0 100%;min-width:0;min-height:220px;padding:45px 20px 24px;text-align:center;scroll-snap-align:start}
+.review-done-copy{position:relative;z-index:1;display:grid;justify-items:center;gap:10px;max-width:330px}
+.review-done-copy strong{font-size:clamp(20px,4vw,27px);line-height:1.1}
+.review-done-copy p{margin:0;color:#ccc}
+.review-done-copy button{min-height:var(--touch-size);padding:0 16px;border-radius:22px;background:#efefef;color:#171719;font-weight:600}
+.review-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.review-confetti i{position:absolute;top:-12px;width:7px;height:11px;border-radius:2px;animation:review-confetti-fall 1.25s ease-in both}
+@keyframes review-confetti-fall{to{transform:translate(var(--drift),var(--fall,360px)) rotate(var(--spin,540deg));opacity:0}}
+@media(prefers-reduced-motion:reduce){.review-confetti{display:none}}
+#albumRated .album-photos-row{position:relative;display:block;height:clamp(280px,44vh,410px);margin:0;padding:0}
+#albumRated .album-photos-row img{position:absolute;width:auto;height:auto;max-width:49%;max-height:40%;border-radius:var(--radius-button);box-shadow:0 4px 14px #0007}
+#albumRated .album-photos-row img:first-child{top:5%;left:50%;max-width:85%;max-height:71%;transform:translateX(-50%) rotate(var(--photo-tilt,0deg))}
+#albumRated .album-photos-row img:nth-child(2){bottom:5%;left:7%;transform:rotate(var(--photo-tilt,0deg))}
+#albumRated .album-photos-row img:nth-child(3){bottom:7%;right:7%;transform:rotate(var(--photo-tilt,0deg))}
+#albumRated .album-photos-row img:only-child{top:50%;transform:translate(-50%,-50%) rotate(var(--photo-tilt,0deg));max-height:85%}
+.review-carousel{position:relative;container-type:inline-size;overflow:hidden;border-radius:14px;background:#1d1d1d}
+.review-track{position:relative;isolation:isolate;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;--review-height:clamp(210px,40vh,380px);--review-top:44px;--review-bottom:54px}
+.review-track::-webkit-scrollbar{display:none}
+.review-track>.review-slide{display:grid;place-items:center;flex:0 0 100%;min-width:0;height:calc(var(--review-height) + var(--review-top) + var(--review-bottom));padding:var(--review-top) 22px var(--review-bottom);scroll-snap-align:start}
+.review-art{position:relative;display:block;width:min(100%,calc(var(--review-height) * var(--review-ratio)));aspect-ratio:var(--review-ratio)}
+.review-art img{display:block;width:100%;height:100%;object-fit:contain}
+/* Both moving glows paint in the track's shared layer, below all photos. */
+.review-art>.review-glow{position:absolute;top:50%;left:50%;width:calc(100% + 86px);width:max(calc(100% + 48px),calc(100cqw + 96px));height:max(calc(100% + 48px),calc(var(--review-height) + 92px));transform:translate(-50%,-50%);object-fit:cover;filter:blur(31px) saturate(1.3);-webkit-mask-image:radial-gradient(ellipse 56% 56% at center,#000 22%,#000b 57%,transparent 100%);mask-image:radial-gradient(ellipse 56% 56% at center,#000 22%,#000b 57%,transparent 100%);opacity:calc(.64 * var(--review-light-visibility,1));mix-blend-mode:screen;z-index:-1;pointer-events:none}
+.review-art>.review-glow:not([src]){visibility:hidden}
+.review-dots,.review-stars{position:absolute;inset-inline:0;z-index:1;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.review-dots{top:6px;min-height:32px}
+.review-stars{bottom:5px}
+.review-dots button,.review-stars button{pointer-events:auto}
+.review-dots button{display:grid;place-items:center;min-height:32px;width:28px;padding:0}
+.review-dots button::after{content:"";width:6px;height:6px;border-radius:50%;background:#888}
+.review-dots button[aria-current=true]::after{background:white;transform:scale(1.35)}
+.review-stars button{min-width:44px;min-height:var(--touch-size);padding:0;font-size:25px;line-height:1;color:#f4f4f4;text-shadow:0 1px 5px #000}
+.review-stars button.is-filled{color:#ffd36b}
+.timeline-teaser{flex:0 0 min(82%,380px);display:flex;flex-direction:column;gap:12px;text-align:left;overflow:hidden;padding:clamp(12px,1.8vw,22px);border-radius:14px;background:#1d1d1d;scroll-snap-align:start}
+.timeline-teaser-copy{display:grid;gap:5px;width:100%;overflow-wrap:anywhere;position:relative;z-index:1}
+.timeline-teaser-title{font-size:clamp(19px,4.6vw,22px);line-height:1.15}
+.timeline-teaser-art{display:block;position:relative;isolation:isolate;flex:none;width:100%;aspect-ratio:var(--timeline-teaser-ratio,1.5);border-radius:var(--radius-button);background:#222225}
+.timeline-teaser-art>img:not(.timeline-photo-glow){position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+@media(min-width:700px){
+ #albumReview,#albumSpectrum,#albumTagGameTeaser{max-width:none}
+ #albumReview .review-track{--review-height:clamp(350px,60svh,660px)}
+}
+#landing{--album-inset:var(--inset)}
+#landing .album-section button{border:0}
+#landing .album-card small{margin:0}
+#landing .review-slide,#landing .review-stars button,#landing .review-dots button{background:transparent;border-radius:0}
+#landing .review-slide:active{transform:none}
+#landing [hidden],body.noLight .review-glow{display:none!important}
+#landing .review-done{flex:0 0 100%;min-height:calc(var(--review-height) + 98px)}
+#landing .review-track{overflow-y:hidden}
+#landing .timeline-note-excerpt{line-height:1.42;color:#ccc;white-space:pre-line}
+#landing .invite{position:relative;isolation:isolate;overflow:hidden;margin:clamp(54px,8vw,100px) auto 0;max-width:1450px;background:radial-gradient(ellipse at 42% 28%,#8a4d34 0%,#432a23 26%,#1a1616 53%,#101010 78%);text-align:center;padding:0 var(--inset) 28px}
+.studio{position:relative;width:min(100%,480px);aspect-ratio:1.12;margin:auto;container-type:inline-size}
+.phone{position:absolute;width:43%;aspect-ratio:.5;right:13%;top:10%;border-radius:7cqw;padding:1.45%;background:linear-gradient(125deg,#555,#f4e3d3 16%,#373533 28%,#b5aaa2 79%,#242323);transform:rotate(11deg);box-shadow:3cqw 6cqw 9cqw #0009}
+.screen{background:#121212;height:100%;border:1.1cqw solid black;border-radius:5.7cqw;overflow:hidden}
+.screen:before{content:'';position:absolute;top:4%;left:34%;width:32%;height:4%;background:black;border-radius:30px}
+#phoneGrid{display:grid;grid-template-columns:1fr 1fr;gap:.55cqw}
+#phoneBar{background:#141414;position:absolute;inset:auto 6% 3%;height:9%;border-radius:0 0 4cqw 4cqw;display:flex;justify-content:space-evenly;align-items:center}
+#phoneBar svg{width:3.4cqw;height:3.4cqw}
+#landing .camera{position:absolute;width:72%;height:auto;left:2%;bottom:-1%;transform:rotate(-9deg);filter:drop-shadow(0 4cqw 3cqw #000b);stroke:none;fill:none}
+.pitch{position:relative;max-width:460px;margin:auto;padding-top:22px}
+.pitch h2{margin:0;font-size:clamp(36px,7vw,62px);letter-spacing:-.04em;line-height:1.02}
+.pitch p{line-height:1.5;color:#dedbd8;margin:16px auto 24px}
+.pitch small{margin:16px auto 0;max-width:30ch}
+@media(min-width:820px){#landing .invite{display:grid;grid-template-columns:1fr 1fr;align-items:center;text-align:left;background:radial-gradient(ellipse at 25% 52%,#83442b,#2d201d 35%,#101010 70%)}.pitch small{margin-left:0}}
 </style>
 <main aria-label="Fototüten im Abholfach"><div id="objects" hidden>
 <section id="detail" hidden aria-label="Detailansicht">
@@ -223,10 +286,47 @@ body.explore{--dock:62px}
 <dialog id="overview" aria-label="Filmübersicht">
 <div id="landing" hidden>
 <div class="cover"><button id="titlePhoto" aria-label="Titelbild öffnen"></button><h1 id="filmTitle"></h1><button id="allPhotos">Alle Bilder ansehen</button></div>
-<section><h2>Bewertete Fotos</h2><div class="strip" id="collections"></div></section>
-<section><h2>Entdecken &amp; bewerten <small id="progress"></small></h2><div id="review"></div></section>
-<section id="moments"><h2>Momente aus dem Album</h2><div class="strip" id="events"></div></section>
-<section class="invite"><h2>Deine Fotos in Bildraum</h2><p>Entdecke deine eigenen Alben, vergib Sterne und halte gemeinsame Momente fest.</p><a href="../" target="_blank" rel="noopener noreferrer">Bildraum öffnen &amp; installieren</a><p>Zum Installieren in Bildraum „App installieren“ wählen oder im Browser zum Startbildschirm hinzufügen.</p></section>
+  <section id="albumRatedSection" class="album-section" aria-labelledby="albumRatedTitle">
+    <div class="album-section-head"><h2 id="albumRatedTitle">Bewertete Fotos</h2></div>
+    <div id="albumRated" class="album-rail"></div>
+  </section>
+  <section id="albumReviewSection" class="album-section" aria-labelledby="albumReviewTitle">
+    <div class="album-section-head"><h2 id="albumReviewTitle">Entdecken &amp; bewerten</h2><output id="albumReviewCount" aria-live="polite" aria-atomic="true"></output></div>
+    <div id="albumReview"></div>
+  </section>
+<section id="moments" class="album-section"><div class="album-section-head"><h2>Momente aus dem Album</h2></div><div class="album-rail" id="events"></div></section>
+<section class="invite">
+<div class="studio" aria-hidden="true">
+<div class="phone"><div class="screen"><div id="phoneGrid"></div><div id="phoneBar"></div></div></div>
+<svg class="camera" viewBox="0 0 360 260" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="chrome"><stop stop-color="#716e68"/><stop offset=".04" stop-color="#ece7db"/><stop offset=".15" stop-color="#aaa69f"/><stop offset=".53" stop-color="#eeebe4"/><stop offset=".92" stop-color="#aaa8a1"/><stop offset=".97" stop-color="#fbf8ee"/><stop offset="1" stop-color="#575754"/></linearGradient>
+<linearGradient id="metal" x2=".8" y2="1"><stop stop-color="#e6e3db"/><stop offset=".32" stop-color="#282725"/><stop offset=".6" stop-color="#080808"/><stop offset=".9" stop-color="#908b82"/><stop offset="1" stop-color="#333"/></linearGradient>
+<radialGradient id="glass" cx=".35" cy=".25"><stop stop-color="#826788"/><stop offset=".25" stop-color="#384457"/><stop offset=".6" stop-color="#0b171b"/><stop offset=".83" stop-color="#263b36"/><stop offset="1" stop-color="#090b0e"/></radialGradient>
+<pattern id="grain" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 1h2m0 2h2" stroke="#fff" opacity=".09"/></pattern>
+</defs>
+<g fill="url(#chrome)" stroke="#292827" stroke-width="2">
+<rect x="36" y="21" width="57" height="21" rx="4"/><rect x="248" y="24" width="65" height="15" rx="4"/><rect x="265" y="16" width="30" height="10" rx="4"/>
+<rect x="12" y="34" width="336" height="190" rx="19"/></g>
+<rect x="12" y="91" width="336" height="121" rx="7" fill="#141413"/><rect x="13" y="92" width="334" height="119" fill="url(#grain)"/>
+<rect x="37" y="46" width="58" height="34" rx="5" fill="#282727"/><rect x="41" y="49" width="50" height="28" rx="4" fill="url(#glass)"/>
+<rect x="111" y="53" width="29" height="21" rx="2" fill="#494745"/><circle cx="298" cy="63" r="8" fill="#c04026"/>
+<text x="34" y="140" fill="#d3cbc0" font-family="monospace" font-size="13" letter-spacing="2">BR 36</text>
+<g transform="translate(205 142)">
+<circle r="97" fill="#000" opacity=".65" cy="6"/><circle r="95" fill="url(#metal)"/><circle r="91" fill="#101010"/>
+<circle r="86" fill="none" stroke="#78746e" stroke-width="6" stroke-dasharray="1 3"/>
+<circle r="80" fill="url(#metal)"/><circle r="77" fill="#161615"/><circle r="70" fill="none" stroke="#a49e90" stroke-dasharray="1 8.16" stroke-width="4"/>
+<circle r="62" fill="#080808" stroke="#514d46"/><circle r="56" fill="url(#glass)" stroke="#212122" stroke-width="4"/>
+<circle r="33" fill="#08080b" opacity=".84"/><circle r="25" fill="url(#glass)"/><circle r="17" fill="#07090a"/>
+<ellipse cx="-18" cy="-30" rx="21" ry="7" fill="#fff" opacity=".18" transform="rotate(-26)"/><circle cx="21" cy="19" r="5" fill="#eca661" opacity=".43"/>
+</g></svg>
+</div>
+<div class="pitch"><h2>Und jetzt bist<br>du dran.</h2>
+<p>Welche deiner Fotos würdest du mit fünf Sternen bewerten? Öffne dein eigenes Album in Bildraum und finde es heraus.</p>
+<a href="../" target="_blank" rel="noopener noreferrer">Bildraum öffnen <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+<small>Im Browser ausprobieren und auf dem Startbildschirm installieren.</small></div>
+</section>
+
 </div>
 
 <div id="gridTools"><button id="clearEvent" hidden></button><section id="gridRatingPanel" aria-label="Sterne filtern">
@@ -251,5 +351,5 @@ body.explore{--dock:62px}
 <div id="drafts"></div><button id="addEvent">+ Ereignis</button>
 <p><button id="shareFilm">Filmlink erstellen</button></p><output id="report"></output>
 <div id="result" hidden><input readonly aria-label="Filmlink" id="filmURL"><button id="copyLink">Link kopieren</button> <a id="previewFilm">Vorschau</a></div>
-</dialog><script src="../ui-components.js"></script><script src="labor.js?v=9.2"></script>
+</dialog><script src="../ui-components.js"></script><script src="labor.js?v=9.3"></script>
 </html>
