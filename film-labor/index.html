@@ -35,9 +35,8 @@ small{display:block;color:#ccc;margin-bottom:18px}
 #print:after,.lit:after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 35%,#fff2 44%,#fffc 50%,#fff3 54%,transparent 64%);background-size:220% 100%;background-position:calc(var(--shine,78%) + var(--sweep,0%)) 0;opacity:var(--power,.5);mix-blend-mode:screen;transition:background-position 65ms linear}
 header,footer{z-index:6}
 #gloss,#motion{font-size:14px;padding:0 12px}
-#edit{max-width:42vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 body.reading header span{display:none}body.reading header{background:linear-gradient(#070709ef,transparent)}
-body.reading #edit{max-width:31vw}body.reading #hint{background:#09090bd4;border-radius:20px;padding:4px 10px;width:auto;max-width:100%;font-size:14px}
+body.reading #hint{background:#09090bd4;border-radius:20px;padding:4px 10px;width:auto;max-width:100%;font-size:14px}
 body.reading footer{display:grid;grid-template-columns:auto auto auto;justify-items:center}
 body.reading #hint{grid-column:1/-1}
 @media(max-width:410px){body.reading header span{display:none}footer button{padding:0 12px}}
@@ -60,7 +59,6 @@ body.stack #prev,body.stack #next{padding:0;width:46px;font-size:21px}
 :root{--dock:clamp(84px,14dvh,136px);--bottom:env(safe-area-inset-bottom,0px)}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 #prev,#next{padding:0;width:44px}
-#edit svg{width:17px;margin-left:9px}
 #detail{position:absolute;inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(var(--dock) + var(--bottom)) max(8px,env(safe-area-inset-left));overflow:visible;background:transparent;border-radius:0;isolation:isolate;z-index:3}
 #detail[hidden],#dock[hidden],body.stack footer,body.stack header,body.stack #sensor{display:none}
 #position,#stars{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;z-index:2}
@@ -136,10 +134,10 @@ body.explore{--dock:62px}
 .away #views{transform:translateY(105%);pointer-events:none}
 .away #gridTools{transform:translateY(-105%);pointer-events:none}
 .away #views button,.away #gridTools button{pointer-events:none}
-#filmGrid{display:block;position:relative;padding:0;margin:6px max(6px,env(safe-area-inset-right)) calc(76px + var(--bottom)) max(6px,env(safe-area-inset-left))}
+#filmGrid{display:block;position:relative;padding:0;margin:var(--photo-gap) env(safe-area-inset-right,0px) calc(76px + var(--bottom)) env(safe-area-inset-left,0px)}
 #filmGrid button{position:absolute;background:transparent;border-radius:var(--radius-image)}
 #overview.snapping{scroll-snap-type:y mandatory}
-#feed{--photo-height:min(76dvh,66.6667vw,600px);width:min(100%,900px);margin:auto;padding:calc((100dvh - var(--photo-height))/2) 0;display:grid;gap:clamp(16px,3dvh,36px)}
+#feed{--photo-height:min(76dvh,66.6667vw,600px);width:min(100%,900px);margin:auto;padding:calc((100dvh - var(--photo-height))/2) 0;display:grid;gap:var(--photo-gap,3px)}
 #feed button{display:grid;place-items:center;position:relative;scroll-snap-align:center;scroll-snap-stop:always;height:var(--photo-height);border:0;border-radius:0;background:transparent;padding:0;container-type:size;isolation:isolate;filter:brightness(calc(1 - var(--feed-shade,.54))) saturate(calc(1 - var(--feed-shade,.54)*.45))}
 #feed .negative{width:min(100cqw,150cqh)}
 
@@ -164,7 +162,7 @@ body.explore{--dock:62px}
 #dock #contact{width:clamp(72px,12dvh,116px);height:78%;isolation:isolate}
 #dock #contact canvas{position:absolute;height:auto;left:0;bottom:6%;width:100%;transform:rotate(6deg)}
 #dock #contact canvas:first-child{width:57%;bottom:4%;transform:rotate(-10deg)}
-#motion,#gloss,#edit,#prev,#next,#zoom,#reflect{border:0;background:#ffffff14;backdrop-filter:blur(14px)}
+#motion,#gloss,#prev,#next,#zoom,#reflect{border:0;background:#ffffff14;backdrop-filter:blur(14px)}
 #action{font-weight:500;padding-inline:22px}
 @media(max-height:500px){#dock #contact{width:54px}}
 @media(prefers-reduced-motion:reduce){#position i{transition:none}}
@@ -283,19 +281,23 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
  @starting-style{body.stack:not(.focusPhoto) #views{transform:translateY(105%)}}
 }
 @media(prefers-reduced-motion:reduce){body.stack #position,body.stack #stars{transition:none}}
+#preferences #photoGap{width:100%;height:34px;cursor:pointer;padding:0;display:block}
+#gapValue{font-variant-numeric:tabular-nums;color:#ddd}
+@media(prefers-reduced-motion:no-preference){
+ body.stack.explore #views{transition:transform var(--menu-motion)}
+}
 </style>
 <main aria-label="Fototüten im Abholfach"><div id="objects" hidden>
 <section id="detail" hidden aria-label="Detailansicht">
 <div id="position"><i></i><i></i><output id="number" aria-live="polite"></output><i></i><i></i></div>
 <div id="rail"></div><div id="stars" role="group" aria-label="Foto bewerten"></div>
 </section><div id="pile" role="img" aria-label="Fotoabzüge"></div><div id="print" role="img" aria-label="Kontaktbogen mit 36 nummerierten Sommerfotos"></div></div></main>
-<div id="receipt" role="img" aria-label="Abholausweis 6086 66"></div><div id="sensor" role="status" hidden></div><header><span>FILM-LABOR　/　36</span><button id="motion" hidden>Neigung</button><button id="gloss" hidden>Glanz</button><button id="edit" aria-label="Abholname ändern"></button></header>
+<div id="receipt" role="img" aria-label="Abholausweis 6086 66"></div><div id="sensor" role="status" hidden></div><header><span>FILM-LABOR　/　36</span><button id="motion" hidden>Neigung</button><button id="gloss" hidden>Glanz</button></header>
 <nav id="dock" hidden aria-label="Film">
 
 <button id="contact" aria-label="Zum Kontaktbogen" title="Zum Kontaktbogen"></button>
 <button id="reflect" aria-label="Fotopapierglanz" title="Fotopapierglanz"></button></nav><footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
 <button id="prev" aria-label="Zurück" disabled>←</button><button id="action" disabled>Abholung</button><button id="zoom" hidden>Zoom</button><button id="next" aria-label="Nächste Tüte" disabled>→</button></footer>
-<dialog><form method="dialog"><label>Auf welchen Namen?<input required maxlength="26" autocomplete="off" id="who"></label><small>Der Name steht nur auf deiner Tüte und bleibt in diesem Tab.</small><button formnovalidate value="cancel">Abbrechen</button> <button value="save">Übernehmen</button></form></dialog>
 <dialog id="overview" aria-label="Filmübersicht">
 <div id="landing" hidden>
 <div class="cover"><button id="titlePhoto" aria-label="Titelbild öffnen"></button><h1 id="filmTitle"></h1><button id="allPhotos">Alle Bilder ansehen</button></div>
@@ -353,6 +355,8 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 <button id="toFeed" aria-label="Snappy Feed"></button>
 <button id="prefs" aria-label="Einstellungen"></button></nav>
 <dialog id="preferences" aria-label="Einstellungen"><form method="dialog"><h2>Darstellung</h2>
+<label for="photoGap">Bildabstand <output id="gapValue" for="photoGap"></output></label>
+<input type="range" min="0" max="48" step="1" value="3" id="photoGap">
 <label>Bewertungen auf Fotos anzeigen<input id="showRatings" type="checkbox" checked></label>
 <label>Ambilight<input id="ambient" type="checkbox" checked></label>
 <label>Fotoglanz bei Neigung<input id="reflection" type="checkbox"></label>
@@ -360,10 +364,11 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 <button>Fertig</button></form></dialog>
 <dialog id="sender" aria-label="Film gestalten">
 <h2>Dein 36er-Film</h2>
-<p>Gruppiere die 36 Demofotos. Alle mit dem Link können deine Texte lesen.</p>
+<p>Gruppiere die 36 Demofotos. Alle mit dem Link können den Namen und deine Texte lesen.</p>
+<label>Name auf der Fototüte<input id="recipient" required maxlength="26" autocomplete="off"></label>
 <label>Filmtitel<input id="senderTitle" maxlength="70"></label>
 <div id="drafts"></div><button id="addEvent">+ Ereignis</button>
 <p><button id="shareFilm">Filmlink erstellen</button></p><output id="report"></output>
 <div id="result" hidden><input readonly aria-label="Filmlink" id="filmURL"><button id="copyLink">Link kopieren</button> <a id="previewFilm">Vorschau</a></div>
-</dialog><script src="../ui-components.js"></script><script src="labor.js?v=9.4"></script>
+</dialog><script src="../ui-components.js"></script><script src="labor.js?v=9.5"></script>
 </html>
