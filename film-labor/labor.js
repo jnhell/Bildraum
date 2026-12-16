@@ -34,13 +34,13 @@ function reverse(img,print){
  return paint(1536,c=>{
   paper(c,1536);
   c.fillStyle='#af2923';c.fillRect(0,0,1024,28);
-  c.shadowColor='#220e04ad';c.shadowBlur=22;
+  c.save();c.beginPath();c.rect(0,0,1024,238);c.clip();c.shadowColor='#220e04ad';c.shadowBlur=22;
   for(let i=8;i>=0;i--){c.fillStyle=i%2?'#bbb1a7':'#fff';c.fillRect(52-i*2,62+i*6,910,610);c.shadowBlur=0}
   c.save();c.translate(55,59);c.rotate(-.015);
   // Only the header and first row are visible inside the pocket.
   c.drawImage(print,103,71,1320,250,0,0,910,192);
   c.restore();
-  c.shadowColor='#351802ac';c.shadowBlur=18;c.shadowOffsetY=-10;
+  c.restore();c.shadowColor='#351802ac';c.shadowBlur=18;c.shadowOffsetY=-10;
   c.fillStyle='#ebd9c0';c.fillRect(0,237,1024,44);c.shadowBlur=0;c.shadowOffsetY=0;
   c.drawImage(img,22,203,954,135,32,297,960,135);
   c.fillStyle='#ac2b21';c.font='bold italic 49px sans-serif';c.fillText('Nachbestellung von Bildern',49,521);
@@ -161,9 +161,9 @@ function render(){
   const opacity=chosen?1:(1-lift)*clamp(3.2-past);
   if(opacity<.002)continue;
   const emphasis=chosen?lift:0,depth=behind+past;
-  const w=width*(.86+.14*emphasis-.047*behind),h=w*1.5;
+  const w=width*(.86+.14*emphasis-.047*behind)*(chosen?1-.19*open:1),h=w*1.5;
   let x=cx+Math.sin(i*4+1)*width*.054*(1-emphasis)+past*width*.05;
-  let y=cy+width*(.055*(1-emphasis)-.121*behind+.68*Math.min(1,past)+.19*Math.max(0,past-1)+.14*open*(chosen?1:0));
+  let y=cy+width*(.055*(1-emphasis)-.121*behind+.68*Math.min(1,past)+.19*Math.max(0,past-1)+.105*open*(chosen?1:0));
   if(!chosen)y+=lift*H*(d<0?1:-1);
   const a=(Math.sin(i*2.7+.3)*.095+.035+past*.08)*(1-emphasis);
   let t=chosen?turn*pi:0;
