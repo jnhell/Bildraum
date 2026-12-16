@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#09090b">
+<meta name="robots" content="noindex">
+<title>Film-Labor · Bildraum</title>
+<style>
+@font-face{font-family:Hand;src:url(name.ttf)}
+@font-face{font-family:Barlow;src:url(../fonts/barlow-Regular.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#09090b;color:#fafafa;font:16px Barlow,sans-serif;overflow:hidden}
+main{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 46%,#292020 0,transparent 65%);user-select:none;touch-action:none;cursor:grab;perspective:1400px}
+main:active{cursor:grabbing}
+canvas{position:absolute;pointer-events:none}
+header,footer{position:fixed;display:flex;align-items:center;justify-content:space-between;left:0;right:0;padding:0 16px;pointer-events:none}
+header{top:max(10px,env(safe-area-inset-top));font-size:13px;letter-spacing:2px}
+footer{bottom:max(15px,env(safe-area-inset-bottom));justify-content:center;gap:6px;flex-wrap:wrap}
+button,input{pointer-events:auto;font:inherit;border:1px solid #ffffff24;background:#202126e8;color:inherit;border-radius:32px;min-height:44px;padding:0 17px;cursor:pointer;letter-spacing:normal}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.35}
+#action{background:#f6f5f2;color:#151518}
+#hint{width:100%;text-align:center;font-size:15px;margin-bottom:6px;text-shadow:0 1px 5px #000}
+dialog{background:#1b1b1e;color:white;border:1px solid #ffffff22;border-radius:20px;padding:24px;width:min(340px,92vw)}
+dialog::backdrop{background:#000b;backdrop-filter:blur(8px)}
+input{width:100%;margin:16px 0;cursor:text}
+small{display:block;color:#ccc;margin-bottom:18px}
+@media(max-height:500px){footer{bottom:4px}#hint{display:none}header{top:4px}}
+</style>
+<main aria-label="Fototüten im Abholfach"></main>
+<header><span>FILM-LABOR　/　36</span><button id="edit" aria-label="Abholname ändern"></button></header>
+<footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
+<button id="prev" aria-label="Zurück" disabled>←</button><button id="action" disabled>Abholung</button><button id="next" aria-label="Nächste Tüte" disabled>→</button></footer>
+<dialog><form method="dialog"><label>Auf welchen Namen?<input required maxlength="26" autocomplete="off" id="who"></label><small>Der Name steht nur auf deiner Tüte und bleibt in diesem Tab.</small><button formnovalidate value="cancel">Abbrechen</button> <button value="save">Übernehmen</button></form></dialog>
+<script src="labor.js"></script>
+</html>
