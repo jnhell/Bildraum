@@ -45,3 +45,11 @@ body.picking .tile[data-frame]:after{content:attr(data-frame);position:absolute;
 #studio .error{color:#ffb59e}
 body:has(#studio[open]),body:has(#screen81[open]){overflow:hidden}
 #rollStrip .lifting{z-index:5;outline:2px solid white;opacity:.85}#rollStrip{user-select:none;-webkit-touch-callout:none}
+#gridToolsRow .filmStart[hidden],#gridFilterRail .filmStart[hidden],#filmSetting[hidden]{display:none!important}
+#studio .draftRow{display:flex;align-items:center;gap:8px;margin:10px 0}
+#studio .draftRow button:first-child{display:grid;flex:1;justify-content:stretch;text-align:left;border-radius:16px;padding:13px 15px;overflow-wrap:anywhere;min-width:0}
+#studio .draftRow span{color:#ccc;font-size:14px}
+#studio .addThumb{height:100px;object-fit:contain;margin:0 auto 16px}
+#roll #filmActive{min-height:30px;background:none;max-width:100%;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;font-weight:600}
+#roll #filmActive:after{content:' ⌄';color:#ccc}
+body.picking #grid{padding-bottom:245px}

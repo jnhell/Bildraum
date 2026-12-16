@@ -6,7 +6,7 @@
  const icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
  const filmIcon=icon('M4 5h11v15H4zM6 5V3h7v2M4 8h11M4 17h11M15 9h6v11h-6M18 11h1m-1 3h1m-1 3h1');
  const cross=icon('M6 6l12 12M6 18 18 6');
- roll.innerHTML='<div id="rollStrip"></div><div class="filmRow"><button aria-label="Auswahl schließen">'+cross+'</button><strong id="rollCount" aria-live="polite"></strong><button class="primary">Gestalten</button></div><p id="rollHint" role="status"></p>';
+ roll.innerHTML='<button id="filmActive" aria-label="Film wechseln"></button><div id="rollStrip"></div><div class="filmRow"><button aria-label="Auswahl schließen">'+cross+'</button><strong id="rollCount" aria-live="polite"></strong><button class="primary">Gestalten</button></div><p id="rollHint" role="status"></p>';
  screen.innerHTML='<div class="filmRow"><span>Lokale Vorschau</span><button>Zurück zum Entwurf</button></div>';
  const strip=$('rollStrip'),hint=$('rollHint'),next=roll.querySelector('.primary');
  let draft=null,picking=false,dragKey=null,muted=false;
@@ -15,31 +15,141 @@
  function button(parent,title,fn){const b=make('button',parent,title);b.type='button';b.onclick=fn;return b}
  function thumb(parent,p){const img=make('img',parent);img.alt='';img.src=p.url;img.draggable=false;return img}
  function sheet(title){
-  studio.replaceChildren();studio.setAttribute('aria-label',title);
+  delete studio.dataset.design;studio.replaceChildren();studio.setAttribute('aria-label',title);
   const row=make('div',studio);row.className='filmRow';make('h2',row,title);
   const b=button(row,'',()=>studio.close());b.innerHTML=cross;b.setAttribute('aria-label','Schließen');
   if(!studio.open)studio.showModal();studio.scrollTop=0
  }
- function start(){
-  if(!currentFolderId&& !allPhotos.length)return;
-  if(picking){pause();return}
-  if(!draft||draft.folder!==currentFolderId||draft.epoch!==selectionEpoch){
-   draft={folder:currentFolderId,epoch:selectionEpoch,picks:[],title:'',name:'',message:'',cover:null,events:[],offered:new Set()}
-  }
-  picking=true;document.body.classList.add('picking');roll.hidden=false;
-  gridFilterPanel='';setGridTagPopup(false);updateGridTools();layout();paint()
- }
  function pause(){
   picking=false;document.body.classList.remove('picking');roll.hidden=true;paintTiles();layout();setMenu(true)
  }
+ // Store photo keys only. Reattach the current album's loaded photos when opening a draft.
+ const prefix='staging8:films:v1:';
+ const cache=new Map();
+ function book(id=currentFolderId){
+  if(!cache.has(id)){
+   let value={enabled:true,films:[]};
+   try{
+    const raw=JSON.parse(localStorage.getItem(prefix+id));
+    if(raw&&Array.isArray(raw.films))value=raw
+   }catch{}
+   cache.set(id,value)
+  }
+  return cache.get(id)
+ }
+ function write(id){
+  try{localStorage.setItem(prefix+id,JSON.stringify(book(id)));return true}
+  catch{navNotice('Speicher nicht verfügbar. Änderungen gelten nur in diesem Tab.');return false}
+ }
+ function save(){
+  if(!draft)return;
+  const item=book(draft.folder).films.find(f=>f.id===draft.id);
+  if(!item)return;
+  Object.assign(item,{title:draft.title,name:draft.name,message:draft.message,cover:draft.cover,
+   keys:draft.picks.map(p=>p.key),events:draft.events.map(e=>({...e,keys:[...e.keys]}))});
+  write(draft.folder)
+ }
+ function enabled(){return !!currentFolderId&&book().enabled!==false}
+ function sync(){
+  const show=enabled();
+  for(const b of document.querySelectorAll('.filmStart'))b.hidden=!show;
+  $('filmSetting').hidden=atHome||!currentFolderId;
+  $('filmEnabled').checked=show;
+  if(picking&&!show)pause()
+ }
+ $('filmEnabled').onchange=()=>{
+  if(!currentFolderId)return;
+  book().enabled=$('filmEnabled').checked;
+  write(currentFolderId);sync()
+ };
+ function resume(item){
+  if(!enabled())return;
+  const photosById=new Map(allPhotos.map(p=>[p.key,p]));
+  if(item.keys.some(k=>!photosById.has(k))){
+   sheet('Fotos fehlen');
+   make('p',studio,'Öffne das vollständige Album oder warte, bis alle Fotos geladen sind. Dein Film bleibt erhalten.');
+   button(studio,'Zurück',()=>manager());return
+  }
+  draft={...item,folder:currentFolderId,epoch:selectionEpoch,picks:item.keys.map(k=>photosById.get(k)),
+   events:item.events.map(e=>({...e,keys:new Set(e.keys)}))};
+  studio.close();picking=true;document.body.classList.add('picking');roll.hidden=false;
+  gridFilterPanel='';setGridTagPopup(false);updateGridTools();layout();paint()
+ }
+ function filmName(item){if(item.title==='Für '+item.name)return item.title;return [item.title,item.name?'für '+item.name:''].filter(Boolean).join(' · ')||'Ohne Titel'}
+ function create(photo){
+  sheet('Neuer 36er-Film');
+  const item={id:crypto.randomUUID(),title:'',name:'',message:'',cover:null,keys:[],events:[]};
+  const name=field(studio,'Für wen ist der Film?',item,'name',26);
+  field(studio,'Filmtitel (optional)',item,'title',70);
+  const row=make('div',studio);row.className='filmRow';
+  button(row,'Zurück',()=>manager(photo));
+  button(row,photo?'Anlegen & hinzufügen':'Film anlegen',()=>{
+   if(!enabled())return;
+   if(!item.name.trim()){name.focus();name.placeholder='Bitte einen Namen eingeben';return}
+   item.name=item.name.trim();
+   item.title=item.title.trim()||'Für '+item.name;
+   book().films.push(item);write(currentFolderId);
+   if(photo)addTo(item,photo);else resume(item)
+  }).className='primary'
+ }
+ function addTo(item,photo){
+  if(!enabled()||item.keys.includes(photo.key)||item.keys.length>=36)return;
+  if(picking&&draft.id===item.id)togglePhoto(photo);
+  else{item.keys.push(photo.key);write(currentFolderId)}
+  studio.close();navNotice('Hinzugefügt · '+filmName(item)+' · '+item.keys.length+' / 36')
+ }
+ function manageItem(item){
+  sheet('Film bearbeiten');
+  const edit={name:item.name,title:item.title};
+  const name=field(studio,'Empfänger',edit,'name',26);
+  const title=field(studio,'Filmtitel',edit,'title',70);
+  const row=make('div',studio);row.className='filmRow';
+  button(row,'Film löschen',()=>{
+   sheet('Film löschen?');
+   make('p',studio,filmName(item)+' wird gelöscht. Alle Fotos bleiben im Album.');
+   button(studio,'Abbrechen',()=>manager());
+   button(studio,'Entwurf löschen',()=>{
+    book().films=book().films.filter(f=>f.id!==item.id);write(currentFolderId);
+    if(draft?.id===item.id){if(picking)pause();draft=null}
+    manager()
+   })
+  });
+  button(row,'Speichern',()=>{
+   if(!name.value.trim()||!title.value.trim()){(!name.value.trim()?name:title).focus();return}
+   Object.assign(item,edit);write(currentFolderId);
+   if(draft?.id===item.id){Object.assign(draft,edit);if(picking)paint()}
+   manager()
+  }).className='primary'
+ }
+ function manager(photo=null){
+  if(!enabled())return;
+  sheet(photo?'Zum 36er-Film hinzufügen':'Meine 36er-Filme');
+  if(photo)thumb(studio,photo).className='addThumb';
+  make('p',studio,photo?'Wähle einen Film aus diesem Album.':'Entwürfe für dieses Album werden in diesem Browser gespeichert.');
+  for(const item of book().films){
+   const row=make('div',studio);row.className='draftRow';
+   const duplicate=photo&&item.keys.includes(photo.key),full=photo&&item.keys.length>=36;
+   const b=button(row,'',()=>photo?addTo(item,photo):resume(item));
+   b.disabled=!!(duplicate||full);
+   make('strong',b,item.title);
+   make('span',b,[item.name,item.keys.length+' / 36',duplicate?'Schon enthalten':full?'Voll':picking&&draft.id===item.id?'Aktiv':''].filter(Boolean).join(' · '));
+   if(!photo){
+    const edit=button(row,'',()=>manageItem(item));
+    edit.setAttribute('aria-label',filmName(item)+' bearbeiten');
+    edit.innerHTML=icon('M4 20l5-1 12-12-4-4L5 15zM14 6l4 4')
+   }
+  }
+  button(studio,'+ Neuer Film',()=>create(photo)).className='primary'
+ }
+ window.BildraumFilms={enabled,sync,add:photo=>manager(photo),icon:filmIcon};
  function enter(){
+  if(!enabled())return;
   let skip=false;try{skip=localStorage.getItem('staging8:filmIntro')==='off'}catch{}
-  if(picking||skip){start();return}
+  if(book().films.length||skip){manager();return}
   sheet('36 Bilder. Ein persönlicher Film.');
-  make('p',studio,'Wähle 36 Fotos aus einem Album. Du kannst filtern, die Reihenfolge ändern und den Film mit einer persönlichen Nachricht gestalten.');
-  make('p',studio,'Diese Testversion zeigt die Vorschau auf diesem Gerät. Sie lädt keine Fotos hoch.');
+  make('p',studio,'Lege für jede Person einen eigenen Film an. Wähle 36 Fotos und gestalte die Fototüte. Die Vorschau bleibt lokal.');
   const label=make('label',studio),check=make('input',label);check.type='checkbox';label.append(' Nicht mehr anzeigen');
-  button(studio,'Film zusammenstellen',()=>{if(check.checked)try{localStorage.setItem('staging8:filmIntro','off')}catch{}studio.close();start()}).className='primary'
+  button(studio,'Film zusammenstellen',()=>{if(check.checked)try{localStorage.setItem('staging8:filmIntro','off')}catch{}create()}).className='primary'
  }
  for(const bar of [$('gridFilterRail'),$('gridToolsRow')]){
   const toggle=button(bar,'',()=>{});toggle.innerHTML=icon('M3 6h18M6 12h12m-9 6h6')+'Filter';toggle.className='filmKey';
@@ -88,7 +198,7 @@
   button(studio,'Fertig',()=>studio.close()).className='primary'
  }
  function paint(){
-  paintTiles();const scroll=strip.scrollLeft;strip.replaceChildren();
+  save();$('filmActive').textContent=filmName(draft);paintTiles();const scroll=strip.scrollLeft;strip.replaceChildren();
   $('rollCount').textContent=selected().length+' / 36';next.disabled=selected().length!==36;
   hint.textContent=selected().length?'Bild antippen oder ziehen, um die Reihenfolge zu ändern.':'Tippe im Grid auf deine Fotos.';
   selected().forEach((p,i)=>{
@@ -103,8 +213,9 @@
   if(!p)return;
   e.preventDefault();e.stopImmediatePropagation();togglePhoto(p)
  },true);
- for(const type of ['pointerdown','contextmenu'])grid.addEventListener(type,e=>{if(picking&&e.target.closest('.tile')){e.stopImmediatePropagation();if(type==='contextmenu')e.preventDefault()}},true);
- roll.querySelector('button').onclick=()=>{sheet('Auswahl schließen?');make('p',studio,'Dein Entwurf bleibt, solange du in diesem Album bleibst.');button(studio,'Entwurf behalten',()=>{studio.close();pause()});button(studio,'Verwerfen',()=>{studio.close();pause();draft=null})};
+ sync();
+ $('filmActive').onclick=()=>manager();
+ roll.querySelector('.filmRow button').onclick=()=>{save();pause()};
  new MutationObserver(()=>{if(picking&&(atHome||active||albumLanding||draft.folder!==currentFolderId||draft.epoch!==selectionEpoch)){picking=false;roll.hidden=true;document.body.classList.remove('picking');paintTiles()}}).observe(document.body,{attributes:true,attributeFilter:['class']});
  // A short swipe scrolls the strip. A hold lifts one frame for reordering.
  let touch=null;
@@ -144,18 +255,18 @@
  }
  function field(parent,label,target,key,max,multi=false){
   const line=make('label',parent,label),input=make(multi?'textarea':'input',line);
-  input.maxLength=max;input.value=target[key];input.oninput=()=>target[key]=input.value;return input
+  input.maxLength=max;input.value=target[key];input.oninput=()=>{target[key]=input.value;if(picking&&studio.dataset.design===draft.id)save()};return input
  }
  function choices(parent,chosen,change){
   const shelf=make('div',parent);shelf.className='choices';
   function refresh(){selected().forEach((p,i)=>shelf.children[i].setAttribute('aria-pressed',String(chosen(p.key))))}
   selected().forEach((p,i)=>{
-   const b=button(shelf,'',()=>{change(p.key);refresh()});b.setAttribute('aria-label','Bild '+(i+1));thumb(b,p)
+   const b=button(shelf,'',()=>{change(p.key);refresh();save()});b.setAttribute('aria-label','Bild '+(i+1));thumb(b,p)
   });refresh()
  }
  function design(){
   if(selected().length!==36)return;
-  sheet('Film gestalten');
+  sheet('Film gestalten');studio.dataset.design=draft.id;
   const personal=section('Fototüte & Nachricht',true);
   const name=field(personal,'Name auf der Fototüte',draft,'name',26);
   const title=field(personal,'Filmtitel',draft,'title',70);
@@ -171,18 +282,18 @@
    const box=make('fieldset',cards);
    field(box,'Titel',event,'title',70);field(box,'Beschreibung',event,'description',1000,true);
    choices(box,k=>event.keys.has(k),k=>event.keys.has(k)?event.keys.delete(k):event.keys.add(k));
-   button(box,'Moment entfernen',()=>{draft.events.splice(draft.events.indexOf(event),1);box.remove();suggest()})
+   button(box,'Moment entfernen',()=>{draft.events.splice(draft.events.indexOf(event),1);box.remove();suggest();save()})
   }
   function suggest(){
    suggestions.replaceChildren();
    for(const e of offered)if(!draft.events.some(x=>x.id===e.id)){
     button(suggestions,'+ '+e.title+' · '+e.keys.length,()=>{
-     const event={...e,keys:new Set(e.keys)};draft.events.push(event);card(event);suggest()
+     const event={...e,keys:new Set(e.keys)};draft.events.push(event);card(event);save();suggest()
     })
    }
   }
   suggest();draft.events.forEach(card);
-  button(group,'+ Neuer Moment',()=>{const event={title:'',description:'',keys:new Set()};draft.events.push(event);card(event);cards.lastChild.querySelector('input').focus()});
+  button(group,'+ Neuer Moment',()=>{const event={title:'',description:'',keys:new Set()};draft.events.push(event);card(event);save();cards.lastChild.querySelector('input').focus()});
   const status=make('p',studio,'Nur lokale Vorschau. Teilen ist in dieser Testversion noch nicht verfügbar.');status.setAttribute('role','status');
   const row=make('div',studio);row.className='filmRow';
   button(row,'Zur Auswahl',()=>studio.close());
@@ -197,7 +308,7 @@
  }
  next.onclick=design;
  let token=0;
- studio.onclose=()=>{token++};
+ studio.onclose=()=>{token++;if(picking&&draft){save();$('filmActive').textContent=filmName(draft)}};
  async function showPreview(status){
   const request=++token,pics=[...selected()],images=[];
   const data={recipient:draft.name.trim(),title:draft.title.trim(),message:draft.message.trim(),cover:pics.findIndex(p=>p.key===draft.cover),events:draft.events.map(e=>({title:e.title,description:e.description,frames:pics.flatMap((p,i)=>e.keys.has(p.key)?[i]:[])}))};
