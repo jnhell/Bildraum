@@ -931,3 +931,12 @@ body.tag-mode #detailReviewEnd{background:var(--tag-work-surface)}
 .private-storage-section{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--ui-divider)}
 .private-storage-section .cache-row{font-weight:500}
 .private-storage-section p{margin:0}
+
+/* Two-line storage controls, aligned with the settings icon column. */
+.cache-block{display:grid;gap:0;min-width:0}
+.cache-block+.cache-block{border-top:1px solid var(--ui-divider);padding-top:6px}
+.cache-label-row{font-weight:500}
+.cache-value-row output{font-size:23px;font-weight:600;line-height:1.2}
+.cache-block .cache-row{min-height:44px}
+.cache-delete{display:grid;place-items:center;flex:0 0 44px;width:44px;min-height:44px;padding:0;color:#c6c8ce;border-radius:var(--radius-button)}
+.cache-delete:active{background:#ffffff18;color:var(--text-white)}
