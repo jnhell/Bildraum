@@ -940,3 +940,35 @@ body.tag-mode #detailReviewEnd{background:var(--tag-work-surface)}
 .cache-block .cache-row{min-height:44px}
 .cache-delete{display:grid;place-items:center;flex:0 0 44px;width:44px;min-height:44px;padding:0;color:#c6c8ce;border-radius:var(--radius-button)}
 .cache-delete:active{background:#ffffff18;color:var(--text-white)}
+
+/* Swipe classification uses the same album cards, typography and progress screen. */
+.swipe-game{margin-inline:var(--album-inset);max-width:560px}
+#swipeSettings{min-height:44px;width:44px;display:grid;place-items:center}
+.swipe-config{display:grid;gap:12px;padding:20px}
+.swipe-config p{margin:0;color:var(--ui-muted);line-height:1.4}
+.swipe-config label{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,1.35fr);align-items:center;gap:8px;min-height:44px;font-size:14px}
+.swipe-config label small{display:block;color:var(--ui-muted);font-size:11px}
+.swipe-config select{min-width:0;width:100%;min-height:44px;border:1px solid var(--ui-border);background:var(--ui-control);color:var(--ui-ink);border-radius:var(--radius-button);padding:0 6px;font:inherit}
+.swipe-game svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round;flex:none}
+.swipe-primary{min-height:44px;background:#efefef;color:#171719;border-radius:var(--radius-pill);font-weight:600;padding:0 16px}
+.swipe-primary:disabled,.swipe-game button:disabled{opacity:.45}
+.swipe-top{display:flex;align-items:center;gap:12px;padding:10px 14px}
+.swipe-top output{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ui-muted)}
+.swipe-top progress{min-width:0;flex:1;height:4px;accent-color:#e5e5e5}
+#swipeToggle{min-height:44px;padding:0 12px;border-radius:var(--radius-pill);background:var(--ui-control);font-weight:500;white-space:nowrap}
+#swipeBoard{position:relative;display:grid;place-items:center;isolation:isolate;height:clamp(240px,44svh,410px);overflow:hidden;padding:12px 20px}
+#swipeCard{position:relative;display:grid;place-items:center;width:100%;height:100%;min-height:0;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+#swipeBoard.is-playing #swipeCard{touch-action:none;cursor:grab}
+#swipeCard img{width:100%;height:100%;min-height:0;max-height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+#swipeHint{position:absolute;top:50%;left:50%;max-width:90%;transform:translate(-50%,-50%);background:rgba(20,20,20,.85);backdrop-filter:blur(10px);border:1px solid #fff9;border-radius:var(--radius-button);padding:8px 14px;font-size:clamp(18px,4vw,25px);font-weight:600;text-align:center;overflow-wrap:anywhere;pointer-events:none}
+#swipeBoard.swipe-ready #swipeHint{background:#eee;color:#171719;border-color:#fff}
+#swipePaused,#swipeLoading{position:absolute;display:flex;align-items:center;gap:8px;justify-content:center;pointer-events:none;background:#171719d9;border-radius:var(--radius-pill);padding:9px 16px;z-index:2}
+#swipePaused{inset:auto auto 50%;transform:translateY(50%)}
+#swipeLoading{font-size:13px;margin:0;bottom:12px}
+.swipe-directions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px 14px 14px}
+.swipe-directions button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:7px 10px;background:var(--ui-control);border-radius:var(--radius-pill);font-size:14px;min-width:0}
+.swipe-directions button span{overflow-wrap:anywhere}
+#swipeChoicedown{grid-column:1/-1;justify-self:center;max-width:100%}
+#swipeDoneCategories:empty{display:none}
+#swipeDoneCategories p+p{margin-top:4px!important}
+@media(min-width:950px){.swipe-game{max-width:680px}#swipeBoard{height:clamp(330px,52svh,530px)}}
