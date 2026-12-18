@@ -245,7 +245,6 @@ html.focus-grid:not(:has(body.home,body.viewing,body.settings-open,body.album-la
 .rating-sub-head{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#eee;gap:8px}
 .rating-sub-head button{min-height:36px;padding:0 8px;color:#ddd;font-size:13px}
 #starButtons{width:100%;flex:auto}#starButtons button{min-height:48px}
-#viewer.tag-editing{touch-action:pan-y}#ratingPanel:has(#tagSub:not([hidden])){touch-action:pan-y}
 .tag-entry{display:flex;gap:6px;align-items:center;min-width:0}.tag-entry input,.tag-manage-row input{display:block;min-width:0;flex:1;width:100%;border:1px solid #ffffff30;border-radius:10px;background:#ffffff0c;color:var(--text-white);padding:10px;font:inherit;min-height:42px;user-select:text;-webkit-user-select:text;touch-action:manipulation;font-size:16px}
 .tag-entry button,.tag-manage-row button,.tag-reset{background:#ffffff13;border:1px solid #ffffff25;border-radius:10px;padding:0 10px;min-height:42px;color:#eee;font-size:13px;flex-shrink:0}
 .tag-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0}.tag-chip{border:1px solid #ffffff32;background:#ffffff0b;border-radius:18px;padding:6px 11px;min-height:38px;font-size:14px;color:#ddd;overflow-wrap:anywhere;max-width:100%;white-space:normal;text-align:left}.tag-chip[aria-pressed=true]{background:#e8e8e8;color:#161616;border-color:#e8e8e8}.tag-chip.exclude[aria-pressed=true]{background:#f3c6c6;color:#3b1717;border-color:#f3c6c6}.tag-note{font-size:12px;color:#bbb;line-height:1.4;margin:0}.tag-manage-row{display:flex;align-items:center;gap:5px;min-width:0}.tag-manage-row button{padding:0 8px}.tag-manage-row .delete-tag{color:#f3c6c6}.tag-filter-fields{display:grid;gap:8px;margin-top:8px}.tag-filter-fields select{width:100%}.tag-filter-fields .field-label{margin-top:5px}
@@ -549,10 +548,9 @@ header#navigation #homeVersion{margin-right:auto;width:auto;min-width:44px;min-h
 .review-dots button::after{content:"";width:6px;height:6px;border-radius:50%;background:#888}
 .review-dots button[aria-current=true]::after{background:white;transform:scale(1.35)}
 #recentList .recent-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:anywhere;line-height:1.25}
-#imageTagList{display:block}
-#imageTagList .tag-chips,#tagWorkGroups .tag-chips,#albumTagGameChoices .tag-chips{gap:3px}
-#imageTagList .tag-chip,#tagWorkGroups .tag-chip,#albumTagGameChoices .tag-chip{min-height:27px;font-size:12px;line-height:1.2;padding:3px 7px}
-#imageTagList .tag-work-group+.tag-work-group,#tagWorkGroups .tag-work-group+.tag-work-group{margin-top:6px}
+#tagWorkGroups .tag-chips,#albumTagGameChoices .tag-chips{gap:3px}
+#tagWorkGroups .tag-chip,#albumTagGameChoices .tag-chip{min-height:27px;font-size:12px;line-height:1.2;padding:3px 7px}
+#tagWorkGroups .tag-work-group+.tag-work-group{margin-top:6px}
 /* Settings help and grouped tag management */
 .icon-control svg,#albumHeroActions svg,#detailDestinations svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .setting-with-info{display:flex;align-items:center;gap:6px;min-width:0}
@@ -915,13 +913,6 @@ body.tag-mode #detailReviewEnd{background:var(--tag-work-surface)}
 
 
 /* Shared tag sheet resizing and live section reordering. */
-#tagSub{display:flex;flex-direction:column;overflow:hidden;gap:5px}
-#tagSub .rating-sub-head,#imageTagMode,#imageTagNote{flex:none}
-#imageTagList{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
-#imageTagResize{display:grid;place-items:center;width:76px;height:30px;cursor:ns-resize;touch-action:none;border-radius:8px}
-#imageTagResize::before{content:'';width:36px;height:4px;background:#8b8b91;border-radius:4px}
-#imageTagResize:focus-visible{outline:2px solid #fff}
-#imageTagMode{width:100%;margin:0;min-height:40px}
 #albumOrder li{transition:transform 150ms cubic-bezier(.2,.7,.2,1)}
 #albumOrder li.order-placeholder{background:#ffffff07;outline:1px dashed #ffffff60}
 #albumOrder li.order-placeholder>*{opacity:0}
@@ -930,3 +921,13 @@ body.tag-mode #detailReviewEnd{background:var(--tag-work-surface)}
 .order-ghost button{min-width:36px;min-height:40px;padding:0;font-size:19px;border-radius:var(--radius-image)}
 #privateAlbumProgress{width:100%;height:6px;accent-color:#eee}
 @media(prefers-reduced-motion:reduce){#albumOrder li{transition:none}}
+
+/* Category progress and local storage details. */
+.review-progress{display:grid;gap:5px;text-align:center;margin:8px 0;max-width:100%;width:100%}
+.review-progress p{margin:0!important;font-size:13px;color:#b8b8ba;line-height:1.35}
+.review-progress .review-progress-count{color:#f5f5f5;font-weight:600;font-size:14px}
+.review-progress progress{width:100%;height:5px;border:0;border-radius:4px;overflow:hidden;accent-color:#e5e5e5}
+.review-progress .review-progress-today{margin-top:5px!important;color:#ddd}
+.private-storage-section{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--ui-divider)}
+.private-storage-section .cache-row{font-weight:500}
+.private-storage-section p{margin:0}

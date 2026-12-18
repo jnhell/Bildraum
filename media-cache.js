@@ -23,7 +23,7 @@ async function resize(blob,edge=1440){
 }
 async function clear(folder){revision++;const task=queue.catch(()=>{}).then(async()=>{try{if(folder){const rows=await inventory();await tx('readwrite',(s,m)=>{for(const r of rows)if(r.folder===folder){s.delete(r.key);m.delete(r.key);}});pin(folder,false);}else{await tx('readwrite',(s,m)=>{m.clear();return s.clear();});pins=Object.create(null);try{localStorage.removeItem('bildraum.offline.folders.v1');}catch{}}return true;}catch{return false;}});queue=task;return task;}
 async function count(folder,items){try{const rows=await inventory(),keys=new Set(rows.filter(r=>r.folder===folder).map(r=>r.key));return items.filter(p=>keys.has(key(folder,p))).length;}catch{return 0;}}
-async function size(){try{return (await inventory()).reduce((n,r)=>n+r.bytes,0);}catch{return 0;}}
+async function size(folder=null){try{return (await inventory()).reduce((n,r)=>n+(!folder||r.folder===folder?r.bytes:0),0);}catch{return 0;}}
 function reconcile(folder,items){const keys=new Set(items.map(p=>key(folder,p))),rev=revision;const task=queue.catch(()=>{}).then(async()=>{if(rev!==revision)return;const rows=await inventory();if(rev!==revision)return;await tx('readwrite',(s,m)=>{for(const r of rows)if(r.folder===folder&&!keys.has(r.key)){s.delete(r.key);m.delete(r.key);}});}).catch(()=>{});queue=task;return task;}
 async function available(){try{return new Set((await inventory()).map(r=>r.key));}catch{return new Set();}}
 window.BildraumMedia={get,put,resize,clear,count,size,pinned,pin,reconcile,available,key};

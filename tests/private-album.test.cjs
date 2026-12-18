@@ -53,5 +53,6 @@ test('failed replacement preserves previous snapshot and removes uncommitted cop
 });
 test('removing one private album does not remove another',async()=>{
  const f=fixture();await f.save();f.ctx.currentFolderId='b';await f.save();
+ assert.equal(await f.api.size('a'),12);assert.equal(await f.api.size('b'),12);assert.equal(await f.api.size(),24);
  assert.equal(await f.api.clear('a'),true);assert.equal((await f.api.restore('a')).length,0);assert.equal((await f.api.restore('b')).length,1);
 });

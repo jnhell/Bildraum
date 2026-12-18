@@ -138,8 +138,9 @@
    void render();return true;
   }catch(e){return e.name==='NotFoundError';}
  }
- async function size(){
+ async function size(id=null){
   if(!available())return 0;
+  if(id)return (await info(id))?.bytes||0;
   try{let total=0;for await(const dir of (await root()).values()){if(dir.kind!=='directory')continue;total+=(await manifest(dir))?.bytes||0;}return total;}catch{return 0;}
  }
  $('privateAlbumSave').onclick=()=>void save();
