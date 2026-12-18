@@ -52,7 +52,22 @@
  function enabled(){return !!currentFolderId&&book().enabled!==false}
  function sync(){
   const show=enabled();
-  for(const b of document.querySelectorAll('.filmStart'))b.hidden=!show;
+  for(const bar of [$('gridFilterRail'),$('gridToolsRow')]){
+   const toggle=bar.querySelector('.filmKey'),launch=bar.querySelector('.filmStart'),choices=bar.querySelector('.gridFilterChoices');
+   if(!toggle||!launch||!choices)continue;
+   toggle.hidden=launch.hidden=!show;
+   if(bar.classList.contains('film-disabled')===!show)continue;
+   bar.classList.toggle('film-disabled',!show);
+   if(show){
+    choices.append(...bar.querySelectorAll('[data-grid-filter]:not([data-grid-filter="sort"])'));
+    choices.hidden=false;
+   }else{
+    const sort=bar.querySelector('[data-grid-filter="sort"]');
+    for(const b of [...choices.children])bar.insertBefore(b,sort);
+    choices.hidden=true;
+    bar.classList.remove('expanded');toggle.setAttribute('aria-expanded','false');
+   }
+  }
   $('filmSetting').hidden=atHome||!currentFolderId;
   $('filmEnabled').checked=show;
   if(picking&&!show)pause()

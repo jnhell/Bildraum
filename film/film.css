@@ -28,7 +28,7 @@ body.picking .tile[data-frame]:after{content:attr(data-frame);position:absolute;
 #studio summary{cursor:pointer;font-weight:600}
 #studio label{display:block;margin:12px 0}
 #studio :is(input:not([type=checkbox]),textarea){display:block;font:inherit;width:100%;background:#09090b;border:1px solid #ffffff24;border-radius:12px;color:white;padding:12px;margin:6px 0;min-height:44px}
-#studio input[type=checkbox]{accent-color:white;width:18px;height:18px;vertical-align:middle}
+#studio input[type=checkbox]{vertical-align:middle}
 #studio textarea{min-height:96px}
 #studio fieldset{margin:12px 0;min-width:0;border:1px solid #fff2;border-radius:12px;padding:10px}
 #studio button,#roll button,#screen81 button{min-height:44px;min-width:42px;padding-inline:14px;border:0;border-radius:28px;background:#ffffff12;color:white;display:inline-flex;align-items:center;justify-content:center;gap:5px;font:inherit}
@@ -56,3 +56,7 @@ body:has(#studio[open]),body:has(#screen81[open]){overflow:hidden}
 #roll #filmActive{min-height:30px;background:none;max-width:100%;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;font-weight:600}
 #roll #filmActive:after{content:' ⌄';color:#ccc}
 body.picking #grid{padding-bottom:245px}
+
+:is(#gridToolsRow,#gridFilterRail).film-disabled{flex-wrap:nowrap;gap:3px;justify-content:space-between}
+:is(#gridToolsRow,#gridFilterRail) .filmKey[hidden],.gridFilterChoices[hidden]{display:none!important}
+:is(#gridToolsRow,#gridFilterRail).film-disabled .grid-filter-icon{flex:1 1 44px;min-width:0}

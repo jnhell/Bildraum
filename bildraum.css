@@ -629,7 +629,7 @@ body.viewing #spectrumExplorer{display:none}
 input[type=checkbox]:not([hidden]){appearance:none;-webkit-appearance:none;display:inline-grid;align-items:center;position:relative;width:42px;height:24px;padding:0;margin:0;border:1px solid #ffffff3a;border-radius:var(--radius-panel);background:#48484e;flex:none;vertical-align:middle;cursor:pointer}
 input[type=checkbox]:not([hidden])::before{content:'';position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:100%;background:#f4f4f4}
 input[type=checkbox]:checked:not([hidden]){background:#218449;border-color:#50ac74}
-input[type=checkbox]:checked:not([hidden])::before{left:20px;content:'✓';color:#16703a;text-align:center;font:700 14px/18px Barlow,system-ui,sans-serif}
+input[type=checkbox]:checked:not([hidden])::before{left:20px;content:''}
 input[type=checkbox]:focus-visible{outline:2px solid #fff;outline-offset:3px}
 input[type=checkbox]:disabled{opacity:.5}
 #albumOrder{display:grid;gap:4px;padding:0;margin:0;list-style:none}
@@ -913,3 +913,20 @@ body.tag-mode #detailReviewEnd{background:var(--tag-work-surface)}
 }
 @media(prefers-reduced-motion:reduce){#detailReviewControls{transition:none}}
 
+
+/* Shared tag sheet resizing and live section reordering. */
+#tagSub{display:flex;flex-direction:column;overflow:hidden;gap:5px}
+#tagSub .rating-sub-head,#imageTagMode,#imageTagNote{flex:none}
+#imageTagList{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+#imageTagResize{display:grid;place-items:center;width:76px;height:30px;cursor:ns-resize;touch-action:none;border-radius:8px}
+#imageTagResize::before{content:'';width:36px;height:4px;background:#8b8b91;border-radius:4px}
+#imageTagResize:focus-visible{outline:2px solid #fff}
+#imageTagMode{width:100%;margin:0;min-height:40px}
+#albumOrder li{transition:transform 150ms cubic-bezier(.2,.7,.2,1)}
+#albumOrder li.order-placeholder{background:#ffffff07;outline:1px dashed #ffffff60}
+#albumOrder li.order-placeholder>*{opacity:0}
+.order-ghost{position:fixed;z-index:2000;display:flex;align-items:center;gap:5px;list-style:none;padding:0 6px;background:#454549;border:1px solid #ffffff85;border-radius:10px;box-shadow:0 8px 26px #0009;pointer-events:none;color:#fff;box-sizing:border-box}
+.order-ghost span{flex:1}
+.order-ghost button{min-width:36px;min-height:40px;padding:0;font-size:19px;border-radius:var(--radius-image)}
+#privateAlbumProgress{width:100%;height:6px;accent-color:#eee}
+@media(prefers-reduced-motion:reduce){#albumOrder li{transition:none}}
