@@ -972,3 +972,12 @@ body.tag-mode #detailReviewEnd{background:var(--tag-work-surface)}
 #swipeDoneCategories:empty{display:none}
 #swipeDoneCategories p+p{margin-top:4px!important}
 @media(min-width:950px){.swipe-game{max-width:680px}#swipeBoard{height:clamp(330px,52svh,530px)}}
+
+/* Collapsible tag category management, without nested settings accordion chrome. */
+.tag-group-toggle{min-width:0;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 6px;text-align:left;font-weight:600;color:var(--text-white);background:transparent}
+.tag-group-toggle span{min-width:0;overflow-wrap:anywhere}
+.tag-group-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round;flex:none;color:var(--ui-muted);transition:transform 150ms ease}
+.tag-group-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.tag-group-content{display:grid;gap:8px;min-width:0}
+.tag-group-content .tag-group-edit input{font-weight:600}
+@media(prefers-reduced-motion:reduce){.tag-group-toggle svg{transition:none}}
