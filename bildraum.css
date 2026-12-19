@@ -1037,7 +1037,7 @@ body.home{overflow:hidden}
  background:#161719bf;color:#fff;border-radius:var(--radius-pill);touch-action:manipulation;
 }
 .album-hero-nav button:disabled{opacity:.42}
-body.album-landing:not(.viewing) #navigation #folderBtn{display:none}
+body.album-landing:not(.viewing):has(#albumLanding:not([hidden])) #navigation #folderBtn{display:none}
 #filterPanel,#filterPanel .settings-heading{background:var(--chrome-panel)}
 #filterPanel .settings-scroll .settings-group,#filterPanel .settings-content .view-setting,#filterPanel .settings-content .setting-with-info:has(>label.view-setting),#filterPanel .gap-setting{background:var(--chrome-surface)}
 #filterPanel .settings-scroll .settings-route-open{background:none}
@@ -1063,3 +1063,11 @@ header#navigation,body.viewing header#navigation,body.home header#navigation,#gr
 @media(prefers-reduced-motion:reduce){
  #navigation button,#gridTools button,.album-hero-nav button,#filterPanel button,#filterPanel summary,.stack-action,#filterPanel input[type=checkbox],#filterPanel input[type=checkbox]::before,#albumOrder li,.tag-group-toggle svg,.timeline-photos.is-settling .timeline-photo-strip,.timeline-photos.is-settling .timeline-photo-glow{transition:none!important}
 }
+
+/* Native range interaction with the same control and focus treatment. */
+#filterPanel input[type=range]{appearance:none;-webkit-appearance:none;background:transparent;height:44px;min-height:44px;cursor:pointer}
+#filterPanel input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:#68696e}
+#filterPanel input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:#68696e}
+#filterPanel input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border:0;border-radius:50%;background:#fafafa}
+#filterPanel input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fafafa}
+#filterPanel input[type=range]:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:8px}
