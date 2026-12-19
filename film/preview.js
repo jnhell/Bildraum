@@ -12,7 +12,16 @@ const numbers=['5870 33','6341 77','6129 04','6086 66','5963 29','6140 12'];
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const page=document.createElement('canvas');
 stage.append(page);
-function image(url){const img=new Image();img.src=url;return img.decode().then(()=>img)}
+function image(url){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();
+  let done=false;const finish=(error)=>{if(done)return;done=true;clearTimeout(timer);img.onload=img.onerror=null;if(error)reject(error);else resolve(img)};
+  const timer=setTimeout(()=>finish(Error('Bild konnte nicht geladen werden.')),20000);
+  img.onload=()=>finish();img.onerror=()=>finish(Error('Bild konnte nicht geladen werden.'));
+  img.src=url;
+  if(img.complete&&img.naturalWidth)finish()
+ })
+}
 function paint(h,draw){
  const c=document.createElement('canvas');c.width=1024;c.height=h;
  const ctx=c.getContext('2d');draw(ctx);return c
@@ -87,9 +96,10 @@ function lid(img,inside){
  })
 }
 // Tessellated paper, perspective and a hinged flap. Draw from back to front.
-function renderer(){
- const gl=page.getContext('webgl',{alpha:true,antialias:true});
+function renderer(forcePlain=false){
+ const gl=forcePlain?null:page.getContext('webgl',{alpha:true,antialias:true});
  if(!gl){
+  page.hidden=true;
   const layers=new Map();
   return {begin(){for(let c of layers.values())c.hidden=true},
    draw(src,x,y,w,h,angle,turn,fold,light,alpha){
@@ -196,9 +206,13 @@ async function buildPrint(img,source){
    const w=photo.naturalWidth,h=photo.naturalHeight,scale=Math.min(wMax/w,hMax/h);
    c.drawImage(photo,x+(cellW-w*scale)/2,y+(hMax-h*scale)/2,w*scale,h*scale);
    c.fillText(String(i+1).padStart(2,'0'),x+cellW/2,y+hMax+29);
-   holder.className='photo';tile.width=w;tile.height=h;tile.getContext('2d').drawImage(photo,0,0);
+   const previewScale=Math.min(1,420/Math.max(w,h));
+   holder.className='photo';tile.width=Math.max(1,Math.round(w*previewScale));tile.height=Math.max(1,Math.round(h*previewScale));
+   tile.getContext('2d').drawImage(photo,0,0,tile.width,tile.height);
+   photoSources.push({url,thumb:tile.toDataURL('image/jpeg',.88),width:w,height:h});
+   photo.removeAttribute('src');
    holder.append(tile);prints.push(holder);$('#pile').append(holder)
-  }finally{URL.revokeObjectURL(url)}
+  }catch(error){URL.revokeObjectURL(url);throw error}
  }
  c.translate(2400,1600);c.rotate(Math.PI);
  c.drawImage(source,115,74,399,67,60,14,310,52);
@@ -234,7 +248,8 @@ function walletBox(){
  return {w,y,top:y-.75*w,lip:y-.75*w+237*w/1024}
 }
 // One reversible path per print. A fractional cursor is a print in flight.
-const prints=[];
+const prints=[],photoSources=[];
+window.addEventListener('pagehide',event=>{if(!event.persisted)for(const photo of photoSources)URL.revokeObjectURL(photo.url)});
 let current=0,cursor=0,packing=false;
 // The demo film has its own local rating store, separate from album metadata.
 const ratingsKey='film-labor.sommer98.sterne.v1';
@@ -268,15 +283,33 @@ function updateDock(){
  $('#contact').prepend(envelope);
  for(const c of document.querySelectorAll('#dock canvas')){const copy=c.cloneNode();copy.getContext('2d').drawImage(c,0,0);$('#wallet').append(copy)}
 }
+// Use ordinary img elements for the three active frames, keeping a preview visible
+// even if WebKit evicts decoded images or the high-resolution decode is delayed.
 const frames=Array.from({length:3},()=>{
  const item=document.createElement('div');item.className='exposure';
- item.innerHTML='<div class="negative lit"><span class="halo"><canvas width="225" height="150" class="light"></canvas></span><canvas width="450" height="300"></canvas></div>';
+ item.innerHTML='<div class="negative lit"><span class="halo"><img class="light" alt=""></span><img class="detail-preview" alt=""><img class="detail-original" alt=""></div>';
  $('#rail').append(item);return item
 });
+function detailStatus(){
+ const item=frames.find(frame=>!frame.hidden&&frame.frame===current);
+ const message=item?.failed?'Vorschau wird angezeigt · Bild konnte nicht vollständig dargestellt werden.':'';
+ const status=$('#filmImageStatus');
+ if(status.textContent!==message)status.textContent=message;
+ status.hidden=!message;
+}
+function releaseDetailFrame(item){
+ clearTimeout(item.decodeTimer);
+ item.frame=undefined;item.failed=false;
+ for(const img of item.querySelectorAll('img')){img.onload=img.onerror=null;img.removeAttribute('src')}
+ item.querySelector('.detail-original').classList.remove('loaded');
+}
 function renderDetail(slide){
  const panel=$('#detail');
  panel.hidden=slide<=0;
- if(panel.hidden)return;
+ if(panel.hidden){
+  for(const item of frames)if(item.frame!==undefined)releaseDetailFrame(item);
+  return;
+ }
  panel.style.opacity=slide;
  panel.style.transform='translateY('+((1-slide)*12)+'%)';
  const middle=Math.round(cursor);
@@ -284,20 +317,33 @@ function renderDetail(slide){
   const item=frames[(i+3)%3];
   item.hidden=i<0||i>last81;
   item.style.display=item.hidden?'none':'grid';
-  if(item.hidden)continue;
+  if(item.hidden){if(item.frame!==undefined)releaseDetailFrame(item);continue;}
   if(item.frame!==i){
-   const source=prints[i].firstElementChild;
+   releaseDetailFrame(item);
+   const source=photoSources[i],preview=item.querySelector('.detail-preview'),original=item.querySelector('.detail-original');
+   item.frame=i;
    item.firstElementChild.style.setProperty('--ratio',source.width/source.height);
-   for(const c of item.querySelectorAll('canvas')){
-    const scale=c.classList.contains('light')?.25:1;
-    c.width=Math.round(source.width*scale);c.height=Math.round(source.height*scale);
-    c.getContext('2d').drawImage(source,0,0,c.width,c.height)
-   }
-   item.frame=i
+   preview.src=source.thumb;
+   item.querySelector('.light').src=source.thumb;
+   const loaded=()=>{
+    if(item.frame!==i)return;
+    clearTimeout(item.decodeTimer);item.failed=false;
+    original.classList.add('loaded');detailStatus()
+   };
+   const failed=()=>{
+    if(item.frame!==i)return;
+    clearTimeout(item.decodeTimer);item.failed=true;
+    original.classList.remove('loaded');detailStatus()
+   };
+   original.onload=loaded;original.onerror=failed;
+   item.decodeTimer=setTimeout(()=>{if(item.frame===i&&!original.classList.contains('loaded')){item.failed=true;detailStatus()}},6500);
+   original.decoding='async';original.src=source.url;
+   if(original.complete&&original.naturalWidth)loaded();
   }
   item.style.transform='translate3d('+((i-cursor)*104)+'%,0,0)';
   item.style.opacity=clamp(1-Math.abs(i-cursor)*.6)
  }
+ detailStatus()
 }
 
 function stackLayout(w,slide){
@@ -361,10 +407,8 @@ $('#toLanding').onclick=()=>openOverview('Landing');
 $('#allPhotos').prepend($('#toGrid svg').cloneNode(true));
 $('#allPhotos').onclick=()=>showSelection();
 $('#clearEvent').onclick=()=>showSelection();
-const previewsById=new Map();
 function filmPreview(i){
- if(!previewsById.has(i))previewsById.set(i,photoCanvas(i,400).toDataURL('image/jpeg',.91));
- const img=new Image();img.alt='';img.src=previewsById.get(i);return img
+ const img=new Image();img.alt='';img.decoding='async';img.src=photoSources[i].thumb;return img
 }
 function renderCollections(){
  const list=$('#albumRated'),left=list.scrollLeft;
@@ -548,6 +592,8 @@ function focusPhoto(on){
 function navigation(next){
  if(next!=='Detail'||step!==5||views.hidden)focusPhoto(false);
  mode=next;
+ if(next!=='Feed')updateFeedImages();
+ if(next!=='Detail')renderDetail(0);
  views.hidden=step!==5;
  document.body.classList.toggle('explore',!views.hidden);
  for(const key of ['Landing','Grid','Feed'])$('#to'+key).setAttribute('aria-current',String(mode===key));
@@ -558,26 +604,32 @@ function navigation(next){
 function detail(i){
  if(mode==='Landing')landingY=overview.scrollTop;
  if(mode==='Grid')gridScroll=overview.scrollTop;
- current=cursor=i;
+ current=cursor=i;step=phase=5;
  if(overview.open)overview.close();
- navigation('Detail');update()
+ navigation('Detail');update();updateFeedImages();showObjects()
 }
 function buildTiles(container){
  if(container.children.length)return;
- prints.forEach((photo,i)=>{
-  const tile=document.createElement('button'),badge=document.createElement('span');
-  if(container===feed){
-   const source=photo.firstElementChild;
-   tile.style.aspectRatio=source.width+' / '+source.height;
-   tile.append(source.cloneNode(false))
-  }else{
-   const thumb=document.createElement('canvas');thumb.width=Math.min(420,photo.firstElementChild.width);thumb.height=Math.round(thumb.width*photo.firstElementChild.height/photo.firstElementChild.width);tile.append(thumb)
-  }
-  for(const canvas of tile.querySelectorAll('canvas'))canvas.getContext('2d').drawImage(photo.firstElementChild,0,0,canvas.width,canvas.height);
-  badge.className='score';tile.append(badge);
+ photoSources.forEach((source,i)=>{
+  const tile=document.createElement('button'),badge=document.createElement('span'),img=new Image();
+  img.alt='';img.width=source.width;img.height=source.height;
+  img.loading='lazy';img.decoding='async';img.src=source.thumb;
+  // Feed images can upgrade only when close to the focused photo.
+  if(container===feed)tile.style.aspectRatio=source.width+' / '+source.height;
+  tile.append(img);badge.className='score';tile.append(badge);
   tile.onclick=()=>detail(i);
   container.append(tile)
  })
+}
+function updateFeedImages(){
+ const tiles=feed.children;
+ for(let i=0;i<tiles.length;i++){
+  const img=tiles[i].firstElementChild,source=photoSources[i];
+  const wanted=overview.open&&mode==='Feed'&&Math.abs(i-current)<=1?source.url:source.thumb;
+  if(img.getAttribute('src')===wanted)continue;
+  img.onerror=()=>{img.onerror=null;img.src=source.thumb};
+  img.src=wanted;
+ }
 }
 function filterGrid(reset=true){
  const container=mode==='Feed'?feed:grid;
@@ -639,9 +691,9 @@ overview.oncancel=e=>{e.preventDefault();detail(current)};
 // Use the shortest column while keeping film order in the DOM.
 function layoutFilm(){
  const gap=Number(photoGap.value),width=(grid.clientWidth-gap)/2,heights=[0,0];
- for(const tile of grid.children){
+ for(const [i,tile] of Array.from(grid.children).entries()){
   if(tile.hidden)continue;
-  const col=heights[0]<=heights[1]?0:1,photo=tile.firstElementChild;
+  const col=heights[0]<=heights[1]?0:1,photo=photoSources[i];
   const height=width*photo.height/photo.width;
   Object.assign(tile.style,{width:width+'px',height:height+'px',left:col*(width+gap)+'px',top:heights[col]+'px'});
   heights[col]+=height+gap
@@ -678,7 +730,8 @@ function focusFeed(){
  const progress=prev&&next?clamp(before/(before+after)):prev?0:1;
  if(prev)prev.style.setProperty('--feed-shade',feedDim*progress);
  if(next)next.style.setProperty('--feed-shade',feedDim*(1-progress));
- if(Math.abs(center(tiles[current])-mid)>Math.min(before,after)+18)current=cursor=before<=after?lo-1:lo
+ if(Math.abs(center(tiles[current])-mid)>Math.min(before,after)+18)current=cursor=before<=after?lo-1:lo;
+ updateFeedImages()
 }
 function scrollFilm(){
  scrollFrame=0;
@@ -777,7 +830,7 @@ function showObjects(){
  group.hidden=phase<=2.52;
  if(group.hidden)return;
  const pull=clamp(phase-3),slide=clamp(phase-4);
- renderDetail(slide);
+ renderDetail(overview.open?0:slide);
  const cx=W*.5,cy=H*.5-14;
  const box=walletBox(),w0=box.w*.89;
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -871,12 +924,21 @@ stage.onwheel=e=>{
 function resize(){
  W=stage.clientWidth;H=stage.clientHeight;width=Math.min(W*.83,(H-(H<501?105:178))*.62,520);
  width=Math.max(width,85);
- let ratio=Math.min(2,devicePixelRatio);
+ let ratio=Math.min(1.5,devicePixelRatio);
  page.width=W*ratio;page.height=H*ratio;page.style.width=W+'px';page.style.height=H+'px';boundPan();wake()
 }
+let envelopeReleased=false;
 function render(){
  draw.begin();
  $('#receipt').style.opacity=1-clamp(phase*2);
+ if(phase>=4.98){
+  if(!envelopeReleased){
+   for(const paper of [...fronts,back,closedBack,...flaps])draw.forget(paper);
+   envelopeReleased=true;
+  }
+  return;
+ }
+ envelopeReleased=false;
  let lift=clamp(phase),turn=clamp(phase-1),open=clamp(phase-2),cx=W/2,cy=H/2-14;
  for(let i=names.length-1;i>=0;i--){
   const d=i-pos,behind=clamp(d,0,4),past=clamp(-d,0,3),chosen=i===index;
@@ -905,7 +967,9 @@ function frame(now){
  if(!drag){cursor+=(current-cursor)*k;pos+=(index-pos)*k;phase+=(step-phase)*k}
  let moving=Math.abs(current-cursor)+Math.abs(index-pos)+Math.abs(step-phase)>.001;
  if(!moving&&!drag){pos=index;phase=step;cursor=current}
- const animating=cue(now);render();showObjects();if((moving&&!drag)||animating)wake()
+ const animating=cue(now);
+ try{render()}catch(error){console.warn('Film graphics fallback',error);draw=renderer(true);try{render()}catch{}}
+ showObjects();if((moving&&!drag)||animating)wake()
 }
 function update(){
  if(!packing&&index===target&&step<=1&&(previousIndex!==target||previousStep>1))rockAt=performance.now()+220;
@@ -1067,11 +1131,11 @@ window.onresize=()=>{resize();if(overview.open)requestAnimationFrame(()=>{
  if(mode==='Grid')layoutFilm();else if(mode==='Feed')centerFeed();
  lastScroll=overview.scrollTop
 })};
-page.addEventListener('webglcontextrestored',()=>{draw=renderer();wake()});
+page.addEventListener('webglcontextlost',event=>{event.preventDefault();envelopeReleased=false;draw=renderer(true);wake()});
 Promise.all([image('../film-labor/auftrag.jpg'),image('../film-labor/indexprint.jpg'),document.fonts.load('102px Hand').catch(()=>{})]).then(async([img,print])=>{
  receipt(img);await buildPrint(img,print);art=img;fronts=names.map((_,i)=>front(img,i));back=reverse(img,print);flaps=[lid(img,false),lid(img,true)];
  closedBack=paint(1536,c=>{c.drawImage(back,0,0);c.shadowColor='#291812aa';c.shadowBlur=24;c.shadowOffsetY=12;c.drawImage(flaps[0],0,0)});
- updateDock();draw=renderer();resize();$('#action').disabled=false;update();
+ updateDock();try{draw=renderer()}catch{draw=renderer(true)}resize();$('#action').disabled=false;update();
  if(new URLSearchParams(location.search).has('album')&&!$('#sender').open){
   index=pos=target;step=phase=5;update();openOverview()
  }
@@ -1093,9 +1157,10 @@ if(parent!==window){
   const hint=document.querySelector('#hint');hint.textContent='Dein Film wird geladen …';
   try{
    const details=BildraumFilmShare.parse(location.hash);
-   const payload=await BildraumFilmShare.download(details,AbortSignal.timeout(90000));
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),90000);
+   let payload;try{payload=await BildraumFilmShare.download(details,controller.signal)}finally{clearTimeout(timeout)}
    const {data,images}=await BildraumFilmShare.unseal(payload,details.secret);
    startFilm(data,images)
-  }catch(e){hint.textContent=e.message||'Film konnte nicht geladen werden.'}
+  }catch(e){hint.textContent=e.name==='AbortError'?'Das Laden dauert zu lange. Bitte den Link erneut öffnen.':e.message||'Film konnte nicht geladen werden.'}
  })()
 }

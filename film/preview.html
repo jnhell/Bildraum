@@ -291,11 +291,19 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 #landing #message81{margin:18px var(--inset) 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:19px}
 #phoneGrid canvas{aspect-ratio:1.5;object-fit:cover}
 #filmPrefs{width:44px;height:44px;display:grid;place-items:center;margin-left:auto;background:#ffffff14;border:0;border-radius:50%;pointer-events:auto}#filmPrefs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.invite[hidden]{display:none!important}
+/* Native images are independent of envelope graphics and canvas backing stores. */
+#rail .negative{width:min(100vw,calc((100vh - 180px) * var(--ratio)));width:min(100cqw,calc(100cqh * var(--ratio)))}
+.negative img{position:absolute;width:100%;height:100%;inset:0;object-fit:contain;pointer-events:none}
+.negative .detail-original{opacity:0}
+.negative .detail-original.loaded{opacity:1}
+#filmGrid img,#feed img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#filmImageStatus{position:absolute;bottom:60px;left:8px;right:8px;text-align:center;margin:0;padding:6px;color:#ddd;background:#101014db;border-radius:8px;font-size:12px;z-index:4}
+#filmImageStatus[hidden]{display:none}
 </style>
 <main aria-label="Fototüten im Abholfach"><div id="objects" hidden>
 <section id="detail" hidden aria-label="Detailansicht">
 <div id="position"><i></i><i></i><output id="number" aria-live="polite"></output><i></i><i></i></div>
-<div id="rail"></div><div id="stars" role="group" aria-label="Foto bewerten"></div>
+<div id="rail"></div><p id="filmImageStatus" role="status" hidden></p><div id="stars" role="group" aria-label="Foto bewerten"></div>
 </section><div id="pile" role="img" aria-label="Fotoabzüge"></div><div id="print" role="img" aria-label="Kontaktbogen"></div></div></main>
 <div id="receipt" role="img" aria-label="Abholausweis 6086 66"></div><div id="sensor" role="status" hidden></div><header><span>FILM-LABOR</span><button id="filmPrefs" aria-label="Einstellungen" title="Einstellungen"></button></header>
 <nav id="dock" hidden aria-label="Film">
