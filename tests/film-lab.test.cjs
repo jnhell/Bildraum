@@ -1,0 +1,41 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const sender=fs.readFileSync('film/film.js','utf8'),html=fs.readFileSync('index.html','utf8');
+const read=(source,start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+const film=vm.runInNewContext(read(sender,' function duplicateFilm',' function coverFor')+';({duplicateFilm,filmGroups})');
+test('Fotolabor sorts drafts and shares independently, and separates archive',()=>{
+ const items=[{id:'d',updatedAt:2},{id:'s',share:{url:'link'},updatedAt:3},{id:'a',archived:true,share:{url:'old'}},{id:'n',updatedAt:4}];
+ const groups=film.filmGroups(items);
+ assert.deepEqual(Array.from(groups.drafts,f=>f.id),['n','d']);
+ assert.deepEqual(Array.from(groups.shared,f=>f.id),['s']);
+ assert.deepEqual(Array.from(groups.archive,f=>f.id),['a']);
+ assert.equal(items[0].id,'d');
+});
+test('Duplicate is independent and never inherits access to a shared film',()=>{
+ const original={id:'a',title:'Summer',name:'Alex',share:{url:'private'},archived:true,keys:['1'],events:[{title:'Day',keys:['1']}]};
+ const copy=film.duplicateFilm(original,'b');
+ assert.equal(copy.id,'b');assert.equal(copy.share,undefined);assert.equal(copy.archived,false);
+ copy.keys.push('2');copy.events[0].keys.push('2');assert.equal(original.keys.length,1);assert.equal(original.events[0].keys.length,1);
+});
+const spectrum=vm.runInNewContext(read(html,'const spectrumCacheVersion','let spectrumScan')+read(html,'function hueDistance','const spectrumSortMemo')+read(html,'function colorCollectionTone','function paintSpectrumTeasers')+';({buildColorCollections,spectrumToneScore})',{randomRank:key=>key.charCodeAt(0)});
+function entry(key,bucket,hues){
+ const values=Array(84).fill(0);values[bucket]=650;for(const [hue,amount] of hues)values[12+hue/5]=amount;
+ return {key,photo:{key,url:'photo:'+key},values};
+}
+test('Color cards use distinct hues, prefer unused covers and count exact filter matches',()=>{
+ const entries=[entry('a',0,[[0,700]]),entry('b',0,[[0,600]]),entry('c',6,[[220,700],[0,100]])];
+ const cards=spectrum.buildColorCollections(entries,new Set(['a']),new Set(),0);
+ assert.equal(cards.length,2);
+ const red=cards.find(c=>c.tone===1000);
+ assert.equal(red.key,'b');assert.equal(red.count,3);
+ for(const card of cards)assert.equal(card.count,entries.filter(e=>spectrum.spectrumToneScore(e.values,card.tone)>=55).length);
+});
+test('Film landing widget follows per-album feature and section preferences',()=>{
+ assert.match(sender,/enabled\(\)&&albumLanding&&!atHome&&!loading&&albumSectionEnabled\('albumFilmSection'\)/);
+ assert.match(sender,/const items=drafts.length\?drafts:shared/);
+ assert.match(html,/\['albumFilmSection','Deine Filme'\]/);
+ assert.match(sender,/BildraumHistory.enter\('film-lab'/);
+ assert.match(sender,/BildraumHistory.close\('film-lab'/);
+});

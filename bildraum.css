@@ -1071,3 +1071,15 @@ header#navigation,body.viewing header#navigation,body.home header#navigation,#gr
 #filterPanel input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border:0;border-radius:50%;background:#fafafa}
 #filterPanel input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fafafa}
 #filterPanel input[type=range]:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:8px}
+
+/* 8.3 — color collections and compact section links */
+.album-section-link{display:inline-flex;align-items:center;gap:4px;padding:0 2px;white-space:nowrap;font-size:13px;color:#c5c6c9;min-height:44px}
+.album-section-link svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
+#albumSpectrum{margin:0;width:100%;max-width:none;background:none;border:0;box-shadow:none;padding:0}
+#albumSpectrum .spectrum-teasers{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:0 var(--album-inset) 4px;scrollbar-width:none}
+#albumSpectrum .spectrum-teasers button{flex:0 0 clamp(114px,34vw,190px);display:grid;gap:8px;align-content:start;scroll-snap-align:start;background:var(--spectrum-color);padding:10px;border-radius:12px;color:#fff;text-align:left;overflow:hidden}
+#albumSpectrum .spectrum-teasers button.light-tone{color:#202123}
+#albumSpectrum .spectrum-teasers button img{width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:0}
+#albumSpectrum .spectrum-teasers button span{font-size:13px;font-weight:600;line-height:1.2;text-shadow:0 1px 3px #0005}
+#albumSpectrum .spectrum-teasers button.light-tone span{text-shadow:none}
+#spectrumOpen{margin-inline:var(--album-inset);width:calc(100% - 2*var(--album-inset));border-radius:12px}

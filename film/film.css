@@ -63,3 +63,44 @@ body.picking #grid{padding-bottom:245px}
 #studio .filmCheck{display:flex;align-items:center;gap:12px;min-height:44px;background:#ffffff0b;padding:12px;border-radius:12px}
 #studio .filmCheck input{flex:none}
 #studio a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+
+/* Fotolabor: own screen, with paper-like objects and the app's solid chrome. */
+#albumFilmWidget{margin:0 var(--album-inset)}
+.film-widget-rail{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;padding:0 0 4px}
+.film-widget-card{display:flex;align-items:center;gap:14px;width:100%;min-width:0;padding:14px;text-align:left;background:var(--chrome-surface,#202123);border-radius:16px;scroll-snap-align:start}
+.film-widget-rail>.film-widget-card{flex:0 0 min(100%,360px)}
+.film-widget-rail:has(>.film-widget-card:only-child)>.film-widget-card{flex-basis:100%}
+.film-envelope{flex:0 0 90px;width:90px;display:grid;align-content:start;gap:4px;padding:5px;background:#e6ded1;color:#322b23;border-radius:2px;box-shadow:0 2px 6px #0005;text-align:left;overflow:hidden;transform:rotate(-2deg);line-height:1.15}
+.film-envelope-band{display:block;color:white;padding:5px 3px;font-size:9px;font-weight:700;letter-spacing:.06em}
+.film-envelope small{font-size:8px;line-height:1.2;letter-spacing:.02em}
+.film-envelope-name{color:#283b61;font-size:13px;font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.film-envelope img,.film-envelope-placeholder{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;display:block}
+.film-envelope-placeholder{display:grid;place-items:center;background:#bfb5a4;color:#50483c}
+.film-envelope-placeholder svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5}
+.film-widget-copy,.film-lab-copy{display:grid;gap:7px;min-width:0;flex:1}
+.film-widget-copy>strong,.film-lab-copy>strong{font-size:17px;font-weight:600;overflow-wrap:anywhere;line-height:1.2}
+.film-widget-copy>span,.film-lab-meta,.film-lab-copy>span{font-size:13px;color:#c5c6ca;line-height:1.3}
+.film-widget-copy .film-widget-link{color:#fff;font-size:14px;font-weight:600;margin-top:3px}
+.film-widget-copy progress,.film-lab-copy progress{width:100%;height:4px;accent-color:#eee;border:0;border-radius:4px;overflow:hidden;appearance:none}
+.film-widget-copy progress::-webkit-progress-bar,.film-lab-copy progress::-webkit-progress-bar{background:#ffffff20}
+.film-widget-copy progress::-webkit-progress-value,.film-lab-copy progress::-webkit-progress-value{background:#eee}
+.film-widget-footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.film-widget-footer button{font-size:13px;color:#ccc;padding:0 4px}
+#filmLab{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--chrome-panel,#121314);color:#f5f5f5;overflow:auto;overscroll-behavior:contain}
+#filmLab:not([open]){display:none}
+#filmLab::backdrop{background:#121314}
+body:has(#filmLab[open]){overflow:hidden}
+#filmLab .film-lab-heading{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;background:var(--chrome-panel,#121314);padding:max(8px,env(safe-area-inset-top)) 16px 8px;max-width:680px;margin:auto;border-bottom:1px solid #ffffff0d;min-height:64px}
+#filmLab .film-lab-heading h1{flex:1;margin:0;font-size:25px;font-weight:500;letter-spacing:-.6px}
+#filmLab .film-lab-heading button,.film-lab-row>button:last-child{display:grid;place-items:center;width:44px;min-width:44px;min-height:44px;padding:0}
+#filmLab button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
+.film-lab-content{max-width:680px;margin:auto;padding:16px 20px max(24px,env(safe-area-inset-bottom))}
+.film-lab-content h2{color:#c1c2c6;font-size:13px;font-weight:500;margin:24px 0 10px}
+.film-lab-content h2:first-child{margin-top:0}
+.film-lab-row{display:flex;align-items:center;gap:4px;padding:10px 6px 10px 12px;background:var(--chrome-surface,#202123);border-radius:12px;margin:0 0 8px}
+.film-lab-main{flex:1;display:flex;align-items:center;gap:14px;padding:0;min-width:0;text-align:left}
+.film-lab-main .film-envelope{flex-basis:72px;width:72px}
+.film-lab-content .film-lab-status{color:#a7d6b2}
+.film-lab-create{width:100%;margin:16px 0 0;background:#eee;color:#121314;font-weight:600;border-radius:12px;min-height:48px}
+.film-lab-content p{color:#b9b9be;line-height:1.5}
+#folderConnectionSettings:has(#offlineFolderSettings[hidden]) #offlineSummary{display:none!important}
