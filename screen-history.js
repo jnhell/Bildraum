@@ -37,6 +37,11 @@ const BildraumHistory=(()=>{
   const target=steps.slice(0,position).findLastIndex(step=>step.screen===screen);
   return move(target,action);
  }
+ // Close a whole temporary navigation tree (e.g. settings and its subpages).
+ function closeTree(screen,action){
+  const root=steps.slice(0,position+1).findLastIndex(step=>step.screen===screen);
+  return root>0&&move(root-1,action);
+ }
  function includes(screen){
   return steps.slice(0,position+1).some(step=>step.screen===screen);
  }
@@ -66,5 +71,5 @@ const BildraumHistory=(()=>{
    }
   }finally{replaying=false;}
  });
- return {enter,close,backTo,includes};
+ return {enter,close,backTo,closeTree,includes};
 })();

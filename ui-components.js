@@ -88,3 +88,16 @@ function closeOnBackdrop(modal){
  });
  modal.addEventListener('close',()=>{outsidePress=false;});
 }
+
+// A small, optional confirmation on deliberate control changes only.
+(() => {
+ let last=0;
+ window.BildraumFeedback=Object.freeze({
+  confirm(){
+   const now=Date.now();
+   if(now-last<150)return;
+   last=now;
+   try{navigator.vibrate?.(8);}catch{}
+  }
+ });
+})();

@@ -1019,3 +1019,47 @@ body.home #empty #heroActions button{margin-block:0;touch-action:manipulation}
 body.home #empty #heroActions button[hidden]{display:initial!important;visibility:hidden;pointer-events:none}
 body.home #homeSpace{flex-shrink:1;min-height:0}
 body.home{overflow:hidden}
+
+/* 8.2.2 — shared chrome, focused interaction states, landing navigation */
+#filterPanel .settings-scroll>.settings-refresh{
+ display:flex;align-items:center;gap:12px;min-height:56px;padding:12px 14px;
+ font-size:var(--type-body);text-align:left;background:var(--chrome-surface);
+ color:var(--ui-ink);border-radius:var(--radius-button);margin-top:8px;
+}
+#filterPanel .settings-refresh svg,.album-hero-nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round;flex:none}
+#filterPanel .settings-subpage>.settings-refresh{display:none!important}
+.album-hero-nav{
+ position:absolute;inset:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto max(12px,env(safe-area-inset-left));
+ display:flex;justify-content:space-between;align-items:center;z-index:2;pointer-events:none;
+}
+.album-hero-nav button{
+ pointer-events:auto;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;
+ background:#161719bf;color:#fff;border-radius:var(--radius-pill);touch-action:manipulation;
+}
+.album-hero-nav button:disabled{opacity:.42}
+body.album-landing:not(.viewing) #navigation #folderBtn{display:none}
+#filterPanel,#filterPanel .settings-heading{background:var(--chrome-panel)}
+#filterPanel .settings-scroll .settings-group,#filterPanel .settings-content .view-setting,#filterPanel .settings-content .setting-with-info:has(>label.view-setting),#filterPanel .gap-setting{background:var(--chrome-surface)}
+#filterPanel .settings-scroll .settings-route-open{background:none}
+#settingsPageTitle{font-size:var(--type-title)}
+#filterPanel .settings-group summary,#filterPanel .settings-content .view-setting,#filterPanel .setting-with-info>label.view-setting>span{font-size:var(--type-body)}
+#filterPanel .settings-explanation,#filterPanel .settings-content>.subtle,#filterPanel .settings-section-label{font-size:var(--type-caption);color:var(--chrome-muted)}
+#filterPanel .settings-group select,#filterPanel .settings-group input[type=number],#filterPanel .small-action,#filterPanel .cache-action{background:var(--chrome-raised);border-color:var(--chrome-divider);border-radius:var(--radius-button);min-height:var(--touch-size);font-size:var(--type-body)}
+/* Solid chrome avoids moving blur behind controls. Photo glow and hero art are unchanged. */
+header#navigation,body.viewing header#navigation,body.home header#navigation,#gridTools,#gridTags{
+ background:var(--chrome-panel);backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+#navigation button,#gridTools button,.album-hero-nav button,#filterPanel button,#filterPanel summary,.stack-action{
+ -webkit-tap-highlight-color:transparent;
+ transition:background-color var(--motion-fast) var(--motion-ease),color var(--motion-fast) var(--motion-ease),opacity var(--motion-fast) var(--motion-ease);
+}
+#navigation button:active,#gridTools button:active,.album-hero-nav button:active,#filterPanel button:active,#filterPanel summary:active,.stack-action:active{background-color:#ffffff21}
+#filterPanel input[type=checkbox]:not([hidden]){transition:background-color var(--motion-fast) var(--motion-ease),border-color var(--motion-fast) var(--motion-ease)}
+#filterPanel input[type=checkbox]:not([hidden])::before{transition:left var(--motion-fast) var(--motion-ease)}
+#filterPanel .settings-scroll.settings-subpage:focus-within .settings-route-open>.settings-content{scroll-margin:12px}
+#navigation button:focus-visible,#gridTools button:focus-visible,.album-hero-nav button:focus-visible,#filterPanel button:focus-visible,#filterPanel summary:focus-visible,.stack-action:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+#albumOrder li,.tag-group-toggle svg{transition-duration:var(--motion-fast);transition-timing-function:var(--motion-ease)}
+.timeline-photos.is-settling .timeline-photo-strip,.timeline-photos.is-settling .timeline-photo-glow{transition-duration:var(--motion-standard)}
+@media(prefers-reduced-motion:reduce){
+ #navigation button,#gridTools button,.album-hero-nav button,#filterPanel button,#filterPanel summary,.stack-action,#filterPanel input[type=checkbox],#filterPanel input[type=checkbox]::before,#albumOrder li,.tag-group-toggle svg,.timeline-photos.is-settling .timeline-photo-strip,.timeline-photos.is-settling .timeline-photo-glow{transition:none!important}
+}

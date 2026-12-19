@@ -93,3 +93,30 @@ test('in-app close consumes a single history entry and does not replay the back 
  api.close('tag-game',()=>steps.push('album'));
  history.go(-1);assert.deepEqual(steps,['game','album','home']);
 });
+
+test('system back leaves settings subpages one at a time and restores the original screen',()=>{
+ for(const origin of ['album','album-grid','gallery-mode','detail']){
+  const {api,history}=historyApp();const visited=[];
+  api.enter(origin,()=>visited.push('home'));
+  api.enter('settings',()=>visited.push(origin),()=>visited.push('settings'));
+  api.enter('settings-page',()=>visited.push('settings'),()=>visited.push('advanced'));
+  api.enter('settings-page',()=>visited.push('advanced'),()=>visited.push('storage'));
+  history.go(-1);history.go(-1);history.go(-1);
+  assert.deepEqual(visited,['advanced','settings',origin]);
+  assert.ok(api.includes(origin));assert.ok(!api.includes('settings'));
+  history.go(1);history.go(1);
+  assert.deepEqual(visited,['advanced','settings',origin,'settings','advanced']);
+ }
+});
+test('Done closes the entire settings tree without consuming the gallery history entry',()=>{
+ const {api,history}=historyApp(),visited=[];
+ api.enter('album',()=>visited.push('home'));
+ api.enter('album-grid',()=>visited.push('album'));
+ api.enter('settings',()=>visited.push('unexpected root'));
+ api.enter('settings-page',()=>visited.push('unexpected page'));
+ api.enter('settings-page',()=>visited.push('unexpected child'));
+ assert.equal(api.closeTree('settings',()=>visited.push('grid')),true);
+ assert.deepEqual(visited,['grid']);assert.ok(api.includes('album-grid'));
+ assert.ok(!api.includes('settings'));
+ history.go(-1);assert.deepEqual(visited,['grid','album']);
+});

@@ -14,8 +14,8 @@ test('settings navigate to independent pages and restore the parent and scroll p
  const landing=make('Landingpage'),advanced=make('Erweitert'),storage=make('Lokaler Speicher',advanced),backup=make('Datensicherung',advanced);
  const scroll=make('root');scroll.querySelectorAll=()=>[landing,advanced,storage,backup];
  const title={},back={};
- const ctx=vm.createContext({$:id=>({settingsScroll:scroll,settingsPageTitle:title,settingsBack:back}[id]),closeSettingsInfo(){}});
- vm.runInContext(html.slice(html.indexOf('const settingsScroll='),html.indexOf('function setSettings(open)')),ctx);
+ const ctx=vm.createContext({$:id=>({settingsScroll:scroll,settingsPageTitle:title,settingsBack:back}[id]),closeSettingsInfo(){},BildraumHistory:{close:()=>false,enter(){}}});
+ vm.runInContext(html.slice(html.indexOf('const settingsScroll='),html.indexOf('function setSettings(open,')),ctx);
  const run=cmd=>vm.runInContext(cmd,ctx);
  run('settingsPage()');
  assert.equal(title.textContent,'Einstellungen');assert.equal(back.hidden,true);
@@ -51,4 +51,20 @@ test('all views share the file menu and native share uses a prepared file',()=>{
  assert.match(stacks,/bindHold\(tile, \(\) => openMenu\(photo,tile\)\)/);
  assert.match(stacks,/await navigator\.share\(\{files:\[file\]\}\)/);
  assert.match(stacks,/file=await fileFor\(photo\)/);
+});
+test('settings routes are connected to browser history rather than a separate back stack',()=>{
+ assert.match(html,/BildraumHistory\.enter\('settings-page',restoreSettingsParent/);
+ assert.match(html,/BildraumHistory\.close\('settings-page',restoreSettingsParent\)/);
+ assert.match(html,/BildraumHistory\.closeTree\('settings',\(\)=>setSettings\(false,true\)\)/);
+ assert.match(html,/BildraumHistory\.enter\('settings',\(\)=>setSettings\(false,true\)/);
+});
+test('refresh is accessible only in settings and landing hero has explicit home and random controls',()=>{
+ const navigation=html.match(/<header id="navigation"[\s\S]*?<\/header>/)[0];
+ const settings=html.match(/<section id="filterPanel"[\s\S]*?<\/section>/)[0];
+ assert.doesNotMatch(navigation,/id="refresh"/);
+ assert.match(settings,/id="refresh"/);
+ assert.match(html,/id="albumHome"/);assert.match(html,/id="albumHeroShuffle"/);
+ assert.match(html,/albumVisit\.heroPrevious=new Set\(albumHero/);
+ assert.match(html,/albumVisit\.heroSeed=makeRandomSeed\(\)/);
+ assert.match(html,/albumHome'\)\.onclick=\(\)=>goHome\(\)/);
 });

@@ -39,3 +39,23 @@
  --glass-shine:none;
  color-scheme:dark;
 }
+
+/* Shared chrome tokens; image effects remain independent. */
+:root{
+ --chrome-panel:#121314;
+ --chrome-surface:#202123;
+ --chrome-raised:#292b2e;
+ --chrome-divider:#ffffff0d;
+ --chrome-muted:#aeb0b5;
+ --type-caption:13px;
+ --type-body:15px;
+ --type-title:25px;
+ --motion-fast:150ms;
+ --motion-sheet:200ms;
+ --motion-standard:240ms;
+ --motion-ease:cubic-bezier(.2,.7,.2,1);
+ --menu-duration:480ms;
+ --menu-motion:var(--menu-duration) cubic-bezier(.42,0,.58,1);
+ --menu-scroll-tolerance:36px;
+ --press-transition:transform var(--motion-fast) var(--motion-ease);
+}
