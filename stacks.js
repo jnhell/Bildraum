@@ -22,13 +22,13 @@
 
  document.addEventListener('pointerdown', event => {
   suppressReleaseClick=false;
-  gridTilePointer=!!event.target.closest?.('#grid .tile');
+  gridTilePointer=!!event.target.closest?.('#grid .tile,#viewer');
  }, true);
  document.addEventListener('contextmenu', event => {
-  if (gridTilePointer || event.target.closest?.('#grid .tile')) event.preventDefault();
+  if (gridTilePointer || event.target.closest?.('#grid .tile,#viewer')) event.preventDefault();
  }, true);
  document.addEventListener('selectstart', event => {
-  if (gridTilePointer || event.target.closest?.('#grid .tile,#photoStacksDialog')) event.preventDefault();
+  if (gridTilePointer || event.target.closest?.('#grid .tile,#viewer,#photoStacksDialog')) event.preventDefault();
  }, true);
  document.addEventListener('touchend', event => {
   if (gridTilePointer && suppressReleaseClick && event.cancelable) event.preventDefault();
@@ -149,6 +149,39 @@
   };
  }
 
+ // Detail uses the same long-press recognizer as tiles, without replacing swipe/pinch listeners.
+ const detailSurface=$('viewer');
+ const detailEnabled=()=>active&&!tagMode&&!gameDetail&&!settling&&!dialog.open&&$('filterPanel').hidden&&!!photos[index];
+ let pressedPhoto=null;
+ function openDetailMenu(){
+  if(!detailEnabled()||pressedPhoto!==photos[index])return;
+  suppressReleaseClick=true;
+  clearTimeout(tapTimer);lastTap=0;
+  stopSlideshow();resetFade();clearGestures();
+  openMenu(pressedPhoto,detailSurface);
+ }
+ const detailHold=Gestures.bindHold(detailSurface,openDetailMenu,{enabled:detailEnabled});
+ const detailDown=detailSurface.onpointerdown;
+ detailSurface.onpointerdown=event=>{
+  if(event.target.closest('button,input,select,textarea,#ratingPanel,#stackDetailStrip,#detailReviewControls,#detailReviewEnd')){detailHold.cancel();return;}
+  pressedPhoto=photos[index];
+  detailDown(event);
+ };
+ detailSurface.addEventListener('contextmenu',event=>{
+  if(event.target.closest('button,input,#ratingPanel,#stackDetailStrip'))return;
+  event.preventDefault();
+  detailHold.cancel();
+  pressedPhoto=photos[index];
+  openDetailMenu();
+ });
+ detailSurface.addEventListener('wheel',()=>detailHold.cancel(),{passive:true});
+ document.addEventListener('keydown',event=>{
+  if(!detailEnabled()||!(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10'))return;
+  event.preventDefault();
+  pressedPhoto=photos[index];
+  openDetailMenu();
+ },true);
+
  function markSelected(tile, key) {
   const marked=selected.has(key);
   tile.classList.toggle('stack-selected',marked);
@@ -237,7 +270,14 @@
   state = {folder:currentFolderId, epoch:selectionEpoch, origin};
  }
 
+ function enterActionGrid(){
+  if(active)closePhotoDetail(false);
+  if(albumLanding)openAlbumGrid(null,'all-photos',false,false);
+  if(singleColumn){singleColumn=false;applyFilter(false);}
+ }
+
  function filterFromPhoto(kind, configure) {
+  enterActionGrid();
   resetGridFilterValues();
   gridFilterPanel = '';
   setGridTagPopup(false);
@@ -268,16 +308,27 @@
  }
 
  async function fileFor(photo) {
-  if (photo.file instanceof File) return photo.file;
-  const url = await resolveOriginal(photo);
-  if (!url && !(photo.thumb instanceof Blob)) throw Error('Bilddatei fehlt');
-  const blob = url ? await (await fetch(url)).blob() : photo.thumb;
-  const name = url ? photo.name : photo.name.replace(/\.[^.]+$/, '') + '-Vorschau.' + (blob.type.split('/')[1] || 'jpg');
-  return new File([blob],name,{type:blob.type});
+  const name=photo.name||'Bild.jpg';
+  if(photo.file instanceof Blob)return photo.file instanceof File?photo.file:new File([photo.file],name,{type:photo.file.type});
+  let blob=null;
+  try {
+   const url=await resolveOriginal(photo);
+   if(photo.file instanceof Blob)blob=photo.file;
+   else if(url){const response=await fetch(url);if(response.ok)blob=await response.blob();}
+  }catch{}
+  if(blob?.size)return new File([blob],name,{type:blob.type});
+  // Offline galleries may have only a screen image or thumbnail.
+  for(const url of [photo.screenUrl,photo.url]){
+   if(!url)continue;
+   try{const response=await fetch(url);if(response.ok){blob=await response.blob();if(blob.size)break;}}catch{}
+  }
+  if(!blob?.size&&photo.thumb instanceof Blob)blob=photo.thumb;
+  if(!blob?.size)throw Error('Bilddatei fehlt');
+  const ext=blob.type.split('/')[1]?.replace('jpeg','jpg')||'jpg';
+  return new File([blob],name.replace(/\.[^.]+$/,'')+'-Vorschau.'+ext,{type:blob.type});
  }
 
- async function asPng(photo) {
-  const blob = await fileFor(photo);
+ async function asPng(blob) {
   if (blob.type === 'image/png') return blob;
   const bitmap = await createImageBitmap(blob);
   try {
@@ -305,44 +356,50 @@
  }
 
  function fileActions(photo,panel) {
-  const status = note('', 'status');
-  const failed = () => {status.textContent = 'Diese Bildaktion ist gerade nicht verfügbar.';};
-  const copy = button('Kopieren', async () => {
-   try {
-    await navigator.clipboard.write([new ClipboardItem({'image/png':asPng(photo)})]);
-    status.textContent = 'Bild kopiert.';
-   } catch {failed();}
-  }, 'stack-action');
-  copy.disabled = !navigator.clipboard?.write || typeof ClipboardItem !== 'function';
-  const download = button('Herunterladen', async () => {
-   try {
-    const file = await fileFor(photo);
-    const url = URL.createObjectURL(file);
-    const link = document.createElement('a');
-    link.href=url;
-    link.download=file.name;
-    panel.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-   } catch {failed();}
-  }, 'stack-action');
-  let shareFile = photo.file instanceof File ? photo.file : null;
-  const share = button('Teilen', async () => {
-   try {
-    if (shareFile) {
-     if (!navigator.canShare({files:[shareFile]})) return failed();
-     await navigator.share({files:[shareFile]});
-     return;
-    }
-    share.disabled = true;
-    shareFile = await fileFor(photo);
-    status.textContent = 'Bild bereit. Tippe erneut auf Teilen.';
-   } catch (error) {
-    if (error.name !== 'AbortError') failed();
-   } finally {share.disabled = false;}
-  }, 'stack-action');
-  share.disabled = !navigator.share || !navigator.canShare;
+  const status=note('','status');
+  let file=null,loadingFile=false;
+  const canCopy=!!navigator.clipboard?.write&&typeof ClipboardItem==='function';
+  const canShare=!!navigator.share&&!!navigator.canShare;
+  const fail=action=>{status.textContent=action+' ist in diesem Browser gerade nicht möglich.';};
+  const copy=button('Kopieren',async()=>{
+   if(!file)return;
+   try{
+    await navigator.clipboard.write([new ClipboardItem({'image/png':asPng(file)})]);
+    status.textContent='Bild kopiert.';
+   }catch{fail('Kopieren');}
+  },'stack-action');
+  const download=button('Herunterladen',()=>{
+   if(!file)return;
+   const url=URL.createObjectURL(file);
+   const link=document.createElement('a');
+   link.href=url;link.download=file.name;
+   document.body.append(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+  },'stack-action');
+  const share=button('Teilen',async()=>{
+   if(!file)return;
+   try{await navigator.share({files:[file]});}
+   catch(error){if(error.name!=='AbortError')fail('Teilen');}
+  },'stack-action');
+  function ready(){
+   copy.disabled=!file||!canCopy;
+   download.disabled=!file;
+   share.disabled=!file||!canShare||!navigator.canShare({files:[file]});
+  }
+  ready();
+  const prepare=async()=>{
+   if(file||loadingFile)return;
+   loadingFile=true;status.textContent='Bild wird vorbereitet …';
+   try{
+    file=await fileFor(photo);
+    status.textContent=file.name.includes('-Vorschau.')?'Nur eine gespeicherte Vorschau verfügbar.':'';
+    if(!canCopy||!canShare||!navigator.canShare({files:[file]}))status.textContent+=(status.textContent?' ':'')+'Nicht alle Dateiaktionen werden vom Browser unterstützt.';
+   }catch{status.textContent='Bild nicht verfügbar. Öffne den Ordner online und versuche es erneut.';}
+   finally{loadingFile=false;ready();}
+  };
+  // Resolve before any share/download click, so browser user activation is retained.
+  // panel is assembled before insertion; the caller attaches the toggle listener.
+  panel.prepareFile=prepare;
   copy.insertAdjacentHTML('afterbegin',controlIcon('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'));
   download.insertAdjacentHTML('afterbegin',controlIcon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>'));
   share.insertAdjacentHTML('afterbegin',controlIcon('<circle cx="6" cy="12" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="m8 11 8-4m-8 6 8 4"/>'));
@@ -410,6 +467,7 @@
   panel.append(accordion);
   const stackAction=button('Weitere Bilder für einen Stapel auswählen',()=>{
    dialog.close();
+   enterActionGrid();
    beginGridSelection(photo.key);
   },'stack-action stack-menu-standalone');
   stackAction.prepend($('stackDetailToggle').querySelector('svg').cloneNode(true));
@@ -429,6 +487,8 @@
   const files=actionGroup('Bilddatei','<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zm0 0v6h6"/><path d="m7 17 3-4 3 3 2-2 2 3"/>');
   fileActions(photo,files.actions);
   panel.append(files.section);
+  files.section.addEventListener('toggle',()=>{if(files.section.open)void files.actions.prepareFile();});
+  files.section.open=true;void files.actions.prepareFile();
   void photoTone(photo).then(value => {
    if (!current()) return;
    run.color=value;
@@ -546,6 +606,7 @@
     'Keine ähnlichen Bilder gefunden.';
    return;
   }
+  enterActionGrid();
   resetGridFilterValues();
   gridFilterPanel='';
   setGridTagPopup(false);

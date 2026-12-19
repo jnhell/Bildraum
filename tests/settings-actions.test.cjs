@@ -1,0 +1,54 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const html=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('bildraum.css','utf8'),stacks=fs.readFileSync('stacks.js','utf8');
+test('settings navigate to independent pages and restore the parent and scroll position',()=>{
+ const make=(name,parent=null)=>{
+  const attrs=new Set();
+  const summary={textContent:name,addEventListener(){},focus(){}};
+  return {open:false,hidden:false,scrollTop:0,parentElement:{closest:()=>parent},
+   classList:{toggle:(key,on)=>on?attrs.add(key):attrs.delete(key),contains:key=>attrs.has(key)},
+   querySelector:()=>summary};
+ };
+ const landing=make('Landingpage'),advanced=make('Erweitert'),storage=make('Lokaler Speicher',advanced),backup=make('Datensicherung',advanced);
+ const scroll=make('root');scroll.querySelectorAll=()=>[landing,advanced,storage,backup];
+ const title={},back={};
+ const ctx=vm.createContext({$:id=>({settingsScroll:scroll,settingsPageTitle:title,settingsBack:back}[id]),closeSettingsInfo(){}});
+ vm.runInContext(html.slice(html.indexOf('const settingsScroll='),html.indexOf('function setSettings(open)')),ctx);
+ const run=cmd=>vm.runInContext(cmd,ctx);
+ run('settingsPage()');
+ assert.equal(title.textContent,'Einstellungen');assert.equal(back.hidden,true);
+ assert.equal(advanced.classList.contains('settings-route-hidden'),false);
+ assert.equal(storage.classList.contains('settings-route-hidden'),true);
+ scroll.scrollTop=42;run('settingsPage(settingsGroups[1])');
+ assert.equal(title.textContent,'Erweitert');assert.equal(landing.classList.contains('settings-route-hidden'),true);
+ assert.equal(storage.classList.contains('settings-route-hidden'),false);
+ scroll.scrollTop=24;run('settingsPage(settingsGroups[2])');
+ assert.equal(title.textContent,'Lokaler Speicher');assert.equal(backup.classList.contains('settings-route-hidden'),true);
+ assert.equal(storage.open,true);assert.equal(advanced.open,true);
+ run('settingsBack()');assert.equal(title.textContent,'Erweitert');assert.equal(scroll.scrollTop,24);
+ run('settingsBack()');assert.equal(title.textContent,'Einstellungen');assert.equal(scroll.scrollTop,42);
+});
+test('settings use solid surfaces, remove gap preview, reserve right column for switches',()=>{
+ assert.doesNotMatch(html,/class="gap-preview"/);
+ assert.match(css,/#filterPanel\{background:#121314;backdrop-filter:none/);
+ assert.match(css,/label\.view-setting>input\{grid-column:3/);
+ assert.match(css,/label\.view-setting\)>\.setting-info\{grid-column:2/);
+});
+test('file preparation accepts original blobs and labels offline previews',async()=>{
+ const code=stacks.slice(stacks.indexOf(' async function fileFor('),stacks.indexOf(' async function asPng('));
+ const ctx=vm.createContext({Blob,File,resolveOriginal:async()=>'',fetch:async()=>({ok:true,blob:async()=>new Blob(['screen'],{type:'image/jpeg'})})});
+ const fileFor=vm.runInContext(code+'\nfileFor',ctx);
+ const original=await fileFor({name:'original.png',file:new Blob(['original'],{type:'image/png'})});
+ assert.equal(original.name,'original.png');assert.equal(await original.text(),'original');
+ const preview=await fileFor({name:'original.png',screenUrl:'blob:screen'});
+ assert.equal(preview.name,'original-Vorschau.jpg');assert.equal(await preview.text(),'screen');
+ await assert.rejects(fileFor({name:'missing.jpg'}),/Bilddatei fehlt/);
+});
+test('all views share the file menu and native share uses a prepared file',()=>{
+ assert.match(stacks,/Gestures\.bindHold\(detailSurface,openDetailMenu/);
+ assert.match(stacks,/bindHold\(tile, \(\) => openMenu\(photo,tile\)\)/);
+ assert.match(stacks,/await navigator\.share\(\{files:\[file\]\}\)/);
+ assert.match(stacks,/file=await fileFor\(photo\)/);
+});

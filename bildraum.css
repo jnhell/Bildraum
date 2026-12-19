@@ -981,3 +981,41 @@ body.tag-mode #detailReviewEnd{background:var(--tag-work-surface)}
 .tag-group-content{display:grid;gap:8px;min-width:0}
 .tag-group-content .tag-group-edit input{font-weight:600}
 @media(prefers-reduced-motion:reduce){.tag-group-toggle svg{transition:none}}
+
+/* 8.2.1 — settings routes, solid surfaces and stable home controls */
+#filterPanel{background:#121314;backdrop-filter:none;-webkit-backdrop-filter:none;max-width:none;padding-inline:0;gap:0}
+#filterPanel .settings-heading{display:flex;align-items:center;gap:8px;min-height:60px;padding:8px 20px 12px;color:#f5f5f5;background:#121314;text-shadow:none;border-bottom:1px solid #ffffff0d;max-width:680px;width:100%;margin-inline:auto}
+#settingsPageTitle{flex:1;min-width:0;font-size:25px;line-height:1.15;letter-spacing:-.6px}
+#filterPanel .settings-heading button{background:transparent;box-shadow:none;border:0;text-shadow:none;flex:none}
+#settingsBack{width:44px;min-height:44px;padding:0!important;margin-left:-10px;display:grid;place-items:center}
+#settingsBack svg{height:24px;width:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#filterPanel .settings-scroll{width:100%;max-width:680px;margin-inline:auto;padding:16px 20px 28px;gap:0}
+#filterPanel .settings-section-label{margin:20px 0 8px;padding:0 12px;color:#a8a8ad;font-weight:500;font-size:13px}
+#filterPanel .settings-section-label:first-child{margin-top:0}
+#filterPanel .settings-scroll .settings-group{background:#202123;border:0;box-shadow:none;border-radius:0;margin:0;overflow:visible}
+#filterPanel .settings-scroll .settings-group:not(.settings-route-open)>summary{min-height:60px;padding:12px 14px;border-bottom:1px solid #ffffff0b}
+#filterPanel .settings-scroll .settings-group:not(.settings-route-open)>summary .chevron{transform:rotate(-90deg);color:#909095}
+#filterPanel .settings-scroll .settings-group:has(+ .settings-section-label),#filterPanel .settings-scroll .settings-group:last-child{border-radius:0 0 14px 14px}
+#filterPanel .settings-section-label + .settings-group,#filterPanel .advanced-content > .settings-group:first-child{border-radius:14px 14px 0 0}
+#filterPanel .settings-scroll .settings-route-hidden,#filterPanel .settings-subpage>.settings-section-label,#filterPanel .settings-route-open>summary{display:none!important}
+#filterPanel .settings-scroll .settings-route-open{background:none;border-radius:0;flex:0 0 auto}
+#filterPanel .settings-route-open>.settings-content{display:grid;min-width:0;border:0;padding:0;gap:12px}
+#filterPanel .settings-route-open>.advanced-content{gap:0}
+#filterPanel .settings-content .view-setting{padding:10px 12px;background:#202123;border-radius:12px;min-height:56px;font-size:15px}
+#filterPanel .settings-content .setting-with-info:has(>label.view-setting){display:grid;grid-template-columns:minmax(0,1fr) 44px auto;align-items:center;gap:4px;padding:6px 12px;background:#202123;border-radius:12px;min-height:56px}
+#filterPanel .setting-with-info>label.view-setting{display:contents}
+#filterPanel .setting-with-info>label.view-setting>span{grid-column:1;grid-row:1;min-width:0;font-size:15px}
+#filterPanel .setting-with-info>label.view-setting>input{grid-column:3;grid-row:1}
+#filterPanel .setting-with-info:has(>label.view-setting)>.setting-info{grid-column:2;grid-row:1}
+#filterPanel .settings-explanation,#filterPanel .settings-content>.subtle{font-size:13px;line-height:1.5;color:#aeb0b5;margin:0;padding:0 4px}
+#filterPanel #albumOrderFields{display:grid;gap:10px;padding-top:10px}
+#filterPanel #albumOrderFields>.field-label{display:block;margin:0;font-size:15px;font-weight:600;color:#eee;line-height:1.35}
+#filterPanel .gap-setting{border:0;padding:14px;background:#202123;border-radius:12px}
+body.home #empty{min-height:0;height:100svh;max-height:100svh;overflow-y:auto;overscroll-behavior:none;overflow-anchor:none;scrollbar-width:none}
+body.home:has(#storageWarning:not([hidden])) #empty{min-height:0;height:calc(100svh - var(--storage-warning-height,0px))}
+body.home #homeIdentity{position:sticky;top:0;z-index:10;min-height:48px}
+body.home #heroActions{height:48px;min-height:48px}
+body.home #empty #heroActions button{margin-block:0;touch-action:manipulation}
+body.home #empty #heroActions button[hidden]{display:initial!important;visibility:hidden;pointer-events:none}
+body.home #homeSpace{flex-shrink:1;min-height:0}
+body.home{overflow:hidden}
