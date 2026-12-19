@@ -9,7 +9,7 @@
  roll.innerHTML='<button id="filmActive" aria-label="Film wechseln"></button><div id="rollStrip"></div><div class="filmRow"><button aria-label="Auswahl schließen">'+cross+'</button><strong id="rollCount" aria-live="polite"></strong><button class="primary">Gestalten</button></div><p id="rollHint" role="status"></p>';
  screen.innerHTML='<div class="filmRow"><span>Lokale Vorschau</span><button>Zurück zum Entwurf</button></div>';
  const strip=$('rollStrip'),hint=$('rollHint'),next=roll.querySelector('.primary');
- let draft=null,picking=false,dragKey=null,muted=false;
+ let draft=null,picking=false,dragKey=null,muted=false,sending=false;
  const selected=()=>draft.picks;
  const make=(tag,container,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;container.append(n);return n};
  function button(parent,title,fn){const b=make('button',parent,title);b.type='button';b.onclick=fn;return b}
@@ -46,7 +46,7 @@
   const item=book(draft.folder).films.find(f=>f.id===draft.id);
   if(!item)return;
   Object.assign(item,{title:draft.title,name:draft.name,message:draft.message,cover:draft.cover,
-   keys:draft.picks.map(p=>p.key),events:draft.events.map(e=>({...e,keys:[...e.keys]}))});
+   cta:draft.cta===true,keys:draft.picks.map(p=>p.key),events:draft.events.map(e=>({...e,keys:[...e.keys]}))});
   write(draft.folder)
  }
  function enabled(){return !!currentFolderId&&book().enabled!==false}
@@ -70,6 +70,7 @@
   }
   $('filmSetting').hidden=atHome||!currentFolderId;
   $('filmEnabled').checked=show;
+  $('filmCtaDefault').checked=!!currentFolderId&&book().cta===true;
   if(picking&&!show)pause()
  }
  $('filmEnabled').onchange=()=>{
@@ -77,6 +78,7 @@
   book().enabled=$('filmEnabled').checked;
   write(currentFolderId);sync()
  };
+ $('filmCtaDefault').onchange=()=>{if(currentFolderId){book().cta=$('filmCtaDefault').checked;write(currentFolderId)}};
  function resume(item){
   if(!enabled())return;
   const photosById=new Map(allPhotos.map(p=>[p.key,p]));
@@ -85,7 +87,7 @@
    make('p',studio,'Öffne das vollständige Album oder warte, bis alle Fotos geladen sind. Dein Film bleibt erhalten.');
    button(studio,'Zurück',()=>manager());return
   }
-  draft={...item,folder:currentFolderId,epoch:selectionEpoch,picks:item.keys.map(k=>photosById.get(k)),
+  draft={...item,cta:item.cta??(book().cta===true),folder:currentFolderId,epoch:selectionEpoch,picks:item.keys.map(k=>photosById.get(k)),
    events:item.events.map(e=>({...e,keys:new Set(e.keys)}))};
   studio.close();picking=true;document.body.classList.add('picking');roll.hidden=false;
   gridFilterPanel='';setGridTagPopup(false);updateGridTools();layout();paint()
@@ -93,7 +95,7 @@
  function filmName(item){if(item.title==='Für '+item.name)return item.title;return [item.title,item.name?'für '+item.name:''].filter(Boolean).join(' · ')||'Ohne Titel'}
  function create(photo){
   sheet('Neuer 36er-Film');
-  const item={id:crypto.randomUUID(),title:'',name:'',message:'',cover:null,keys:[],events:[]};
+  const item={id:crypto.randomUUID(),title:'',name:'',message:'',cover:null,cta:book().cta===true,keys:[],events:[]};
   const name=field(studio,'Für wen ist der Film?',item,'name',26);
   field(studio,'Filmtitel (optional)',item,'title',70);
   const row=make('div',studio);row.className='filmRow';
@@ -119,7 +121,8 @@
   const name=field(studio,'Empfänger',edit,'name',26);
   const title=field(studio,'Filmtitel',edit,'title',70);
   const row=make('div',studio);row.className='filmRow';
-  button(row,'Film löschen',()=>{
+  if(item.share)button(studio,'Freigabe verwalten',()=>shareResult(item,currentFolderId,()=>manageItem(item)));
+  const removeDraft=button(row,'Film löschen',()=>{
    sheet('Film löschen?');
    make('p',studio,filmName(item)+' wird gelöscht. Alle Fotos bleiben im Album.');
    button(studio,'Abbrechen',()=>manager());
@@ -129,6 +132,8 @@
     manager()
    })
   });
+  removeDraft.disabled=!!item.share;
+  if(item.share)make('p',studio,'Beende die Freigabe, bevor du den Entwurf löschst.');
   button(row,'Speichern',()=>{
    if(!name.value.trim()||!title.value.trim()){(!name.value.trim()?name:title).focus();return}
    Object.assign(item,edit);write(currentFolderId);
@@ -147,7 +152,7 @@
    const b=button(row,'',()=>photo?addTo(item,photo):resume(item));
    b.disabled=!!(duplicate||full);
    make('strong',b,item.title);
-   make('span',b,[item.name,item.keys.length+' / 36',duplicate?'Schon enthalten':full?'Voll':picking&&draft.id===item.id?'Aktiv':''].filter(Boolean).join(' · '));
+   make('span',b,[item.name,item.keys.length+' / 36',item.share?.url?'Versendet':item.share?'Freigabe prüfen':'',duplicate?'Schon enthalten':full?'Voll':picking&&draft.id===item.id?'Aktiv':''].filter(Boolean).join(' · '));
    if(!photo){
     const edit=button(row,'',()=>manageItem(item));
     edit.setAttribute('aria-label',filmName(item)+' bearbeiten');
@@ -316,33 +321,44 @@
   }
   suggest();draft.events.forEach(card);
   button(group,'+ Neuer Moment',()=>{const event={title:'',description:'',keys:new Set()};draft.events.push(event);card(event);save();cards.lastChild.querySelector('input').focus()});
-  const status=make('p',studio,'Dein Film bleibt auf diesem Gerät. Die Vorschau zeigt dir, wie er aussieht. Teilen ist noch nicht verfügbar.');status.setAttribute('role','status');
+  const status=make('p',studio,'Deine Vorschau bleibt lokal. Beim Versenden wird nur eine verschlüsselte Kopie der ausgewählten Bilder erstellt.');status.setAttribute('role','status');
   const row=make('div',studio);row.className='filmRow';
   button(row,'Zur Auswahl',()=>studio.close());
-  const preview=button(row,'Vorschau',async()=>{
+  function validate(){
    status.className='error';
-   if(!name.value.trim()||!title.value.trim()){personal.open=true;status.textContent='Bitte Name und Filmtitel eintragen.';(!name.value.trim()?name:title).focus();return}
-   if(draft.events.some(e=>!e.title.trim()||!e.keys.size)){group.open=true;status.textContent='Jeder Moment braucht einen Titel und mindestens ein Bild.';return}
-   preview.disabled=true;status.className='';
+   if(!name.value.trim()||!title.value.trim()){personal.open=true;status.textContent='Bitte Name und Filmtitel eintragen.';(!name.value.trim()?name:title).focus();return false}
+   if(draft.events.some(e=>!e.title.trim()||!e.keys.size)){group.open=true;status.textContent='Jeder Moment braucht einen Titel und mindestens ein Bild.';return false}
+   status.className='';save();return true
+  }
+  const preview=button(row,'Vorschau',async()=>{
+   if(!validate())return;
+   preview.disabled=send.disabled=true;
    try{await showPreview(status)}catch(e){status.className='error';status.textContent=e.message}
-   finally{preview.disabled=false}
-  });preview.className='primary'
+   finally{preview.disabled=send.disabled=false}
+  });
+  const item=book(draft.folder).films.find(f=>f.id===draft.id);
+  const send=button(row,item?.share?'Freigabe verwalten':'Film versenden',()=>{
+   if(!validate())return;
+   if(item.share)shareResult(item,draft.folder,design);else confirmSend(item)
+  });send.className='primary'
+
  }
  next.onclick=design;
  let token=0;
  studio.onclose=()=>{token++;if(picking&&draft){save();$('filmActive').textContent=filmName(draft)}};
- async function showPreview(status){
-  const request=++token,pics=[...selected()],images=[];
-  const data={recipient:draft.name.trim(),title:draft.title.trim(),message:draft.message.trim(),cover:pics.findIndex(p=>p.key===draft.cover),events:draft.events.map(e=>({title:e.title,description:e.description,frames:pics.flatMap((p,i)=>e.keys.has(p.key)?[i]:[])}))};
-  const cancelled=()=>request!==token||!studio.open||draft.epoch!==selectionEpoch;
+ function filmData(pics,cta){
+  return {recipient:draft.name.trim(),title:draft.title.trim(),message:draft.message.trim(),cover:Math.max(0,pics.findIndex(p=>p.key===draft.cover)),cta:cta===true,events:draft.events.map(e=>({title:e.title,description:e.description,frames:pics.flatMap((p,i)=>e.keys.has(p.key)?[i]:[])}))}
+ }
+ async function collectPhotos(pics,status,cancelled,forShare=false){
+  const images=[];
   for(const [i,p] of pics.entries()){
    if(cancelled())return;
-   status.textContent='Vorschau wird vorbereitet · '+(i+1)+' / '+pics.length;
+   status.textContent=(forShare?'Film wird vorbereitet · ':'Vorschau wird vorbereitet · ')+(i+1)+' / '+pics.length;
    const image=new Image();
    try{
-    image.src=await resolveScreen(p)||p.url;await image.decode()
+    const src=await resolveScreen(p);if(!src&&p.driveId&&!p.thumb)throw Error('Keine Vorschau');image.src=src||p.url;await image.decode()
    }catch{
-    try{image.src=p.url;await image.decode()}catch{throw Error('Bild '+(i+1)+' konnte nicht geladen werden. Öffne das Album erneut.')}
+    try{if(p.driveId&&!p.thumb)throw Error('Keine Vorschau');image.src=p.url;await image.decode()}catch{throw Error('Bild '+(i+1)+' konnte nicht geladen werden. Öffne das Album erneut.')}
    }
    if(cancelled())return;
    const c=document.createElement('canvas'),scale=Math.min(1,1080/Math.max(image.naturalWidth,image.naturalHeight));
@@ -353,6 +369,13 @@
    if(!blob)throw Error('Vorschau konnte nicht erstellt werden.');
    images.push(blob)
   }
+  return cancelled()?null:images
+ }
+ async function showPreview(status){
+  const request=++token,pics=[...selected()],data=filmData(pics,draft.cta);
+  const cancelled=()=>request!==token||!studio.open||draft.epoch!==selectionEpoch;
+  const images=await collectPhotos(pics,status,cancelled);
+  if(!images||cancelled())return;
   if(cancelled())return;
   status.textContent='Lokale Vorschau · '+pics.length+(pics.length===1?' Bild':' Bilder');
   const frame=make('iframe',screen);frame.title='Empfängervorschau';
@@ -360,6 +383,85 @@
   frame.onload=()=>frame.contentWindow?.postMessage({kind:'film81',data,images},location.origin);
   screen.showModal()
  }
+ const apiKeyStorage='bildraum.film.publicApiKey.v1';
+ function readApiKey(){try{return localStorage.getItem(apiKeyStorage)||''}catch{return ''}}
+ function shareResult(item,folder,back){
+  sheet(item.share?.url?'Dein Film ist bereit':'Freigabe prüfen');
+  const shared=item.share;
+  if(!shared){back();return}
+  make('p',studio,shared.url?'Kopiere den Link und sende ihn an '+item.name+'. Jede Person mit dem vollständigen Link kann den Film ansehen.':'Eine Filmdatei wurde angelegt, aber der Versand nicht bestätigt. Beende die Freigabe, bevor du es erneut versuchst.');
+  if(shared.url){
+   const label=make('label',studio,'Filmlink'),input=make('input',label);input.readOnly=true;input.value=shared.url;
+   const row=make('div',studio);row.className='filmRow';
+   button(row,'Link kopieren',async()=>{try{await navigator.clipboard.writeText(input.value);notice.textContent='Link kopiert.'}catch{input.focus();input.select();notice.textContent='Link auswählen und kopieren.'}}).className='primary';
+   const open=make('a',row,'Empfängervorschau');open.href=shared.url;open.target='_blank';open.rel='noopener noreferrer';
+  }
+  const notice=make('p',studio,'');notice.setAttribute('role','status');
+  button(studio,'Zurück',back);
+  const revoke=button(studio,'Freigabe beenden',async()=>{
+   if(!confirm('Freigabe dieses Films beenden? Der Link wird ungültig. Originalfotos und Entwurf bleiben erhalten.'))return;
+   revoke.disabled=true;
+   try{
+    await window.BildraumDrive.authorizeFilm();
+    await window.BildraumDrive.revokeFilmFile(shared);
+    delete item.share;write(folder);back()
+   }catch(e){notice.textContent=e.message;notice.className='error';revoke.disabled=false}
+  });
+  void window.BildraumDrive.prepareFilmAuth().catch(e=>{notice.textContent=e.message});
+ }
+ function confirmSend(item){
+  if(!item||!draft)return;
+  save();sheet('Film versenden');
+  const folder=draft.folder,pics=[...selected()],epoch=draft.epoch;
+  make('p',studio,draft.name+' · '+pics.length+' '+(pics.length===1?'Foto':'Fotos'));
+  const check=make('label',studio);check.className='filmCheck';
+  const cta=make('input',check);cta.type='checkbox';cta.checked=draft.cta===true;
+  make('span',check,'Bildraum-Einladung (CTA) am Ende mitschicken');
+  make('p',studio,'Nur diese Fotos und die Texte des Films werden verschlüsselt in deinem Google Drive abgelegt. Jede Person mit dem vollständigen Link kann den Film öffnen. Du kannst die Freigabe später beenden.');
+  const setup=make('details',studio);setup.open=!readApiKey();make('summary',setup,'Einmalige Google-Drive-Einrichtung');
+  make('p',setup,'Für den Empfang ohne Google-Anmeldung brauchst du einen öffentlichen, auf Bildraum und die Drive API eingeschränkten Browser-API-Schlüssel. Kein OAuth-Client-Secret.');
+  const instructions=make('a',setup,'API-Schlüssel in Google Cloud verwalten');instructions.href='https://console.cloud.google.com/apis/credentials';instructions.target='_blank';instructions.rel='noopener noreferrer';
+  const keyLabel=make('label',setup,'Google-Drive-Browser-API-Schlüssel'),keyInput=make('input',keyLabel);keyInput.value=readApiKey();keyInput.autocomplete='off';keyInput.spellcheck=false;keyInput.placeholder='AIza…';
+  make('p',setup,'Website-Einschränkung: https://jnhell.github.io/* · API-Einschränkung: Google Drive API. Der öffentliche Schlüssel wird als Teil des Filmlinks mitgegeben.');
+  const status=make('p',studio,'');status.setAttribute('role','status');
+  const row=make('div',studio);row.className='filmRow';
+  const back=button(row,'Zurück',design);
+  const publish=button(row,'Filmlink erstellen',async()=>{
+   if(sending||epoch!==selectionEpoch||currentFolderId!==folder)return;
+   const api=keyInput.value.trim();
+   if(!BildraumFilmShare.apiOk(api)){setup.open=true;status.textContent='Bitte gib einen gültigen Browser-API-Schlüssel ein.';keyInput.focus();return}
+   draft.cta=cta.checked;save();
+   const data=filmData(pics,cta.checked),drive=window.BildraumDrive;
+   let file=null;
+   sending=true;status.className='';status.textContent='Google Drive wird verbunden …';
+   const controls=[...studio.querySelectorAll('button,input,textarea')];controls.forEach(b=>b.disabled=true);
+   try{
+    await drive.authorizeFilm();
+    if(epoch!==selectionEpoch||currentFolderId!==folder||!studio.open)throw Error('Filmversand abgebrochen.');
+    const images=await collectPhotos(pics,status,()=>!studio.open||epoch!==selectionEpoch,true);
+    if(!images)throw Error('Filmversand abgebrochen.');
+    status.textContent='Film wird verschlüsselt …';
+    const sealed=await BildraumFilmShare.seal(data,images);
+    file=await drive.createFilmFile();item.share={...file};if(!write(folder))throw Error('Freigabe kann nicht sicher auf diesem Gerät gespeichert werden.');
+    status.textContent='Verschlüsselte Filmdatei wird hochgeladen …';
+    const uploaded=await drive.publishFilmFile(file,sealed.blob);
+    const details={...uploaded,secret:sealed.key,api};
+    status.textContent='Empfänger-Link wird geprüft …';
+    await BildraumFilmShare.unseal(await BildraumFilmShare.download(details,AbortSignal.timeout(60000)),sealed.key);
+    item.share={...file,url:BildraumFilmShare.link(new URL('./film/preview.html',location.href),details)};
+    if(!write(folder))throw Error('Freigabe kann nicht sicher gespeichert werden.');
+    try{localStorage.setItem(apiKeyStorage,api)}catch{}
+    shareResult(item,folder,design)
+   }catch(e){
+    let cleanup='';
+    if(file){try{await drive.revokeFilmFile(file);delete item.share;write(folder)}catch{item.share={...file};write(folder);cleanup=' Die angelegte Datei konnte nicht entfernt werden. Beende die Freigabe unter „Freigabe verwalten“. '}}
+    status.className='error';status.textContent=e.message+cleanup;
+    if(item.share){sheet('Freigabe prüfen');make('p',studio,status.textContent);button(studio,'Freigabe verwalten',()=>shareResult(item,folder,design))}
+   }finally{sending=false;controls.forEach(b=>b.disabled=false)}
+  });publish.className='primary';
+  void window.BildraumDrive.prepareFilmAuth().catch(e=>{status.textContent=e.message})
+ }
+ studio.addEventListener('cancel',e=>{if(sending)e.preventDefault()});
  screen.querySelector('button').onclick=()=>screen.close();
  screen.onclose=()=>screen.querySelector('iframe')?.remove();
  for(const dialog of [studio,screen])dialog.addEventListener('keydown',e=>e.stopPropagation());

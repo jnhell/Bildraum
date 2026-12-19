@@ -60,3 +60,6 @@ body.picking #grid{padding-bottom:245px}
 :is(#gridToolsRow,#gridFilterRail).film-disabled{flex-wrap:nowrap;gap:3px;justify-content:space-between}
 :is(#gridToolsRow,#gridFilterRail) .filmKey[hidden],.gridFilterChoices[hidden]{display:none!important}
 :is(#gridToolsRow,#gridFilterRail).film-disabled .grid-filter-icon{flex:1 1 44px;min-width:0}
+#studio .filmCheck{display:flex;align-items:center;gap:12px;min-height:44px;background:#ffffff0b;padding:12px;border-radius:12px}
+#studio .filmCheck input{flex:none}
+#studio a{color:inherit;text-decoration:underline;text-underline-offset:3px}

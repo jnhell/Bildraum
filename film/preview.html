@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de" data-theme="photo">
 <link rel="stylesheet" href="../design.css">
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'none'; base-uri 'none'">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src https://www.googleapis.com; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#09090b">
 <meta name="robots" content="noindex">
@@ -290,17 +290,18 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 #rail .negative{aspect-ratio:var(--ratio);width:min(100cqw,calc(100cqh * var(--ratio)))}
 #landing #message81{margin:18px var(--inset) 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:19px}
 #phoneGrid canvas{aspect-ratio:1.5;object-fit:cover}
+#filmPrefs{width:44px;height:44px;display:grid;place-items:center;margin-left:auto;background:#ffffff14;border:0;border-radius:50%;pointer-events:auto}#filmPrefs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.invite[hidden]{display:none!important}
 </style>
 <main aria-label="Fototüten im Abholfach"><div id="objects" hidden>
 <section id="detail" hidden aria-label="Detailansicht">
 <div id="position"><i></i><i></i><output id="number" aria-live="polite"></output><i></i><i></i></div>
 <div id="rail"></div><div id="stars" role="group" aria-label="Foto bewerten"></div>
 </section><div id="pile" role="img" aria-label="Fotoabzüge"></div><div id="print" role="img" aria-label="Kontaktbogen"></div></div></main>
-<div id="receipt" role="img" aria-label="Abholausweis 6086 66"></div><div id="sensor" role="status" hidden></div><header><span>FILM-LABOR</span><button id="motion" hidden>Neigung</button><button id="gloss" hidden>Glanz</button></header>
+<div id="receipt" role="img" aria-label="Abholausweis 6086 66"></div><div id="sensor" role="status" hidden></div><header><span>FILM-LABOR</span><button id="filmPrefs" aria-label="Einstellungen" title="Einstellungen"></button></header>
 <nav id="dock" hidden aria-label="Film">
 
 <button id="contact" aria-label="Zum Kontaktbogen" title="Zum Kontaktbogen"></button>
-<button id="reflect" aria-label="Fotopapierglanz" title="Fotopapierglanz"></button></nav><footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
+</nav><footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
 <button id="prev" aria-label="Zurück" disabled>←</button><button id="action" disabled>Abholung</button><button id="zoom" hidden>Zoom</button><button id="next" aria-label="Nächste Tüte" disabled>→</button></footer>
 <dialog id="overview" aria-label="Filmübersicht">
 <div id="landing" hidden>
@@ -314,7 +315,7 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
     <div id="albumReview"></div>
   </section>
 
-<section class="invite">
+<section class="invite" hidden>
 <div class="studio" aria-hidden="true">
 <div class="phone"><div class="screen"><div id="phoneGrid"></div><div id="phoneBar"></div></div></div>
 <svg class="camera" viewBox="0 0 360 260" xmlns="http://www.w3.org/2000/svg">
@@ -363,7 +364,8 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 <input type="range" min="0" max="48" step="1" value="3" id="photoGap">
 <label>Bewertungen auf Fotos anzeigen<input id="showRatings" type="checkbox" checked></label>
 <label>Ambilight<input id="ambient" type="checkbox" checked></label>
-<label>Fotoglanz bei Neigung<input id="reflection" type="checkbox"></label>
+<label>Fotoglanz<input id="reflection" type="checkbox" checked></label>
+<label>Neigung<input id="tiltEnabled" type="checkbox" checked></label>
 <button type="button" id="allowMotion" hidden>Neigung erlauben</button>
 <button>Fertig</button></form></dialog>
 <dialog id="sender" aria-label="Film gestalten">
@@ -374,5 +376,5 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 <div id="drafts"></div><button id="addEvent">+ Ereignis</button>
 <p><button id="shareFilm">Filmlink erstellen</button></p><output id="report"></output>
 <div id="result" hidden><input readonly aria-label="Filmlink" id="filmURL"><button id="copyLink">Link kopieren</button> <a id="previewFilm">Vorschau</a></div>
-</dialog><script src="../ui-components.js"></script><script src="preview.js"></script>
+</dialog><script src="../ui-components.js"></script><script src="share.js"></script><script src="preview.js"></script>
 </html>

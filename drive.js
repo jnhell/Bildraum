@@ -54,7 +54,7 @@ connect.onclick=()=>{
  c.requestAccessToken({prompt:chooseAccount?'select_account':'',...(loginHint?{login_hint:loginHint}:{})});
  }catch(e){fail(e);}
 };
-disconnect.onclick=()=>{++authEpoch;++browseEpoch;authBusy=false;const old=token;rememberedEmail='';try{localStorage.removeItem(loginHintKey);}catch{}canAppData=false;token='';expires=0;account='';reconnect=null;connect.disabled=false;controls();stopObserving();if(ctx){ctx.abort.abort();ctx.abort=new AbortController();ctx.media.clear();folderStatus('Google Drive getrennt · gespeicherte Vorschauen bleiben verfügbar.');}if(old&&window.google?.accounts?.oauth2)try{google.accounts.oauth2.revoke(old,()=>{});}catch{}say('Verbindung getrennt. Lokal gespeicherte Bilder, Sterne und Tags bleiben erhalten.');};
+disconnect.onclick=()=>{filmGrant=null;++authEpoch;++browseEpoch;authBusy=false;const old=token;rememberedEmail='';try{localStorage.removeItem(loginHintKey);}catch{}canAppData=false;token='';expires=0;account='';reconnect=null;connect.disabled=false;controls();stopObserving();if(ctx){ctx.abort.abort();ctx.abort=new AbortController();ctx.media.clear();folderStatus('Google Drive getrennt · gespeicherte Vorschauen bleiben verfügbar.');}if(old&&window.google?.accounts?.oauth2)try{google.accounts.oauth2.revoke(old,()=>{});}catch{}say('Verbindung getrennt. Lokal gespeicherte Bilder, Sterne und Tags bleiben erhalten.');};
 $('driveClose').onclick=()=>d.close();d.addEventListener('close',()=>{++browseEpoch;reconnect=null;if(atHome&&!loading&&connected()&&!heroURL){artworkSignature='';queueHomeArtwork();}});
 $('chooseDrive').onclick=()=>openDialog();$('driveSettings').onclick=()=>openDialog(ctx?.record||null);
 $('driveUp').onclick=()=>{if(trail.length>1)void browse(trail.slice(0,-1));};
@@ -287,5 +287,68 @@ async function stackPreview(photo){
  const blob=await remoteThumb(c,photo);
  if(blob&&online(c)&&allPhotos.includes(photo))await makeThumb(c,photo,blob);
 }
-window.BildraumDrive={privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
+// A separate, minimal write grant for encrypted film copies. The gallery's
+// read-only token and private metadata connection are never replaced.
+const filmScope='https://www.googleapis.com/auth/drive.file';
+let filmGrant=null,filmAuthPending=false;
+function filmReady(){return !!filmGrant&&Date.now()<filmGrant.expires&&(!rememberedOwner||filmGrant.owner===rememberedOwner)}
+function prepareFilmAuth(){return loadGIS()}
+async function authorizeFilm(){
+ if(filmReady())return filmGrant.owner;
+ if(filmAuthPending)throw Error('Google-Anmeldung läuft bereits.');
+ if(!window.google?.accounts?.oauth2)throw Error('Google-Anmeldung wird vorbereitet. Bitte erneut tippen.');
+ filmAuthPending=true;
+ try{
+  return await new Promise((resolve,reject)=>{
+   const fail=()=>reject(Error('Google-Freigabe wurde nicht erteilt. Bitte erneut versuchen.'));
+   const c=google.accounts.oauth2.initTokenClient({client_id:publicClientId||input.value.trim(),scope:filmScope,include_granted_scopes:false,error_callback:fail,callback:async r=>{
+    if(r.error||!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,filmScope)){fail();return}
+    const grant={token:r.access_token,expires:Date.now()+Math.max(0,Number(r.expires_in||3600)-15)*1000,owner:''};
+    try{
+     const info=await fetch(root+'about?fields=user(permissionId)',{headers:{Authorization:'Bearer '+grant.token},credentials:'omit',cache:'no-store'});
+     if(!info.ok)throw Error('Google-Konto konnte nicht geprüft werden.');
+     grant.owner=(await info.json()).user?.permissionId;
+     if(!validId(grant.owner))throw Error('Google-Konto konnte nicht geprüft werden.');
+     if(rememberedOwner&&grant.owner!==rememberedOwner)throw Error('Bitte verwende das bisherige Google-Konto.');
+     filmGrant=grant;resolve(grant.owner)
+    }catch(e){reject(e)}
+   }});
+   c.requestAccessToken({prompt:'',...(rememberedEmail?{login_hint:rememberedEmail}:{})})
+  })
+ }finally{filmAuthPending=false}
+}
+async function filmRequest(path,params={},options={}){
+ if(!filmReady())throw Error('Google-Freigabe abgelaufen. Bitte erneut verbinden.');
+ const grant=filmGrant,u=new URL(path,root);
+ if(u.origin!=='https://www.googleapis.com'||!/^\/(?:upload\/)?drive\/v3\//.test(u.pathname))throw Error('Ungültiger Film-API-Pfad.');
+ Object.entries(params).forEach(([k,v])=>u.searchParams.set(k,String(v)));
+ const r=await fetch(u,{...options,headers:{Authorization:'Bearer '+grant.token,...options.headers},credentials:'omit',cache:'no-store'});
+ if(filmGrant!==grant)throw Error('Google-Konto wurde gewechselt.');
+ if(r.status===401){filmGrant=null;throw Error('Google-Freigabe abgelaufen. Bitte erneut verbinden.')}
+ if(!r.ok){const error=Error('Google Drive: HTTP '+r.status);error.httpStatus=r.status;throw error;}
+ return r.status===204?null:r.json()
+}
+const filmMarker='bildraum-film-v1';
+async function createFilmFile(){
+ const file=await filmRequest('files',{fields:'id,appProperties'}, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Bildraum-Film-'+crypto.randomUUID()+'.bin',mimeType:'application/octet-stream',appProperties:{bildraumFilm:filmMarker}})});
+ if(!validId(file?.id)||file.appProperties?.bildraumFilm!==filmMarker)throw Error('Filmdatei konnte nicht angelegt werden.');
+ return {id:file.id,owner:filmGrant.owner}
+}
+async function checkFilmFile(file){
+ if(!filmReady()||file.owner!==filmGrant.owner||!validId(file.id))throw Error('Bitte mit dem ursprünglichen Google-Konto verbinden.');
+ const m=await filmRequest('files/'+file.id,{fields:'id,appProperties,trashed'});
+ if(m?.appProperties?.bildraumFilm!==filmMarker||m.trashed)throw Error('Diese Filmdatei ist nicht verfügbar.');
+}
+async function publishFilmFile(file,blob){
+ await checkFilmFile(file);
+ // A media update streams the encrypted blob into the already identified file.
+ await filmRequest('https://www.googleapis.com/upload/drive/v3/files/'+file.id,{uploadType:'media',fields:'id'}, {method:'PATCH',headers:{'Content-Type':'application/octet-stream'},body:blob});
+ await filmRequest('files/'+file.id+'/permissions',{fields:'id'}, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'anyone',role:'reader',allowFileDiscovery:false})});
+ const info=await filmRequest('files/'+file.id,{fields:'id,resourceKey'});
+ return {id:file.id,resource:info.resourceKey||''}
+}
+async function revokeFilmFile(file){
+ try{await checkFilmFile(file);await filmRequest('files/'+file.id,{}, {method:'DELETE'});}catch(e){if(e.httpStatus!==404)throw e;}
+}
+window.BildraumDrive={filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
 })();
