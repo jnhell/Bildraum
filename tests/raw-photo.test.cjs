@@ -69,3 +69,12 @@ test('RAW/JPEG become real auto stack members while keeping original identities 
  const auto=R.autoStacks(photos);assert.equal(auto.length,1);assert.equal(auto[0].cover,key(jpg));assert.deepEqual(auto[0].keys,[key(jpg),key(raw)]);
  assert.equal(R.autoStacks(photos,[{keys:[key(jpg),'other']}]).length,0);
 });
+test('marks paired RAW for lazy display without changing file identity or standalone RAW',()=>{
+ const raw={name:'P1.RW2',driveId:'raw',key:'r'},jpg={name:'P1.JPG',driveId:'jpg',key:'j',rawCompanion:{name:'P1.RW2',driveId:'raw'}},single={name:'P2.RW2',driveId:'solo',key:'s'};
+ R.linkPairs([raw,jpg,single]);assert.equal(raw.rawPair,jpg);assert.equal(single.rawPair,undefined);assert.equal(raw.key,'r');R.linkPairs([raw,single]);assert.equal(raw.rawPair,undefined);
+});
+test('automatic drive fill excludes RAW; explicit cache preparation can fill a standalone RAW',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),source=fs.readFileSync('drive.js','utf8'),ctx=vm.createContext({BildraumRaw:R});
+ vm.runInContext(source.slice(source.indexOf('function backgroundPreview('),source.indexOf('function markRawFailure(')),ctx);
+ assert.equal(ctx.backgroundPreview({name:'a.RW2'},{}),false);assert.equal(ctx.backgroundPreview({name:'a.RW2'},{manualFill:true}),true);assert.equal(ctx.backgroundPreview({name:'a.RW2',rawPair:{}},{manualFill:true}),false);assert.equal(ctx.backgroundPreview({name:'a.JPG'},{}),true);
+});

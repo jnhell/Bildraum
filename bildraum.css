@@ -1206,3 +1206,9 @@ body.pro-mode #viewer.active #ratingPanel{display:none!important}
 .library-reveal>.library-children{min-height:0;overflow:hidden}
 .library-group-toggle svg:first-child{transition:transform var(--folder-motion)}
 @media(prefers-reduced-motion:reduce){.library-reveal,.library-group-toggle svg:first-child{transition:none!important}}
+
+/* 8.6.2 — teaser uses the spacing of the spectrum cards. */
+#albumTagGameTeaser{padding:10px;gap:10px}
+#albumTagGamePreview{gap:10px}
+@media(min-width:700px){#albumTagGameTeaser{padding:clamp(10px,1.6vw,18px)}#albumTagGamePreview{gap:clamp(10px,1.2vw,16px)}}
+#xmpSettings .field-label{font-size:var(--type-body);font-weight:600;margin-top:8px}

@@ -74,7 +74,7 @@
   async function load(photo,valid){
    const token=++serial;ready=false;point=null;img.hidden=true;img.removeAttribute('src');message('Foto wird geladen …');paint();
    try{
-    let src=photo.url;if(!src||photo.driveId&&!photo.thumb)src=await resolveScreen(photo);
+    const source=quiet&&photo.rawPair?photo.rawPair:photo;let src=source.url;if(!src||source.driveId&&!source.thumb)src=await resolveScreen(source);
     if(token!==serial||!valid())return;if(!src)throw Error();
     img.src=src;await img.decode();
     if(token!==serial||!valid())return;

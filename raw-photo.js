@@ -74,6 +74,12 @@
   const pair=photo?.rawCompanion;if(!pair||!isJpeg(photo.name))return null;
   return photos.find(p=>isRaw(p.name)&&p.name===pair.name&&(pair.driveId?p.driveId===pair.driveId:p.key===JSON.stringify([pair.name,pair.size,pair.lastModified])))||null;
  }
+ function linkPairs(photos){
+  const byKey=new Map(photos.map(p=>[p.driveId||p.key,p]));
+  for(const p of photos)delete p.rawPair;
+  for(const p of photos){const raw=p.rawCompanion;if(!raw||!isJpeg(p.name))continue;const match=byKey.get(raw.driveId||JSON.stringify([raw.name,raw.size,raw.lastModified]));if(match&&isRaw(match.name)&&match.name===raw.name)match.rawPair=p;}
+  return photos;
+ }
  function autoStacks(photos,manual=[]){
   const occupied=new Set(manual.flatMap(s=>s.keys)),out=[];
   for(const p of photos){
@@ -87,7 +93,7 @@
  function attach(photo,raw){photo.rawCompanion=companion(raw);photo.rawFile=raw instanceof Blob?raw:null;return photo}
  function hasRaw(p){return isRaw(p?.name)||!!p?.rawCompanion}
  async function display(blob,name){return isRaw(name)?preview(blob):blob}
- if(typeof module==='object'&&module.exports)module.exports={HEADER,MAX_PREVIEW,PREVIEW_VERSION,isRaw,isJpeg,previewRange,checkedJpeg,scanJpeg,preview,pairEntries,expandPairs,matchingRaw,autoStacks,companion,attach,hasRaw,display};
+ if(typeof module==='object'&&module.exports)module.exports={HEADER,MAX_PREVIEW,PREVIEW_VERSION,isRaw,isJpeg,previewRange,checkedJpeg,scanJpeg,preview,pairEntries,expandPairs,matchingRaw,linkPairs,autoStacks,companion,attach,hasRaw,display};
  else {
   async function original(p){
    if(!p||!hasRaw(p)||!allPhotos.includes(p))throw Error('RAW-Datei fehlt');
@@ -104,6 +110,6 @@
    if(epoch!==selectionEpoch||!allPhotos.includes(p)||!(blob instanceof Blob)||!blob.size)throw Error('RAW-Original nicht verfügbar. Ordner online öffnen oder erneut freigeben.');
    return new File([blob],name,{type:'application/octet-stream'});
   }
-  root.BildraumRaw={HEADER,MAX_PREVIEW,PREVIEW_VERSION,isRaw,isJpeg,previewRange,checkedJpeg,scanJpeg,preview,pairEntries,expandPairs,matchingRaw,autoStacks,companion,attach,hasRaw,display,original};
+  root.BildraumRaw={HEADER,MAX_PREVIEW,PREVIEW_VERSION,isRaw,isJpeg,previewRange,checkedJpeg,scanJpeg,preview,pairEntries,expandPairs,matchingRaw,linkPairs,autoStacks,companion,attach,hasRaw,display,original};
  }
 })(typeof window==='undefined'?globalThis:window);

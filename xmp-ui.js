@@ -9,6 +9,8 @@
    folder=currentFolderId;epoch=selectionEpoch;selected=[];manual=[];busy=false;resetDownload();message('');$('xmpExistingCount').textContent='';
   }
   section.hidden=!currentFolderId||atHome;
+  $('rawDownloadEnabled').checked=library.albums[currentFolderId]?.rawDownload!==false;
+  $('rawDownloadEnabled').disabled=!currentFolderId||atHome;
   importFolder.hidden=sourceMode!=='drive'&&sourceMode!=='live'&&!selected.length;
   for(const b of [exportButton,importButton,importFolder,sourceButton])b.disabled=busy||!currentFolderId||!allPhotos.length||loading||processing||syncing;
  }
@@ -112,6 +114,7 @@
   }catch(e){if(alive(c))message(e.message||'XMP-Import fehlgeschlagen.');}
   finally{if(alive(c)){busy=false;sync();}}
  }
+ $('rawDownloadEnabled').onchange=()=>{if(!currentFolderId||atHome)return;library.albums[currentFolderId]={...library.albums[currentFolderId],rawDownload:$('rawDownloadEnabled').checked};void saveLibrary();};
  exportButton.onclick=()=>void runExport();
  importButton.onclick=()=>{$('xmpImportFiles').value='';$('xmpImportFiles').click();};
  $('xmpImportFiles').onchange=()=>{const files=[...$('xmpImportFiles').files];if(files.length)void runImport(files);};
