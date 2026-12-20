@@ -1163,7 +1163,9 @@ button.game-undo svg{width:19px;height:19px}
 #tagReviewUndo{padding:0}
 
 /* 8.4 — detail photography workspace, picture kept intact. */
-body.pro-mode #viewer.active{inset:max(8px,env(safe-area-inset-top)) 8px calc(var(--pro-panel-height,290px) + 8px) 8px;height:auto;min-height:0;background:#000;overflow:visible}
+body.pro-mode #viewer.active{inset:max(8px,env(safe-area-inset-top)) 8px calc(var(--pro-panel-height,290px) + 8px) 8px;height:auto;min-height:0;background:#000;overflow:visible;isolation:isolate}
+/* The inset photo area must never reveal the album behind it. Keep Ambilight uncut. */
+body.pro-mode #viewer.active::before{content:"";position:fixed;inset:0;background:#000;z-index:-1;pointer-events:none}
 body.pro-mode #viewer.active #ratingPanel,body.pro-mode #navigation{visibility:hidden!important;pointer-events:none!important}
 body.pro-mode #viewer.active #ratingPanel{display:none!important}
 #photoProPanel{position:fixed;z-index:110;inset:auto 0 0;background:#171719;color:#eee;max-height:58dvh;overflow-y:auto;overscroll-behavior:contain;padding:7px max(16px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-right));display:grid;gap:8px;scrollbar-width:thin}

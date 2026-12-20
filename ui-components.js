@@ -117,5 +117,5 @@ function uiIconButton(name,label,classes,action){
  const button=document.createElement('button');button.type='button';button.className=classes;
  button.title=label;button.setAttribute('aria-label',label);applyUIIcon(button,name);button.onclick=action;return button;
 }
-function initUIActionIcons(){for(const button of document.querySelectorAll('[data-ui-icon]:not(.ui-action-icon)'))applyUIIcon(button,button.dataset.uiIcon);}
+function initUIActionIcons(){for(const button of document.querySelectorAll('[data-ui-icon]')){const name=button.dataset.uiIcon;if(Object.hasOwn(UI_ACTION_ICONS,name))applyUIIcon(button,name);}}
 initUIActionIcons();document.addEventListener('DOMContentLoaded',initUIActionIcons,{once:true});

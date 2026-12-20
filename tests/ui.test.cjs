@@ -86,3 +86,19 @@ test('shuffle controls use one icon source; undo controls share the same glyph',
  for(const id of ['swipeUndo','focusInlineUndo','swipeDoneUndo','focusDoneUndo','albumTagGameUndo','detailReviewUndo','tagReviewUndo'])assert.match(html,new RegExp('id="'+id+'"[^>]*data-ui-icon="undo"'));
  assert.match(ui,/function applyUIIcon\(button,name\)/);
 });
+test('pre-styled action buttons receive their SVG even when the icon class is already present',()=>{
+ const {ctx,document}=fixture();
+ const aperture=element(),focus=element();
+ aperture.dataset.uiIcon='aperture';focus.dataset.uiIcon='focus';
+ for(const button of [aperture,focus])button.classList.add('ui-action-icon');
+ document.querySelectorAll=selector=>selector==='[data-ui-icon]'?[aperture,focus]:[];
+ ctx.initUIActionIcons();
+ assert.match(aperture.innerHTML,/<svg[^>]*>.*<circle/);
+ assert.match(focus.innerHTML,/<svg[^>]*>.*<path/);
+ const first=aperture.innerHTML;ctx.initUIActionIcons();assert.equal(aperture.innerHTML,first);
+});
+test('inset Pro viewer has a full viewport opaque backing without clipping ambient light',()=>{
+ const css=read('bildraum.css');
+ assert.match(css,/body\.pro-mode #viewer\.active::before\{[^}]*position:fixed;inset:0;background:#000;z-index:-1;pointer-events:none/);
+ assert.match(css,/body\.pro-mode #viewer\.active\{[^}]*overflow:visible;isolation:isolate/);
+});
