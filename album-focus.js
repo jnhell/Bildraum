@@ -5,11 +5,32 @@
   const record=folderTags[metadataFolder(folder)],key=typeof photo==='string'?photo:photo?.key;
   return record?.focusPoints?.[record?.identity?.aliases?.[key]||key]||record?.focusPoints?.[key]||null;
  };
+ const modeKey='bildraum.focus.mode.v1',modes=['off','suggest','auto'],suggestions=new Map(),watched=new WeakSet();
+ const mode=()=>{try{const m=localStorage.getItem(modeKey);return modes.includes(m)?m:'suggest'}catch{return 'suggest'}};
+ const cacheKey=(photo,folder)=>JSON.stringify([folder,typeof photo==='string'?photo:photo?.key]);
+ function suggest(img,photo,folder=currentFolderId){
+  if(mode()==='off'||!img?.naturalWidth)return Promise.resolve(null);
+  const key=cacheKey(photo,folder);if(suggestions.has(key))return suggestions.get(key);
+  const result=Promise.resolve(window.BildraumFocusSaliency?.suggest(img)).catch(()=>null);
+  suggestions.set(key,result);if(suggestions.size>512)suggestions.delete(suggestions.keys().next().value);
+  result.then(p=>{if(!p&&suggestions.get(key)===result)suggestions.delete(key)});
+  return result
+ }
+ function paintPreview(el){
+  const {focusPhoto:photo,focusFolder:folder}=el.dataset;if(!photo||!folder)return;
+  const manual=focusPoint(photo,folder);core.set(el,manual);
+  if(manual||mode()!=='auto'||!el.complete||!el.naturalWidth||getComputedStyle(el).objectFit!=='cover')return;
+  const src=el.currentSrc||el.src;
+  void suggest(el,photo,folder).then(p=>{
+   if(p&&mode()==='auto'&&el.dataset.focusPhoto===photo&&el.dataset.focusFolder===folder&&(el.currentSrc||el.src)===src&&!focusPoint(photo,folder))core.set(el,p)
+  })
+ }
  function apply(el,photo,folder=currentFolderId){
   if(!el)return;
   if(photo&&folder){el.dataset.focusPhoto=typeof photo==='string'?photo:photo.key;el.dataset.focusFolder=folder;}
-  else{delete el.dataset.focusPhoto;delete el.dataset.focusFolder;}
-  core.set(el,photo&&folder?focusPoint(photo,folder):null);
+  else{delete el.dataset.focusPhoto;delete el.dataset.focusFolder;core.set(el,null);return}
+  if(!watched.has(el)){watched.add(el);el.addEventListener('load',()=>paintPreview(el))}
+  core.set(el,focusPoint(photo,folder));if(mode()==='auto')requestAnimationFrame(()=>paintPreview(el))
  }
  const remaining=()=>core.unmarked(allPhotos,p=>metadataKey(p),p=>focusPoint(p));
  function totals(){
@@ -18,7 +39,7 @@
   for(const p of unique.values()){const value=focusPoint(p);if(!core.valid(value))continue;marked++;if(new Date(value.at).toDateString()===today)now++}
   return {total:unique.size,marked,today:now}
  }
- function refresh(){for(const el of document.querySelectorAll('[data-focus-photo]'))core.set(el,focusPoint(el.dataset.focusPhoto,el.dataset.focusFolder));render()}
+ function refresh(){for(const el of document.querySelectorAll('[data-focus-photo]'))paintPreview(el);render()}
  async function storePoint(photo,value){
   if(!photo||!currentFolderId||Metadata.blocked()||value&&!core.valid(value))return false;
   const key=metadataKey(photo),record=tagRecord(true);record.focusPoints ||= Object.create(null);
@@ -49,7 +70,8 @@
     if(token!==serial||!valid())return;if(!src)throw Error();
     img.src=src;await img.decode();
     if(token!==serial||!valid())return;
-    img.hidden=false;ready=true;const old=focusPoint(photo);point=core.valid(old)?{x:old.x,y:old.y}:null;status.textContent='Tippe auf das Hauptmotiv.';paint()
+    img.hidden=false;ready=true;const old=focusPoint(photo);point=core.valid(old)?{x:old.x,y:old.y}:null;status.textContent='Tippe auf das Hauptmotiv.';paint();
+    if(!point&&mode()!=='off'){const suggested=await suggest(img,photo);if(token===serial&&valid()&&!point&&suggested){set(suggested);status.textContent='Fokusvorschlag · bei Bedarf korrigieren.'}}
    }catch{if(token===serial&&valid()){status.textContent='Foto konnte nicht geladen werden.';paint()}}
   }
   function clear(){serial++;ready=false;point=null;img.hidden=true;img.removeAttribute('src');paint()}
@@ -133,38 +155,62 @@
  modalSave.onclick=()=>{if(modal.ready()&&modal.point())void commitModal(modal.point())};
  $('focusRemove').onclick=()=>void commitModal(null);$('focusCenter').onclick=()=>{if(modal.ready()&&!editBusy)modal.set({x:.5,y:.5})};
  $('focusClose').onclick=close;dialog.addEventListener('keydown',e=>e.stopPropagation());dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
- // Einordnen: explicit focus tool, tap only on full photo, confirmation saves.
- let work=null;
- const toggle=$('workFocusToggle'),workTools=$('workFocusTools'),workMarker=$('workFocusMarker'),workSave=$('workFocusSave'),workRemove=$('workFocusRemove'),workStatus=$('workFocusStatus');
+ // Einordnen: focus is always editable, independently of the automatic suggestion setting.
+ let work=null,drag=null;
+ const workTools=$('workFocusTools'),workMarker=$('workFocusMarker'),workSave=$('workFocusSave'),workRemove=$('workFocusRemove'),workStatus=$('workFocusStatus'),modeSelect=$('focusMode');
+ modeSelect.value=mode();
+ modeSelect.onchange=()=>{try{localStorage.setItem(modeKey,modeSelect.value)}catch{}refresh();stopWork();if(tagMode)updateWork()};
  function positionWork(){
   if(!work||!tagMode||!active||!work.point||photos[index]!==work.photo){workMarker.hidden=true;return}
   const r=large.getBoundingClientRect(),v=viewer.getBoundingClientRect();
   if(!r.width||!r.height){workMarker.hidden=true;return}
-  workMarker.style.left=(r.left-v.left+work.point.x*r.width)+'px';workMarker.style.top=(r.top-v.top+work.point.y*r.height)+'px';workMarker.hidden=false
+  workMarker.style.left=(r.left-v.left+work.point.x*r.width)+'px';workMarker.style.top=(r.top-v.top+work.point.y*r.height)+'px';workMarker.hidden=false;
+  workMarker.classList.toggle('is-suggestion',!work.manual)
+ }
+ function requestWorkSuggestion(w){
+  if(w.requested||w.manual||w.changed||mode()==='off')return;
+  const src=w.photo.url;if(!src||w.photo.driveId&&!w.photo.thumb)return;
+  w.requested=true;const img=new Image();img.src=src;
+  void img.decode().then(()=>suggest(img,w.photo,w.folder)).then(p=>{
+   if(work===w&&p&&!w.changed&&!w.manual&&!w.busy&&mode()!=='off'){w.point=p;w.suggested=true;updateWork()}
+  }).catch(()=>{});
  }
  function updateWork(){
-  const p=photos[index];toggle.disabled=!p||Metadata.blocked();toggle.classList.toggle('has-focus',!!focusPoint(p));
-  if(work&&work.photo!==p)stopWork();
-  toggle.setAttribute('aria-pressed',String(!!work));workTools.hidden=!work;
-  if(work){workSave.disabled=!work.point||work.busy;workRemove.hidden=!focusPoint(p);workRemove.disabled=work.busy;positionWork()}
+  const p=photos[index];if(!tagMode||!active||!p||Metadata.blocked()){stopWork();return}
+  if(!work||work.photo!==p||work.epoch!==selectionEpoch){
+   const old=focusPoint(p);work={photo:p,folder:currentFolderId,epoch:selectionEpoch,point:core.valid(old)?{x:old.x,y:old.y}:{x:.5,y:.5},manual:core.valid(old),busy:false,changed:false};drag=null
+  }
+  const w=work;workTools.hidden=false;workSave.hidden=w.manual;workSave.disabled=w.busy;workRemove.hidden=!w.manual;workRemove.disabled=w.busy;
+  workStatus.textContent=w.busy?'Wird gespeichert …':w.error?'Nicht gespeichert · erneut versuchen':w.manual?'Bildfokus · antippen oder ziehen':w.suggested?'Fokusvorschlag · antippen oder ziehen':'Bildfokus · antippen oder ziehen';
+  positionWork();requestWorkSuggestion(w)
  }
- function stopWork(){work=null;workTools.hidden=true;workMarker.hidden=true;toggle.setAttribute('aria-pressed','false')}
- toggle.onclick=()=>{
-  if(work){stopWork();queueTagWorkFit();return}
-  const p=photos[index];if(!p||!tagMode||settling)return;
-  const point=focusPoint(p);work={photo:p,point:core.valid(point)?{x:point.x,y:point.y}:null,busy:false,epoch:selectionEpoch};
-  resetZoom();applyZoom();workStatus.textContent='Tippe auf das Hauptmotiv.';updateWork();queueTagWorkFit()
- };
+ function stopWork(){work=null;drag=null;workTools.hidden=true;workMarker.hidden=true}
  function tapWork(x,y){
   if(!work||work.busy||work.photo!==photos[index]||settling)return;
   const r=large.getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return;
-  work.point=core.fromRect(x,y,r);updateWork()
+  const p=core.fromRect(x,y,r);if(p){work.point=p;work.changed=true;void commitWork(p)}
  }
  async function commitWork(value){
   const w=work;if(!w||w.busy||w.epoch!==selectionEpoch||photos[index]!==w.photo)return;
-  w.busy=true;updateWork();const ok=await storePoint(w.photo,value);if(work!==w)return;
-  w.busy=false;if(ok){stopWork();queueTagWorkFit();navNotice(value?'Bildfokus gespeichert':'Bildfokus entfernt')}else{workStatus.textContent='Noch nicht gespeichert.';updateWork()}
+  w.changed=true;w.busy=true;w.error=false;updateWork();const ok=await storePoint(w.photo,value);if(work!==w)return;
+  w.busy=false;w.error=!ok;
+  if(ok){w.manual=!!value;if(!value){w.point={x:.5,y:.5};w.changed=false;w.requested=false;w.suggested=false}}
+  updateWork()
  }
+ workMarker.addEventListener('pointerdown',e=>{
+  if(!work||work.busy||settling)return;e.preventDefault();e.stopPropagation();
+  drag={id:e.pointerId,w:work,old:work.point};workMarker.setPointerCapture(e.pointerId)
+ });
+ workMarker.addEventListener('pointermove',e=>{
+  if(!drag||drag.id!==e.pointerId||drag.w!==work)return;e.preventDefault();e.stopPropagation();
+  const p=core.fromRect(e.clientX,e.clientY,large.getBoundingClientRect());if(p){work.point=p;work.changed=true;positionWork()}
+ });
+ function endDrag(e,cancel){
+  if(!drag||drag.id!==e.pointerId)return;e.preventDefault();e.stopPropagation();
+  const d=drag;drag=null;if(d.w!==work)return;
+  if(cancel){work.point=d.old;positionWork()}else void commitWork(work.point)
+ }
+ workMarker.addEventListener('pointerup',e=>endDrag(e,false));workMarker.addEventListener('pointercancel',e=>endDrag(e,true));
  workSave.onclick=()=>{if(work?.point)void commitWork(work.point)};workRemove.onclick=()=>void commitWork(null);
  window.BildraumFocus={apply,pointFor:focusPoint,refresh,render,edit:open,updateWork,stopWork,tapWork,positionWork};
  void tagsReady.then(()=>{if(atHome)paintHomeArtwork();else refresh()});render();

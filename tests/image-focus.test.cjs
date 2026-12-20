@@ -47,6 +47,6 @@ test('album focus game is inline, inset, and commits only through confirmation',
  assert.match(block,/id="focusInlinePhoto"/);assert.match(block,/id="focusInlineSave"/);assert.doesNotMatch(block,/<dialog/);
  assert.match(css,/#albumFocusSection \.focus-widget\{[^}]*margin-inline:var\(--album-inset\)/);
  assert.match(game,/inlineSave.onclick=async/);assert.match(game,/if\(!section.hidden&&!game&&t.marked<t.total\)draw\(\)/);
- assert.match(html,/id="workFocusToggle"/);assert.match(html,/BildraumFocus\?\.tapWork\(e.clientX,e.clientY\)/);assert.match(game,/workSave.onclick=\(\)=>/);
+ assert.doesNotMatch(html,/id="workFocusToggle"/);assert.match(game,/workMarker.addEventListener\('pointermove'/);assert.match(html,/BildraumFocus\?\.tapWork\(e.clientX,e.clientY\)/);assert.match(game,/workSave.onclick=\(\)=>/);
  assert.match(html,/aria-label="Bild einordnen"/);
 });

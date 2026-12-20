@@ -1134,9 +1134,9 @@ body:has(#focusDialog[open]){overflow:hidden}
 .focus-inline-actions button{min-height:44px;padding:0 8px}
 #focusInlinePlay #focusWidgetCount{margin:8px 0 0;color:#bdbdbd;font-size:12px}
 #focusInlineDone{position:relative;overflow:hidden;min-height:240px;padding:12px 0}
-#workFocusMarker{z-index:15}
-#workFocusToggle[aria-pressed=true]{background:#ffffff28;color:#fff}
-#workFocusToggle.has-focus:not([aria-pressed=true]){color:var(--ui-accent,#ffd36b)}
+#workFocusMarker{z-index:15;pointer-events:auto;touch-action:none;cursor:grab;width:37px;height:37px}
+#workFocusMarker:active{cursor:grabbing}
+#workFocusMarker.is-suggestion{border-style:dashed;opacity:.85}
 #workFocusTools{display:flex;align-items:center;gap:6px;min-height:40px;padding:2px 0;flex:none}
 #workFocusTools[hidden]{display:none}
 #workFocusStatus{flex:1;font-size:11px;color:#ccc;line-height:1.25}
