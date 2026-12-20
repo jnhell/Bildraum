@@ -1114,3 +1114,33 @@ header#navigation,body.viewing header#navigation,body.home header#navigation,#gr
 #focusDone button{min-height:44px}
 @media (orientation:landscape) and (max-height:600px){#focusPhoto{max-height:45dvh}}
 body:has(#focusDialog[open]){overflow:hidden}
+
+/* 8.3.5: same inset and surface as the rating/swipe widgets. */
+#albumFocusSection .focus-widget{display:block;margin-inline:var(--album-inset);max-width:560px;padding:12px}
+#focusInlinePlay{display:grid;gap:10px}
+#focusInlinePlay[hidden],#focusInlineDone[hidden]{display:none}
+.focus-inline-top{display:flex;align-items:center;gap:12px;padding:0 4px;color:#d0d0d0;font-size:13px;font-variant-numeric:tabular-nums}
+.focus-inline-top output{white-space:nowrap;min-width:42px}
+.focus-inline-top progress{flex:1}
+#focusInlinePlay .focus-photo-stage{background:transparent;min-height:180px;padding:4px 0}
+.focus-area{position:relative;width:fit-content;max-width:100%;line-height:0;cursor:crosshair;touch-action:manipulation}
+.focus-photo{display:block;width:auto;height:auto;max-width:100%;max-height:clamp(210px,45svh,480px);object-fit:contain;user-select:none;-webkit-user-drag:none}
+.focus-photo[hidden]{display:none}
+.focus-marker{position:absolute;width:37px;height:37px;border:2px solid #fff;box-shadow:0 0 0 1px #000b,0 2px 6px #0008;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.focus-marker::after{content:'';position:absolute;inset:calc(50% - 2px);background:#fff;border-radius:50%;box-shadow:0 0 0 1px #0008}
+.focus-marker[hidden]{display:none}
+#focusInlineStatus{font-size:13px;text-align:center;margin:0;color:#ddd;min-height:20px}
+.focus-inline-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.focus-inline-actions button{min-height:44px;padding:0 8px}
+#focusInlinePlay #focusWidgetCount{margin:8px 0 0;color:#bdbdbd;font-size:12px}
+#focusInlineDone{position:relative;overflow:hidden;min-height:240px;padding:12px 0}
+#workFocusMarker{z-index:15}
+#workFocusToggle[aria-pressed=true]{background:#ffffff28;color:#fff}
+#workFocusToggle.has-focus:not([aria-pressed=true]){color:var(--ui-accent,#ffd36b)}
+#workFocusTools{display:flex;align-items:center;gap:6px;min-height:40px;padding:2px 0;flex:none}
+#workFocusTools[hidden]{display:none}
+#workFocusStatus{flex:1;font-size:11px;color:#ccc;line-height:1.25}
+#workFocusTools button{min-height:36px;padding:0 9px;border-radius:8px;background:#ffffff14;font-size:12px}
+#workFocusTools button:disabled{opacity:.35}
+@media(min-width:950px){#albumFocusSection .focus-widget{max-width:680px}.focus-photo{max-height:clamp(300px,52svh,530px)}}
+@media(max-width:365px){.tag-work-nav button{width:37px}.tag-work-rating{gap:4px}#tagWorkStars button{font-size:22px}}

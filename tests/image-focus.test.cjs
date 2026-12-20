@@ -40,3 +40,13 @@ test('focus points are preserved in metadata, preview-only hooks, and the per-al
  assert.match(game,/section.hidden=t.total===0\|\|t.marked===t.total/);
  assert.match(game,/BildraumHistory.close\('image-focus',hide\)/);
 });
+
+test('album focus game is inline, inset, and commits only through confirmation',()=>{
+ const html=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('bildraum.css','utf8'),game=fs.readFileSync('album-focus.js','utf8');
+ const block=html.slice(html.indexOf('<section id="albumFocusSection"'),html.indexOf('<section id="albumFilmSection"'));
+ assert.match(block,/id="focusInlinePhoto"/);assert.match(block,/id="focusInlineSave"/);assert.doesNotMatch(block,/<dialog/);
+ assert.match(css,/#albumFocusSection \.focus-widget\{[^}]*margin-inline:var\(--album-inset\)/);
+ assert.match(game,/inlineSave.onclick=async/);assert.match(game,/if\(!section.hidden&&!game&&t.marked<t.total\)draw\(\)/);
+ assert.match(html,/id="workFocusToggle"/);assert.match(html,/BildraumFocus\?\.tapWork\(e.clientX,e.clientY\)/);assert.match(game,/workSave.onclick=\(\)=>/);
+ assert.match(html,/aria-label="Bild einordnen"/);
+});
