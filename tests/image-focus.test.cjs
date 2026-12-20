@@ -50,3 +50,26 @@ test('album focus game is inline, inset, and commits only through confirmation',
  assert.doesNotMatch(html,/id="workFocusToggle"/);assert.match(game,/workMarker.addEventListener\('pointermove'/);assert.match(html,/BildraumFocus\?\.tapWork\(e.clientX,e.clientY\)/);assert.match(game,/workSave.onclick=\(\)=>/);
  assert.match(html,/aria-label="Bild einordnen"/);
 });
+test('focus widget has a compact play layout and back navigates without undoing stored focus',async()=>{
+ const vm=require('node:vm'),html=fs.readFileSync('index.html','utf8'),code=fs.readFileSync('album-focus.js','utf8');
+ const play=html.slice(html.indexOf('id="focusInlinePlay"'),html.indexOf('id="focusInlineDone"'));
+ assert.doesNotMatch(play,/<progress|focusWidgetCount|Überspringen/);assert.match(play,/id="focusInlineBack"[^>]*>Zurück/);assert.match(play,/id="focusInlineSave"[^>]*>Fokussieren/);
+ const items=[{key:'a'},{key:'b'},{key:'c'}],points=new Map(),nodes=new Map();
+ const $=id=>{if(!nodes.has(id))nodes.set(id,{dataset:{}});return nodes.get(id)};
+ let proposed={x:.25,y:.75};
+ const ctx=vm.createContext({$,core:{...focus,round:p=>p},section:{id:'albumFocusSection'},albumLanding:true,atHome:false,loading:false,active:false,currentFolderId:'album',selectionEpoch:1,albumSectionEnabled:()=>true,
+  remaining:()=>items.filter(p=>!points.has(p.key)),totals:()=>({total:items.length,marked:points.size,today:points.size}),focusPoint:p=>points.get(p?.key),
+  surface:()=>({point:()=>proposed,ready:()=>true,load(){},clear(){},paint(){}}),
+  storePoint:async(p,value)=>{if(value)points.set(p.key,value);else points.delete(p.key);vm.runInContext('render()',ctx);return true;},celebrateAlbumRound(){}});
+ vm.runInContext(code.slice(code.indexOf(' const inlineSave='),code.indexOf(' // Standalone long-press action')),ctx);
+ vm.runInContext('draw()',ctx);
+ assert.equal($('focusInlineBack').disabled,true);
+ await $('focusInlineSave').onclick();
+ assert.equal($('focusInlinePosition').textContent,'2 / 3');
+ $('focusInlineBack').onclick();assert.equal($('focusInlinePosition').textContent,'1 / 3');
+ assert.deepEqual(points.get('a'),{x:.25,y:.75});
+ proposed={x:.8,y:.2};await $('focusInlineSave').onclick();
+ assert.deepEqual(points.get('a'),proposed);assert.equal(vm.runInContext('game.marked',ctx),1);
+ await $('focusInlineUndo').onclick();assert.deepEqual(points.get('a'),{x:.25,y:.75});
+ assert.equal($('focusInlinePosition').textContent,'1 / 3');
+});

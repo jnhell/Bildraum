@@ -1121,7 +1121,7 @@ body:has(#focusDialog[open]){overflow:hidden}
 #focusInlinePlay[hidden],#focusInlineDone[hidden]{display:none}
 .focus-inline-top{display:flex;align-items:center;gap:12px;padding:0 4px;color:#d0d0d0;font-size:13px;font-variant-numeric:tabular-nums}
 .focus-inline-top output{white-space:nowrap;min-width:42px}
-.focus-inline-top progress{flex:1}
+.focus-inline-top output{flex:1}
 #focusInlinePlay .focus-photo-stage{background:transparent;min-height:180px;padding:4px 0}
 .focus-area{position:relative;width:fit-content;max-width:100%;line-height:0;cursor:crosshair;touch-action:manipulation}
 .focus-photo{display:block;width:auto;height:auto;max-width:100%;max-height:clamp(210px,45svh,480px);object-fit:contain;user-select:none;-webkit-user-drag:none}
@@ -1132,7 +1132,6 @@ body:has(#focusDialog[open]){overflow:hidden}
 #focusInlineStatus{font-size:13px;text-align:center;margin:0;color:#ddd;min-height:20px}
 .focus-inline-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .focus-inline-actions button{min-height:44px;padding:0 8px}
-#focusInlinePlay #focusWidgetCount{margin:8px 0 0;color:#bdbdbd;font-size:12px}
 #focusInlineDone{position:relative;overflow:hidden;min-height:240px;padding:12px 0}
 #workFocusMarker{z-index:15;pointer-events:auto;touch-action:none;cursor:grab;width:37px;height:37px}
 #workFocusMarker:active{cursor:grabbing}

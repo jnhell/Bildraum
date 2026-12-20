@@ -48,8 +48,9 @@
   saveTags(false);const ok=await tagQueue;refresh();return ok
  }
  // Both surfaces edit the exact same normalized full image coordinates.
- function surface({area,img,marker,status,save},onChange){
+ function surface({area,img,marker,status,save,quiet=false},onChange){
   let point=null,ready=false,serial=0;
+  function message(text){status.textContent=text;status.hidden=!text}
   function paint(){
    marker.hidden=!ready||!point;if(point){marker.style.left=point.x*100+'%';marker.style.top=point.y*100+'%'}
    area.setAttribute('aria-label',point?'Bildfokus: '+Math.round(point.x*100)+' Prozent horizontal, '+Math.round(point.y*100)+' Prozent vertikal. Mit Pfeiltasten verschieben.':'Bildfokus durch Tippen oder Pfeiltasten setzen');
@@ -64,15 +65,15 @@
    set({x:Math.min(1,Math.max(0,p.x+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0))),y:Math.min(1,Math.max(0,p.y+(e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0)))})
   };
   async function load(photo,valid){
-   const token=++serial;ready=false;point=null;img.hidden=true;img.removeAttribute('src');status.textContent='Foto wird geladen …';paint();
+   const token=++serial;ready=false;point=null;img.hidden=true;img.removeAttribute('src');message('Foto wird geladen …');paint();
    try{
     let src=photo.url;if(!src||photo.driveId&&!photo.thumb)src=await resolveScreen(photo);
     if(token!==serial||!valid())return;if(!src)throw Error();
     img.src=src;await img.decode();
     if(token!==serial||!valid())return;
-    img.hidden=false;ready=true;const old=focusPoint(photo);point=core.valid(old)?{x:old.x,y:old.y}:null;status.textContent='Tippe auf das Hauptmotiv.';paint();
-    if(!point&&mode()!=='off'){const suggested=await suggest(img,photo);if(token===serial&&valid()&&!point&&suggested){set(suggested);status.textContent='Fokusvorschlag · bei Bedarf korrigieren.'}}
-   }catch{if(token===serial&&valid()){status.textContent='Foto konnte nicht geladen werden.';paint()}}
+    img.hidden=false;ready=true;const old=focusPoint(photo);point=core.valid(old)?{x:old.x,y:old.y}:null;message(quiet&&point||quiet&&mode()!=='off'?'':'Tippe auf das Hauptmotiv.');paint();
+    if(!point&&mode()!=='off'){const suggested=await suggest(img,photo);if(token===serial&&valid()&&!point&&suggested){set(suggested);message(quiet?'':'Fokusvorschlag · bei Bedarf korrigieren.')}}
+   }catch{if(token===serial&&valid()){message('Foto konnte nicht geladen werden.');paint()}}
   }
   function clear(){serial++;ready=false;point=null;img.hidden=true;img.removeAttribute('src');paint()}
   return {load,clear,set,point:()=>point,ready:()=>ready,paint}
@@ -81,10 +82,10 @@
  let game=null;
  const visible=()=>albumLanding&&!atHome&&!loading&&!active&&!!currentFolderId&&albumSectionEnabled(section.id);
  const gameCurrent=g=>g===game&&g.folder===currentFolderId&&g.epoch===selectionEpoch;
- const inline=surface({area:$('focusInlineArea'),img:$('focusInlinePhoto'),marker:$('focusInlineMarker'),status:inlineStatus,save:inlineSave},()=>{if(inlineSave.dataset.busy)inlineSave.disabled=true});
+ const inline=surface({area:$('focusInlineArea'),img:$('focusInlinePhoto'),marker:$('focusInlineMarker'),status:inlineStatus,save:inlineSave,quiet:true},()=>{if(inlineSave.dataset.busy)inlineSave.disabled=true});
  function draw(){
   const items=core.round(remaining());if(!items.length)return;
-  game={folder:currentFolderId,epoch:selectionEpoch,items,index:0,marked:0,done:false,busy:false,history:[]};paintGame()
+  game={folder:currentFolderId,epoch:selectionEpoch,items,index:0,marked:0,done:false,busy:false,reviewing:false,history:[]};paintGame()
  }
  function paintGame(){
   const g=game;if(!g||!gameCurrent(g))return;
@@ -93,8 +94,7 @@
   if(g.done)return;
   const photo=g.items[g.index];
   $('focusInlinePosition').textContent=(g.index+1)+' / '+g.items.length;
-  $('focusInlineProgress').max=g.items.length;$('focusInlineProgress').value=g.index;
-  $('focusInlineSkip').disabled=false;
+  $('focusInlineBack').disabled=g.busy||g.index===0;
   void inline.load(photo,()=>gameCurrent(g)&&g.items[g.index]===photo)
  }
  function render(){
@@ -105,14 +105,13 @@
   }
   const t=totals();
   if(game&&!gameCurrent(game)){game=null;inline.clear()}
-  section.hidden=t.total===0||t.marked===t.total&&!game?.done&&!game?.busy;
-  $('focusWidgetCount').textContent=t.marked.toLocaleString('de-DE')+' von '+t.total.toLocaleString('de-DE')+' Fotos mit Bildfokus';
-  $('focusWidgetProgress').max=Math.max(1,t.total);$('focusWidgetProgress').value=t.marked;
+  section.hidden=t.total===0||t.marked===t.total&&!game?.done&&!game?.busy&&!game?.reviewing;
   if(!section.hidden&&!game&&t.marked<t.total)draw();
-  else if(!section.hidden&&game&&!game.done&&!game.busy&&core.valid(focusPoint(game.items[game.index])))next();
+  else if(!section.hidden&&game&&!game.done&&!game.busy&&!game.reviewing&&core.valid(focusPoint(game.items[game.index])))next();
  }
  function next(){
   const g=game;if(!g||!gameCurrent(g)||g.busy||g.done)return;
+  g.reviewing=false;
   do{g.index++}while(g.index<g.items.length&&core.valid(focusPoint(g.items[g.index])));
   if(g.index<g.items.length){paintGame();return}
   g.done=true;paintGame();const t=totals();
@@ -128,21 +127,21 @@
  inlineSave.onclick=async()=>{
   const g=game,p=inline.point();if(!g||!visible()||!gameCurrent(g)||g.busy||!inline.ready()||!p)return;
   const photo=g.items[g.index],old=focusPoint(photo),step=g.index;
-  g.busy=true;undoButtons.forEach(b=>b.disabled=true);inlineSave.dataset.busy='1';inlineSave.disabled=true;$('focusInlineSkip').disabled=true;
+  g.busy=true;undoButtons.forEach(b=>b.disabled=true);inlineSave.dataset.busy='1';inlineSave.disabled=true;$('focusInlineBack').disabled=true;
   const ok=await storePoint(photo,p);delete inlineSave.dataset.busy;
   if(!gameCurrent(g)){inline.paint();return;}g.busy=false;
-  if(!ok){inlineStatus.textContent='Noch nicht gespeichert. Bitte erneut versuchen.';inline.paint();$('focusInlineSkip').disabled=false;undoButtons.forEach(b=>b.disabled=!g.history.length);return}
-  g.history.push({step,photo,old,marked:true});g.marked++;next()
+  if(!ok){inlineStatus.textContent='Noch nicht gespeichert. Bitte erneut versuchen.';inlineStatus.hidden=false;inline.paint();$('focusInlineBack').disabled=g.index===0;undoButtons.forEach(b=>b.disabled=!g.history.length);return}
+  const marked=!core.valid(old);g.history.push({step,photo,old,marked});if(marked)g.marked++;next()
  };
- $('focusInlineSkip').onclick=()=>{const g=game;if(!g||g.busy||g.done)return;g.history.push({step:g.index,marked:false});next()};
+ $('focusInlineBack').onclick=()=>{const g=game;if(!g||!visible()||!gameCurrent(g)||g.busy||g.done||g.index===0)return;g.index--;g.reviewing=true;paintGame()};
  async function undo(){
   const g=game;if(!g||!visible()||!gameCurrent(g)||g.busy||!g.history.length)return;
-  const last=g.history.at(-1);g.busy=true;undoButtons.forEach(b=>b.disabled=true);inlineSave.disabled=true;$('focusInlineSkip').disabled=true;
-  const ok=!last.marked||await storePoint(last.photo,last.old);
+  const last=g.history.at(-1);g.busy=true;undoButtons.forEach(b=>b.disabled=true);inlineSave.disabled=true;$('focusInlineBack').disabled=true;
+  const ok=await storePoint(last.photo,last.old);
   if(!gameCurrent(g))return;
   g.busy=false;
-  if(!ok){inlineStatus.textContent='Rückgängig nicht gespeichert.';inline.paint();undoButtons.forEach(b=>b.disabled=false);$('focusInlineSkip').disabled=false;return}
-  g.history.pop();if(last.marked)g.marked=Math.max(0,g.marked-1);g.index=last.step;g.done=false;paintGame();render();
+  if(!ok){inlineStatus.textContent='Rückgängig nicht gespeichert.';inlineStatus.hidden=false;inline.paint();undoButtons.forEach(b=>b.disabled=false);$('focusInlineBack').disabled=g.index===0;return}
+  g.history.pop();if(last.marked)g.marked=Math.max(0,g.marked-1);g.index=last.step;g.done=false;g.reviewing=core.valid(last.old);paintGame();render();
  }
  undoButtons.forEach(b=>b.onclick=undo);
  $('focusInlineAgain').onclick=draw;

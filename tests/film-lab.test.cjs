@@ -46,3 +46,11 @@ test('Color cards put available neutrals first and use measured, non-fixed hue p
  const hues=Array.from(cards.slice(3),c=>c.tone);
  assert.ok(hues.includes(1010));assert.ok(hues.includes(1070));assert.ok(hues.includes(1240));
 });
+test('film landing teaser omits redundant actions and progress, but the full lab retains them',()=>{
+ const teaser=read(sender,' function renderLanding(){',' $(\'albumFilmAll\').onclick');
+ assert.doesNotMatch(teaser,/film-widget-footer|Alle Filme|Neuer Film|progress\(copy,item\)/);
+ assert.match(teaser,/Film erstellen/);assert.match(teaser,/Weitergestalten/);
+ const lab=read(sender,' function renderLab(){',' function hideLab(');
+ assert.match(lab,/Neuer Film/);assert.match(lab,/progress\(copy,item\)/);
+ assert.match(html,/id="albumFilmAll"/);
+});

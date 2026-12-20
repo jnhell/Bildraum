@@ -84,8 +84,6 @@ body.picking #grid{padding-bottom:245px}
 .film-widget-copy progress,.film-lab-copy progress{width:100%;height:4px;accent-color:#eee;border:0;border-radius:4px;overflow:hidden;appearance:none}
 .film-widget-copy progress::-webkit-progress-bar,.film-lab-copy progress::-webkit-progress-bar{background:#ffffff20}
 .film-widget-copy progress::-webkit-progress-value,.film-lab-copy progress::-webkit-progress-value{background:#eee}
-.film-widget-footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.film-widget-footer button{font-size:13px;color:#ccc;padding:0 4px}
 #filmLab{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--chrome-panel,#121314);color:#f5f5f5;overflow:auto;overscroll-behavior:contain}
 #filmLab:not([open]){display:none}
 #filmLab::backdrop{background:#121314}

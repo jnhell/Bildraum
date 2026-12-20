@@ -250,12 +250,9 @@
    envelope(card,item);
    const copy=make('span',card);copy.className='film-widget-copy';
    make('strong',copy,item.title||filmName(item));
-   if(item.share){make('span',copy,item.keys.length+' Aufnahmen');make('span',copy,statusFor(item)).className='film-widget-link'}
-   else{progress(copy,item);make('span',copy,'Weitergestalten →').className='film-widget-link'}
+   if(item.share)make('span',copy,statusFor(item)).className='film-widget-link';
+   else make('span',copy,'Weitergestalten →').className='film-widget-link';
   }
-  const foot=make('div',widget);foot.className='film-widget-footer';
-  button(foot,'+ Neuer Film',()=>create());
-  button(foot,'Alle Filme · '+(drafts.length+shared.length+archive.length)+' →',()=>openLab())
  }
  $('albumFilmAll').onclick=()=>openLab();
  function manager(photo=null){
