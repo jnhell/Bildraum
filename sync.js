@@ -128,7 +128,7 @@ function apply(owner,registers){
   if(rows.some(x=>['tag','assign','rating','alias','hash','group','groupOf'].includes(x[0])))folderTags[metadataFolder(id)]=cleanTagRecord(r);
  }
  const saved=timelineChanged?saveLibrary():Promise.resolve(true);
- saveQueue=tagQueue=Metadata.write('both');renderGridTags();void persistRecents();renderRecents();if(!atHome&&!loading&&!active)applyFilter(false);if(active)updateRatingPanel();if(!$('filterPanel').hidden)renderTagSettings();
+ saveQueue=tagQueue=Metadata.write('both');renderGridTags();globalThis.BildraumFocus?.refresh();void persistRecents();renderRecents();if(!atHome&&!loading&&!active)applyFilter(false);if(active)updateRatingPanel();if(!$('filterPanel').hidden)renderTagSettings();
  return saved;
 }
 function session(owner){const s=window.BildraumDrive?.syncSession();if(!s||s.owner!==owner||!s.canAppData||!navigator.onLine)throw Error('Verbindung erneuern');return s;}

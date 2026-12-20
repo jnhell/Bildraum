@@ -17,7 +17,12 @@
  function clean(data,count){
   if(!data||!Number.isInteger(count)||count<1||count>36)throw Error('Ungültige Filmdaten.');
   if(!Array.isArray(data.events)||data.events.length>100)throw Error('Ungültige Momente.');
-  return {recipient:validText(data.recipient,26,true),title:validText(data.title,70,true),message:validText(data.message,600),
+  let focus;
+  if(data.focus!==undefined){
+   if(!Array.isArray(data.focus)||data.focus.length!==count||data.focus.some(p=>p!==null&&(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>1||p.y<0||p.y>1)))throw Error('Ungültiger Bildfokus.');
+   focus=data.focus.map(p=>p?{x:p.x,y:p.y}:null);
+  }
+  return {...(focus?{focus}:{}),recipient:validText(data.recipient,26,true),title:validText(data.title,70,true),message:validText(data.message,600),
    cover:Number.isInteger(data.cover)&&data.cover>=0&&data.cover<count?data.cover:0,cta:data.cta===true,
    events:data.events.map(e=>{
     if(!Array.isArray(e.frames)||!e.frames.length||e.frames.length>count||!e.frames.every(i=>Number.isInteger(i)&&i>=0&&i<count))throw Error('Ungültige Momente.');

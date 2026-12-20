@@ -480,6 +480,13 @@
    addFilm.insertAdjacentHTML('afterbegin',window.BildraumFilms.icon);
    options.append(addFilm)
   }
+  if(window.BildraumFocus&&currentFolderId){
+   const focusAction=button(window.BildraumFocus.pointFor(photo)?'Bildfokus ändern':'Bildfokus setzen',()=>{
+    dialog.close();window.BildraumFocus.edit(photo)
+   },'stack-action stack-menu-standalone');
+   focusAction.insertAdjacentHTML('afterbegin',controlIcon('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="4"/>'));
+   options.append(focusAction)
+  }
   options.append(stackAction);
   const occupied=new Set(read().flatMap(stack=>stack.keys));
   stackAction.disabled=occupied.has(photo.key)||photos.filter(item=>!occupied.has(item.key)).length<2;

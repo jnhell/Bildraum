@@ -13,7 +13,7 @@
  const selected=()=>draft.picks;
  const make=(tag,container,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;container.append(n);return n};
  function button(parent,title,fn){const b=make('button',parent,title);b.type='button';b.onclick=fn;return b}
- function thumb(parent,p){const img=make('img',parent);img.alt='';img.src=p.url;img.draggable=false;return img}
+ function thumb(parent,p){const img=make('img',parent);img.alt='';img.src=p.url;img.draggable=false;window.BildraumFocus?.apply(img,p);return img}
  function sheet(title){
   delete studio.dataset.design;studio.replaceChildren();studio.setAttribute('aria-label',title);
   const row=make('div',studio);row.className='filmRow';make('h2',row,title);
@@ -465,7 +465,8 @@
  let token=0;
  studio.onclose=()=>{token++;if(contactURL){URL.revokeObjectURL(contactURL);contactURL=''}if(picking&&draft){save();$('filmActive').textContent=filmName(draft)}};
  function filmData(pics,cta,source=draft){
-  return {recipient:source.name.trim(),title:source.title.trim(),message:source.message.trim(),cover:Math.max(0,pics.findIndex(p=>p.key===source.cover)),cta:cta===true,events:source.events.map(e=>({title:e.title,description:e.description,frames:pics.flatMap((p,i)=>(e.keys instanceof Set?e.keys.has(p.key):e.keys.includes(p.key))?[i]:[])})).filter(e=>e.title.trim()&&e.frames.length)}
+  const focus=pics.map(p=>{const f=window.BildraumFocus?.pointFor(p);return f?{x:f.x,y:f.y}:null});
+  return {...(focus.some(Boolean)?{focus}:{}),recipient:source.name.trim(),title:source.title.trim(),message:source.message.trim(),cover:Math.max(0,pics.findIndex(p=>p.key===source.cover)),cta:cta===true,events:source.events.map(e=>({title:e.title,description:e.description,frames:pics.flatMap((p,i)=>(e.keys instanceof Set?e.keys.has(p.key):e.keys.includes(p.key))?[i]:[])})).filter(e=>e.title.trim()&&e.frames.length)}
  }
  async function collectPhotos(pics,status,cancelled,forShare=false){
   const images=[];
