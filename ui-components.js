@@ -101,3 +101,19 @@ function closeOnBackdrop(modal){
   }
  });
 })();
+
+// Shared action icons: one shape and one size per semantic action.
+const UI_ACTION_ICONS=Object.freeze({
+ shuffle:'<path d="M3 6h3c4.5 0 7.5 12 12 12h3m-4-4 4 4-4 4M3 18h3c1.7 0 3.2-1.7 4.5-4m3-4c1.3-2.3 2.8-4 4.5-4h3m-4-4 4 4-4 4"/>',
+ undo:'<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-2"/>'
+});
+function applyUIIcon(button,name){
+ button.classList.add('ui-action-icon');button.dataset.uiIcon=name;
+ button.innerHTML=controlIcon(UI_ACTION_ICONS[name]);
+}
+function uiIconButton(name,label,classes,action){
+ const button=document.createElement('button');button.type='button';button.className=classes;
+ button.title=label;button.setAttribute('aria-label',label);applyUIIcon(button,name);button.onclick=action;return button;
+}
+function initUIActionIcons(){for(const button of document.querySelectorAll('[data-ui-icon]:not(.ui-action-icon)'))applyUIIcon(button,button.dataset.uiIcon);}
+initUIActionIcons();document.addEventListener('DOMContentLoaded',initUIActionIcons,{once:true});

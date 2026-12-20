@@ -43,7 +43,7 @@ test('widget assigns only on deliberate start and valid release, pauses safely, 
   library:{albums:{album:{}}},saveLibrary(){},albumSectionEnabled:()=>true,BildraumTimeline:{isOpen:()=>false},
   matchMedia:()=>({matches:true}),savePhotoTag(photo,id,ensure){assert.equal(ensure,true);photo.tags.push(id);assignments.push([photo,id]);return true;},
   renderAlbumCards(){window.BildraumSwipeGame.render();},celebrateAlbumRound(){},todayTagActivity:()=>assignments.length,
-  categoryProgress:()=>({tagged:11,total:13,remaining:2}),navNotice(){},albumCardsSignature:''};
+  tagActivityDay:()=>"today",undoGameTag(photo,id){photo.tags=photo.tags.filter(t=>t!==id);assignments.pop();return true;},categoryProgress:()=>({tagged:11,total:13,remaining:2}),navNotice(){},albumCardsSignature:''};
  vm.runInNewContext(fs.readFileSync('album-swipe-game.js','utf8'),ctx);
  window.BildraumSwipeGame.render();
  const drag=(x,y)=>{const card=$('swipeCard');const e={pointerId:1,isPrimary:true,button:0,clientX:0,clientY:0};card.onpointerdown(e);card.onpointermove({...e,clientX:x,clientY:y});card.onpointerup({...e,clientX:x,clientY:y});};
@@ -59,6 +59,9 @@ test('widget assigns only on deliberate start and valid release, pauses safely, 
  assert.match($('swipeDoneCount').textContent,/11 von 13/);
  assert.match($('swipeDoneToday').textContent,/10 Tags/);
  assert.ok(photos[1].tags.includes('z'));assert.deepEqual(photos[0].tags,['a']);
+ const last=assignments.at(-1),lastPhoto=last[0];
+ $('swipeDoneUndo').onclick();assert.equal(assignments.length,9);assert.equal($('swipePlay').hidden,false);assert.equal($('swipePosition').textContent,'10 / 10');assert.ok(!lastPhoto.tags.includes(last[1]));
+ $('swipeToggle').onclick();$('swipeChoiceleft').onclick();assert.equal(assignments.length,10);assert.equal(assignments.at(-1)[0],lastPhoto);assert.equal(assignments.at(-1)[1],'a');
  $('swipeAgain').onclick();assert.equal($('swipePosition').textContent,'1 / 2');
  ctx.currentFolderId='other';drag(110,0);assert.equal(assignments.length,10);
 });

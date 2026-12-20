@@ -77,17 +77,18 @@
   function clear(){serial++;ready=false;point=null;img.hidden=true;img.removeAttribute('src');paint()}
   return {load,clear,set,point:()=>point,ready:()=>ready,paint}
  }
- const inlineSave=$('focusInlineSave'),inlineStatus=$('focusInlineStatus');
+ const inlineSave=$('focusInlineSave'),inlineStatus=$('focusInlineStatus'),undoButtons=[$('focusInlineUndo'),$('focusDoneUndo')];
  let game=null;
  const visible=()=>albumLanding&&!atHome&&!loading&&!active&&!!currentFolderId&&albumSectionEnabled(section.id);
  const gameCurrent=g=>g===game&&g.folder===currentFolderId&&g.epoch===selectionEpoch;
  const inline=surface({area:$('focusInlineArea'),img:$('focusInlinePhoto'),marker:$('focusInlineMarker'),status:inlineStatus,save:inlineSave},()=>{if(inlineSave.dataset.busy)inlineSave.disabled=true});
  function draw(){
   const items=core.round(remaining());if(!items.length)return;
-  game={folder:currentFolderId,epoch:selectionEpoch,items,index:0,marked:0,done:false,busy:false};paintGame()
+  game={folder:currentFolderId,epoch:selectionEpoch,items,index:0,marked:0,done:false,busy:false,history:[]};paintGame()
  }
  function paintGame(){
   const g=game;if(!g||!gameCurrent(g))return;
+  undoButtons.forEach(b=>b.disabled=g.busy||!g.history.length);
   $('focusInlinePlay').hidden=g.done;$('focusInlineDone').hidden=!g.done;
   if(g.done)return;
   const photo=g.items[g.index];
@@ -126,13 +127,25 @@
  }
  inlineSave.onclick=async()=>{
   const g=game,p=inline.point();if(!g||!visible()||!gameCurrent(g)||g.busy||!inline.ready()||!p)return;
-  g.busy=true;inlineSave.dataset.busy='1';inlineSave.disabled=true;$('focusInlineSkip').disabled=true;
-  const ok=await storePoint(g.items[g.index],p);delete inlineSave.dataset.busy;
+  const photo=g.items[g.index],old=focusPoint(photo),step=g.index;
+  g.busy=true;undoButtons.forEach(b=>b.disabled=true);inlineSave.dataset.busy='1';inlineSave.disabled=true;$('focusInlineSkip').disabled=true;
+  const ok=await storePoint(photo,p);delete inlineSave.dataset.busy;
   if(!gameCurrent(g)){inline.paint();return;}g.busy=false;
-  if(!ok){inlineStatus.textContent='Noch nicht gespeichert. Bitte erneut versuchen.';inline.paint();$('focusInlineSkip').disabled=false;return}
-  g.marked++;next()
+  if(!ok){inlineStatus.textContent='Noch nicht gespeichert. Bitte erneut versuchen.';inline.paint();$('focusInlineSkip').disabled=false;undoButtons.forEach(b=>b.disabled=!g.history.length);return}
+  g.history.push({step,photo,old,marked:true});g.marked++;next()
  };
- $('focusInlineSkip').onclick=next;$('focusInlineAgain').onclick=draw;
+ $('focusInlineSkip').onclick=()=>{const g=game;if(!g||g.busy||g.done)return;g.history.push({step:g.index,marked:false});next()};
+ async function undo(){
+  const g=game;if(!g||!visible()||!gameCurrent(g)||g.busy||!g.history.length)return;
+  const last=g.history.at(-1);g.busy=true;undoButtons.forEach(b=>b.disabled=true);inlineSave.disabled=true;$('focusInlineSkip').disabled=true;
+  const ok=!last.marked||await storePoint(last.photo,last.old);
+  if(!gameCurrent(g))return;
+  g.busy=false;
+  if(!ok){inlineStatus.textContent='Rückgängig nicht gespeichert.';inline.paint();undoButtons.forEach(b=>b.disabled=false);$('focusInlineSkip').disabled=false;return}
+  g.history.pop();if(last.marked)g.marked=Math.max(0,g.marked-1);g.index=last.step;g.done=false;paintGame();render();
+ }
+ undoButtons.forEach(b=>b.onclick=undo);
+ $('focusInlineAgain').onclick=draw;
  // Standalone long-press action stays available.
  const modalSave=$('focusSave'),modalStatus=$('focusStatus');let edit=null,editBusy=false;
  const modal=surface({area:$('focusArea'),img:$('focusPhoto'),marker:$('focusMarker'),status:modalStatus,save:modalSave},()=>{if(editBusy)modalSave.disabled=true});

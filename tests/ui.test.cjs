@@ -13,7 +13,7 @@ function element(){
 }
 function fixture(){
  const tasks=new Map(),window=element(),document=element(),node=element();
- document.createElement=element;
+ document.createElement=element;document.querySelectorAll=()=>[];
  const ctx=vm.createContext({window,document,navigator:{},clearTimeout:id=>tasks.delete(id),
   setTimeout:(fn,delay)=>{tasks.set(delay,fn);return delay}});
  const g=vm.runInContext(read('ui-components.js')+'\n'+read('gestures.js')+'\nGestures',ctx);
@@ -79,4 +79,10 @@ test('worker installs both stylesheets, scripts and all five local fonts',async(
  const fonts=[...read('bildraum.css').matchAll(/url\("\.\/([^"]+\.woff2)"\)/g)];
  assert.equal(fonts.length,5);
  for(const [,path] of fonts)assert.ok(cached.has(root+path),path);
+});
+test('shuffle controls use one icon source; undo controls share the same glyph',()=>{
+ const ui=read('ui-components.js');
+ for(const id of ['shuffleHero','albumHeroShuffle','albumShuffle'])assert.match(html,new RegExp('id="'+id+'"[^>]*data-ui-icon="shuffle"'));
+ for(const id of ['swipeUndo','focusInlineUndo','swipeDoneUndo','focusDoneUndo','albumTagGameUndo','detailReviewUndo','tagReviewUndo'])assert.match(html,new RegExp('id="'+id+'"[^>]*data-ui-icon="undo"'));
+ assert.match(ui,/function applyUIIcon\(button,name\)/);
 });

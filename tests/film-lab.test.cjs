@@ -39,3 +39,10 @@ test('Film landing widget follows per-album feature and section preferences',()=
  assert.match(sender,/BildraumHistory.enter\('film-lab'/);
  assert.match(sender,/BildraumHistory.close\('film-lab'/);
 });
+test('Color cards put available neutrals first and use measured, non-fixed hue peaks',()=>{
+ const entries=[entry('n',9,[]),entry('g',10,[]),entry('w',11,[]),entry('r',0,[[10,700]]),entry('y',3,[[65,700]]),entry('b',6,[[235,700]])];
+ const cards=spectrum.buildColorCollections(entries,new Set(),new Set(),42);
+ assert.deepEqual(Array.from(cards.slice(0,3),c=>c.tone),[9,10,11]);
+ const hues=Array.from(cards.slice(3),c=>c.tone);
+ assert.ok(hues.includes(1010));assert.ok(hues.includes(1070));assert.ok(hues.includes(1240));
+});

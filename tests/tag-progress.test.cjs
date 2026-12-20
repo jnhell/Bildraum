@@ -90,3 +90,15 @@ test('tag group collapse state is independent per folder and survives reload',()
  assert.match(html,/toggle\.setAttribute\('aria-expanded',String\(!closed\)\)/);
  assert.match(html,/content\.hidden=closed/);
 });
+test('undoing a game tag removes just that assignment and corrects today’s progress',()=>{
+ const storage=new Map(),photo={key:'p'},record={tags:['a','b','c'].map(id=>({id})),images:{p:['a']}};
+ const ctx=vm.createContext({localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},metadataKey:p=>p.key,
+  Metadata:{blocked:()=>false},tagRecord:()=>record,tagsOf:p=>record.images[p.key]||[],saveTags(){},ratingDirty:false});
+ vm.runInContext(between('const tagActivityKey=','function savePhotoTag('),ctx);
+ ctx.writePhotoTags(record,photo,['a','b']);ctx.writePhotoTags(record,photo,['a','b','c']);
+ assert.equal(ctx.todayTagActivity(),2);
+ assert.equal(ctx.undoGameTag(photo,'b',true,ctx.tagActivityDay()),true);
+ assert.deepEqual(Array.from(record.images.p),['a','c']);assert.equal(ctx.todayTagActivity(),1);
+ assert.equal(ctx.undoGameTag(photo,'b',true,ctx.tagActivityDay()),false);
+ assert.equal(ctx.todayTagActivity(),1);
+});

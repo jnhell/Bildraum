@@ -1144,3 +1144,21 @@ body:has(#focusDialog[open]){overflow:hidden}
 #workFocusTools button:disabled{opacity:.35}
 @media(min-width:950px){#albumFocusSection .focus-widget{max-width:680px}.focus-photo{max-height:clamp(300px,52svh,530px)}}
 @media(max-width:365px){.tag-work-nav button{width:37px}.tag-work-rating{gap:4px}#tagWorkStars button{font-size:22px}}
+
+/* Shared actions: identical glyph, stroke, optical size and touch target. */
+button.ui-action-icon{display:inline-grid;place-items:center;min-width:44px;width:44px;min-height:44px;height:44px;padding:0;flex:none}
+button.ui-action-icon svg,#shuffleHero.ui-action-icon svg,#albumHeroShuffle.ui-action-icon svg,#albumShuffle.ui-action-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#empty #shuffleHero.ui-action-icon{justify-items:center}
+button.game-undo{background:transparent;color:var(--ui-muted,#b0b0b0);border-radius:50%;box-shadow:none}
+button.game-undo:disabled{opacity:.3}
+button.game-undo:not(:disabled):active{background:#ffffff18;color:#fff}
+button.game-undo svg{width:19px;height:19px}
+.game-end-head{display:flex;justify-content:flex-end;align-self:stretch}
+.tag-game-header #albumTagGameUndo{margin-left:auto}
+.swipe-top,.focus-inline-top{gap:6px}
+.review-undo{position:absolute;top:0;right:4px;z-index:3;filter:drop-shadow(0 1px 3px #000b)}
+.review-dots{padding-inline:44px}
+@media(max-width:365px){#detailReviewStars button{width:40px}}
+.tag-work-top-actions{display:flex;align-items:center;justify-content:flex-end;justify-self:end}
+.tag-work-top:has(#tagReviewUndo:not([hidden])){height:44px}
+#tagReviewUndo{padding:0}

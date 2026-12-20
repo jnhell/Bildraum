@@ -6,7 +6,7 @@
  const choices=$('albumTagGameChoices'), editor=$('albumTagGameEditor'), add=$('albumTagGameAdd');
  const apply=$('albumTagGameApply'), skip=$('albumTagGameSkip');
  const status=$('albumTagGameStatus'), progress=$('albumTagGameProgress'), done=$('albumTagGameDone');
- const profiles=new WeakMap();
+ const profiles=new WeakMap(),undo=$('albumTagGameUndo');
  let preview=null, previewJob=null, round=null, editingGroup=null;
 
  const current=run=>!!(run && run.folder===currentFolderId && run.epoch===selectionEpoch && albumLanding && !atHome && !loading);
@@ -344,6 +344,7 @@
   },true);
  }
  function renderBoard(){
+  undo.disabled=!round.history.length;
   title.textContent='Vier Fotos, dein Blick. Was passt zusammen?';
   progress.textContent=`Aufgabe ${round.completed+1} von ${albumRoundSize}`;
   done.hidden=true;
@@ -376,6 +377,7 @@
  }
 
  function renderReward(){
+  undo.disabled=!round.history.length;
   title.textContent='Tag-Runde';
   progress.textContent='';
   form.hidden=true;
@@ -390,6 +392,7 @@
  }
 
  async function nextBoard(run){
+  undo.disabled=true;
   const request={};
   run.request=request;
   const previousHeight=grid.firstElementChild?.getBoundingClientRect().height;
@@ -403,7 +406,7 @@
   status.textContent='Wir suchen vier Fotos …';
   const photos=await pick(run,run.usage);
   if(!current(run)||round!==run||run.request!==request)return;
-  run.photos=photos;
+  run.photos=photos;undo.disabled=!run.history.length;
   if(photos.length!==4){
    status.textContent='Für eine Aufgabe braucht es vier verfügbare Fotos im Hoch- oder vier im Querformat.';
    return;
@@ -422,7 +425,7 @@
  }
 
  function newRound(){
-  round={...context(),photos:[],selected:new Set(),tags:new Map(),drafts:new Map(),usage:new Map(),tagged:new Set(),completed:0,celebrated:false};
+  round={...context(),photos:[],selected:new Set(),tags:new Map(),drafts:new Map(),usage:new Map(),tagged:new Set(),completed:0,celebrated:false,history:[]};
   if(current(preview)&&validBoard(preview.photos)){
    round.photos=preview.photos;
    markUse(round.photos);
@@ -477,7 +480,18 @@
   updateApply();
   trigger?.focus({preventScroll:true});
  };
- skip.onclick=()=>void nextBoard(round);
+ function snapshot(){return {photos:round.photos.slice(),selected:new Set(round.selected),tags:new Map(round.tags),drafts:new Map(round.drafts),tagged:new Set(round.tagged),completed:round.completed,changes:[],day:tagActivityDay()};}
+ skip.onclick=()=>{if(current(round)&&round.photos.length){round.history.push(snapshot());void nextBoard(round)}};
+ undo.onclick=()=>{
+  if(!current(round)||!round.history.length||Metadata.blocked())return;
+  const last=round.history.at(-1);
+  for(const {photo,ids} of last.changes){
+   if(!allPhotos.includes(photo))continue;
+   for(const id of ids)undoGameTag(photo,id,true,last.day);
+  }
+  round.history.pop();round.request=null;round.photos=last.photos;round.selected=last.selected;round.tags=last.tags;round.drafts=last.drafts;round.tagged=last.tagged;round.completed=last.completed;round.celebrated=false;
+  hideEditor();renderBoard();dialog.scrollTop=0;
+ };
  form.onsubmit=event=>{
   event.preventDefault();
   if(!current(round)||form.hidden||!editor.hidden||!round.tags.size)return;
@@ -494,11 +508,12 @@
    if(!existing&&record.tagGroups.some(group=>group.id===selected.groupId))record.tagGroupOf[tag.id]=selected.groupId;
    ids.add(tag.id);
   }
-  let changed=0;
+  const last=snapshot();let changed=0;
   for(const photo of photos){
    const assigned=tagsOf(photo);
    const combined=[...new Set([...assigned,...ids])];
    if(combined.length===assigned.length)continue;
+   last.changes.push({photo,ids:combined.filter(id=>!assigned.includes(id))});
    writePhotoTags(record,photo,combined);
    round.tagged.add(photo.key);
    changed++;
@@ -506,7 +521,7 @@
   if(!changed){updateApply();return;}
   ratingDirty=true;
   saveTags();
-  round.completed++;
+  round.history.push(last);round.completed++;
   if(round.completed===albumRoundSize){
    renderReward();
    dialog.scrollTop=0;
