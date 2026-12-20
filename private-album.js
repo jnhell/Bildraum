@@ -91,8 +91,8 @@
     if(!thumb?.size)throw Error('Vorschau von '+p.name+' nicht verfügbar.');
     validate(run);await write(dir,i+'.image',blob);await write(dir,i+'.thumb',thumb);
     let rawBytes=0;if(p.rawCompanion){const raw=await BildraumRaw.original(p);validate(run);await write(dir,i+'.raw',raw);rawBytes=raw.size;}
-    const {key,name,modified,ratio,takenAt,driveId,driveVersion,driveSize,sha256,rawCompanion}=p;
-    items.push({key,name,modified,ratio,takenAt,driveId,driveVersion,driveSize,sha256,rawCompanion,rawBytes,type:blob.type,thumbType:thumb.type,bytes:blob.size});
+    const {key,name,modified,ratio,takenAt,driveId,driveVersion,driveSize,sha256,rawCompanion,rawPreviewVersion}=p;
+    items.push({key,name,modified,ratio,takenAt,driveId,driveVersion,driveSize,sha256,rawCompanion,rawPreviewVersion,rawBytes,type:blob.type,thumbType:thumb.type,bytes:blob.size});
     run.done++;run.bytes+=blob.size+thumb.size+rawBytes;paintJob(run);
    }
    validate(run);

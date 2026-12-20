@@ -34,3 +34,29 @@ test('RAW support is wired into import, caching, original download, display and 
  assert.match(drive,/requirePartial:true/);assert.match(drive,/async function rawOriginal\(p\)/);
  assert.match(stack,/RAW-Original herunterladen/);assert.match(priv,/await write\(dir,i\+'\.raw',raw\)/);assert.match(sw,/'raw-photo.js'/);
 });
+test('Drive RAW reads the embedded JPEG instead of Google thumbnail, and falls back to original if Range fails',async()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('drive.js','utf8');
+ const offset=R.HEADER+20,bytes=new Uint8Array(offset+jpeg.length),header=rw2(true,jpeg.length,offset);
+ bytes.set(new Uint8Array(header));bytes.set(jpeg,offset);
+ const p={name:'P1.RW2',driveId:'raw-id',driveSize:String(bytes.length),thumbnailLink:'https://lh3.googleusercontent.com/bad'},c={abort:new AbortController()};
+ const ranges=[];let full=0,partialFails=false;
+ const context=vm.createContext({Blob,BildraumRaw:R,online:()=>true,belongs:()=>true,validId:()=>true,allPhotos:[p],thumbCorsFailed:false,
+   request:async(path,params,signal,asBlob,options)=>{const [start,end]=options.headers.Range.match(/\d+/g).map(Number);ranges.push([start,end]);if(partialFails&&start>0)throw Error('Range rejected');return new Blob([bytes.slice(start,end+1)]);},
+   media:async()=>{full++;return new Blob([bytes]);},fetch:()=>{throw Error('Google RAW thumbnail must never be fetched');}});
+ vm.runInContext(source.slice(source.indexOf('async function rawPreview('),source.indexOf('async function rawOriginal('))+'\n'+source.slice(source.indexOf('async function remoteThumb('),source.indexOf('async function makeThumb(')),context);
+ assert.equal(await context.remoteThumb(c,p),null);
+ const first=await context.displayMedia(c,p);assert.equal(first.type,'image/jpeg');assert.deepEqual(new Uint8Array(await first.arrayBuffer()),jpeg);
+ assert.deepEqual(ranges,[[0,R.HEADER-1],[offset,offset+jpeg.length-1]]);assert.equal(full,0);
+ partialFails=true;assert.equal((await context.displayMedia(c,p)).size,jpeg.length);assert.equal(full,1);
+});
+test('RAW cache migration invalidates only unverified RAW thumbnails',()=>{
+ const vm=require('node:vm'),src=fs.readFileSync('drive.js','utf8'),revoked=[];
+ const ctx=vm.createContext({BildraumRaw:R,placeholder:'placeholder',URL:{revokeObjectURL:x=>revoked.push(x)},dropFullURL:p=>{p.fullUrl=null;p.screenUrl=null;}});
+ vm.runInContext(src.slice(src.indexOf('function rawThumbCurrent('),src.indexOf('function asPhoto(')),ctx);
+ const old={name:'P.RW2',thumb:new Blob(['black']),url:'blob:old',fullUrl:'blob:full',screenUrl:'blob:screen'};
+ assert.equal(ctx.invalidateRawThumb(old).thumb,null);assert.equal(old.url,'placeholder');assert.equal(old.fullUrl,null);
+ const valid={name:'P.RW2',rawPreviewVersion:R.PREVIEW_VERSION,thumb:new Blob(['image']),url:'blob:valid'};
+ const jpg={name:'P.jpg',thumb:new Blob(['image']),url:'blob:jpeg'};
+ assert.ok(ctx.invalidateRawThumb(valid).thumb);assert.ok(ctx.invalidateRawThumb(jpg).thumb);assert.deepEqual(revoked,['blob:old']);
+ assert.match(src,/row\.rawPreviewVersion!==BildraumRaw\.PREVIEW_VERSION\)thumb=null/);
+});

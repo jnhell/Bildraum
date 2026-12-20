@@ -103,7 +103,7 @@ async function loadGridOriginalNow(tile,e){
   else {
    if(!(e.p.file instanceof Blob))await resolveOriginal(e.p);
    if(!current())return;
-   const medium=await window.BildraumMedia?.resize(e.p.file,edge);
+   const medium=await window.BildraumMedia?.resize(await BildraumRaw.display(e.p.file,e.p.name),edge);
    if(current()&&medium instanceof Blob)src=e.localPreview=URL.createObjectURL(medium);
   }
   if(!src||!current())return;
