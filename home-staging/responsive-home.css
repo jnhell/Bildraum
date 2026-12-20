@@ -1,0 +1,35 @@
+/* Same markup, list rows, buttons, and folder interaction on all viewports.
+   The mobile layout remains the baseline. */
+@media (min-width:700px){
+ body.home #empty{
+  width:100%;max-width:1490px;
+  padding-inline:max(28px,env(safe-area-inset-left),clamp(28px,4vw,64px)) max(28px,env(safe-area-inset-right),clamp(28px,4vw,64px));
+ }
+ body.home #homeIdentity{min-height:48px}
+ body.home #homeSpace{flex:1 0 clamp(112px,28svh,300px);min-height:clamp(112px,28svh,300px)}
+ body.home #homeLower{width:100%;min-width:0}
+ body.home #homeLower #entryActions{max-width:440px}
+ body.home #homeLower::before{
+  inset-inline:calc(-1 * clamp(28px,4vw,64px));
+ }
+ body.home #homeLower #recentList{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 22px;align-items:start;
+ }
+ #recentList>.library-group:has(.library-group-toggle[aria-expanded="true"]){grid-column:1/-1}
+ #recentList .library-children:not([hidden]){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px;
+ }
+ #recentList .library-children>.subtle,#recentList>.hidden-add{grid-column:1/-1}
+ /* The default DOM flow remains the reading and keyboard order. */
+ #recentList>.library-group{min-width:0}
+ #recentList .library-group-row{min-height:56px}
+ #recentList .library-group-toggle{min-width:0}
+}
+@media(min-width:1120px){
+ body.home #homeLower #recentList,#recentList .library-children:not([hidden]){
+  grid-template-columns:repeat(3,minmax(0,1fr));
+ }
+}
+@media(min-width:1500px){
+ body.home #homeLower #recentList{column-gap:28px}
+}
