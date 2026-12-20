@@ -409,6 +409,22 @@ async function publishFilmFile(file,blob){
 async function revokeFilmFile(file){
  try{await checkFilmFile(file);await filmRequest('files/'+file.id,{}, {method:'DELETE'});}catch(e){if(e.httpStatus!==404)throw e;}
 }
+// Read matching Adobe sidecars; the gallery retains its read-only Drive grant.
+async function xmpFiles(names){
+ const c=ctx;if(!online(c))return null;
+ const wanted=new Set(names.map(n=>n.normalize('NFC').toLowerCase())),out=new Map(),hits=new Map();
+ const rows=await pages("'"+c.record.driveId+"' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'","id,name,size",c.abort.signal);
+ for(const row of rows){const key=String(row.name||'').normalize('NFC').toLowerCase();if(!wanted.has(key)||!validId(row.id))continue;if(hits.has(key)){out.set(key,{error:'Mehrere gleichnamige XMP-Dateien'});continue;}hits.set(key,row);}
+ for(const [key,row] of hits){
+  if(!online(c))throw Error('Drive-Verbindung unterbrochen');
+  if(out.has(key))continue;
+  try{const size=Number(row.size);if(!size||size>2*1048576)throw Error('XMP-Datei zu groß oder nicht lesbar');
+   const blob=await request('files/'+row.id,{alt:'media'},c.abort.signal,true,{maxBytes:2*1048576+1});if(!blob||blob.size!==size)throw Error('XMP-Datei unvollständig');
+   out.set(key,{text:await blob.text()});
+  }catch(e){out.set(key,{error:e.message||'XMP-Datei nicht lesbar'});}
+ }
+ if(!online(c))throw Error('Drive-Verbindung unterbrochen');return out;
+}
 async function metadataHeader(photo,signal){
  const c=ctx;if(!online(c)||!allPhotos.includes(photo)||!validId(photo.driveId))return null;
  let blob=null;
@@ -416,5 +432,5 @@ async function metadataHeader(photo,signal){
  if(!blob?.size&&!signal?.aborted&&online(c))try{blob=await request('files/'+photo.driveId,{alt:'media'},signal,true,{maxBytes:524288});}catch{}
  return belongs(c)&&allPhotos.includes(photo)&&!signal?.aborted?blob:null;
 }
-window.BildraumDrive={rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
+window.BildraumDrive={xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
 })();

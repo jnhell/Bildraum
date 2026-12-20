@@ -1196,3 +1196,5 @@ body.pro-mode #viewer.active #ratingPanel{display:none!important}
 #stackDetailThumbs .stack-format-thumb::before{content:attr(data-format);position:absolute;bottom:2px;left:2px;right:2px;text-align:center;background:#111d;color:#fff;font-size:10px;line-height:16px;border-radius:4px;pointer-events:none}
 
 .pro-metadata-state{margin:0;text-align:center;color:#aaa;font-size:11px}
+
+.xmp-content .subtle{margin:0;line-height:1.45}.xmp-content .xmp-download{display:grid;place-items:center;min-height:44px;text-decoration:none;color:var(--ui-ink);background:var(--ui-control);border-radius:var(--radius-button)}
