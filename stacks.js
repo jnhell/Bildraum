@@ -151,7 +151,7 @@
 
  // Detail uses the same long-press recognizer as tiles, without replacing swipe/pinch listeners.
  const detailSurface=$('viewer');
- const detailEnabled=()=>active&&!tagMode&&!gameDetail&&!settling&&!dialog.open&&$('filterPanel').hidden&&!!photos[index];
+ const detailEnabled=()=>active&&!tagMode&&!window.BildraumPro?.isOpen()&&!gameDetail&&!settling&&!dialog.open&&$('filterPanel').hidden&&!!photos[index];
  let pressedPhoto=null;
  function openDetailMenu(){
   if(!detailEnabled()||pressedPhoto!==photos[index])return;

@@ -1161,3 +1161,30 @@ button.game-undo svg{width:19px;height:19px}
 .tag-work-top-actions{display:flex;align-items:center;justify-content:flex-end;justify-self:end}
 .tag-work-top:has(#tagReviewUndo:not([hidden])){height:44px}
 #tagReviewUndo{padding:0}
+
+/* 8.4 — detail photography workspace, picture kept intact. */
+body.pro-mode #viewer.active{inset:max(8px,env(safe-area-inset-top)) 8px calc(var(--pro-panel-height,290px) + 8px) 8px;height:auto;min-height:0;background:#000;overflow:visible}
+body.pro-mode #viewer.active #ratingPanel,body.pro-mode #navigation{visibility:hidden!important;pointer-events:none!important}
+body.pro-mode #viewer.active #ratingPanel{display:none!important}
+#photoProPanel{position:fixed;z-index:110;inset:auto 0 0;background:#171719;color:#eee;max-height:58dvh;overflow-y:auto;overscroll-behavior:contain;padding:7px max(16px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-right));display:grid;gap:8px;scrollbar-width:thin}
+.pro-head,.pro-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:29px;font-size:13px}
+.pro-head{font-variant-numeric:tabular-nums;color:#aaa}.pro-head button{min-height:36px;padding:0 10px;color:#eee}
+.pro-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center;padding:4px 0}
+.pro-metrics>div{display:grid;gap:2px;min-width:0}.pro-metrics output{font-size:clamp(16px,4.7vw,23px);font-weight:600;white-space:nowrap;letter-spacing:-.4px;font-variant-numeric:tabular-nums}.pro-metrics span{font-size:10px;color:#a8a8ac;white-space:nowrap}
+.pro-histogram{background:#101012;border-radius:8px;padding:4px 9px 5px;position:relative}
+.pro-histogram canvas{display:block;width:100%;height:62px}.pro-histogram button{min-height:32px;padding:0 8px;color:#ddd;font-size:12px}
+#proHistogramState{position:absolute;inset:50% 0 auto;text-align:center;color:#aaa;font-size:12px;margin:0}
+.pro-row output{color:#ddd;text-align:right;overflow-wrap:anywhere;max-width:70%;font-variant-numeric:tabular-nums}
+.pro-row small{display:block;color:#a7a7ad;font-size:11px;margin-top:3px}
+#proFocusToggle[aria-pressed=true]{background:#ffffff18;color:#eee;border-radius:8px}#proFocusToggle:disabled{opacity:.35}
+.pro-more{border-top:1px solid #ffffff12;padding-top:1px}.pro-more summary{display:flex;justify-content:space-between;align-items:center;min-height:40px;font-size:13px;list-style:none;color:#b8b8bd;cursor:pointer}.pro-more summary::-webkit-details-marker{display:none}.pro-more summary svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75}.pro-more[open] summary svg{transform:rotate(180deg)}
+#proFocusMarker,#proCameraMarker{position:absolute;z-index:16;pointer-events:none}
+#proFocusMarker.is-suggestion{border-style:dashed}
+.pro-camera-marker{width:32px;height:26px;border:2px solid #a7df9d;border-radius:3px;box-shadow:0 0 0 1px #0009;transform:translate(-50%,-50%)}
+@media(min-width:700px) and (orientation:landscape){
+ body.pro-mode #viewer.active{inset:12px min(390px,39vw) 12px 12px}
+ #photoProPanel{inset:0 0 0 auto;width:min(375px,38vw);max-height:none;align-content:center;padding:16px}
+ .pro-metrics output{font-size:20px}
+}
+
+@media(max-width:365px){#ratingPanel .rating-tools button{min-width:40px;padding:0 6px}#ratingPanel .overlay-actions button{width:40px;min-width:40px}}

@@ -35,7 +35,7 @@ function openPhotoDetail(i,tile=null,origin=singleColumn?'feed':'grid',landingSo
   if(origin==='grid')i=prepareGridDetail(i);
  }
  detailOrigin=origin;window.BildraumDrive?.stopObserving();cancelMorph();const startRect=landingSource?.rect||tile?.getBoundingClientRect(),source=landingSource?.src||tile?.querySelector('img')?.src;const animate=canMorph()&&startRect&&source&&startRect.bottom>0&&startRect.top<innerHeight;setSettings(false);resetFade();hideRating();clearTimeout(tapTimer);lastTap=0;active=true;gridObserver?.disconnect();gridOriginalPending.clear();for(const e of livePreviews)unloadGridOriginal(e);document.body.classList.add('viewing');window.BildraumStacks?.renderGrid();viewer.classList.add('active');grid.inert=true;$('gridTags').inert=true;setMenu(false);show(i);if(origin==='landing')setMenu(true);if(sourceMode==='cached')navNotice('Gespeicherte Vorschau · Originale über Aktualisieren freigeben.');if(animate)animateIntoDetail(startRect,source,landingSource?.blob);else if(origin==='landing')animateLandingSurface(viewer);if(!fullscreenAttempted){fullscreenAttempted=true;enableFullscreen();}}
-function closePhotoDetail(allowMorph=true){if(!active)return;
+function closePhotoDetail(allowMorph=true){if(!active)return;window.BildraumPro?.hide();
  const anchor=returnAnchor;
  returnAnchor=null;
  const reuse=!!anchor&&!gridDetail&&!gameDetail&&!detailReview&&!singleColumn&&detailOrigin==='grid';
@@ -45,6 +45,7 @@ function centerTile(key,highlight=true,after=null,anchor=null){const epoch=selec
  const y=window.scrollY+tile.getBoundingClientRect().top-(offset??(innerHeight-tile.offsetHeight)/2);window.scrollTo({top:Math.max(0,y),behavior:'instant'});scrollAnchor=window.scrollY;setMenu(true);updateFocus(true);if(after)after(tile);if(highlight){if(highlightKey)tileMap.get(highlightKey)?.classList.remove('return-highlight');highlightKey=key;highlightUntil=Date.now()+3000;void tile.offsetWidth;applyReturnHighlight(tile);setTimeout(()=>{if(highlightKey===key&&Date.now()>=highlightUntil){tileMap.get(key)?.classList.remove('return-highlight');highlightKey=null;}},3050);}});}
 function returnFromDetail(destination=detailOrigin,fromHistory=false){
  if(!active)return;
+ if(window.BildraumPro?.isOpen()&&!fromHistory){window.BildraumPro.close();return;}
  if(gameDetail){
   if(!fromHistory&&BildraumHistory.close('detail',()=>returnFromDetail('landing',true)))return;
   const item=photos[index], source=captureViewPhoto(large,item);

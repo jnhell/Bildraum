@@ -8,8 +8,15 @@
  const modeKey='bildraum.focus.mode.v1',modes=['off','suggest','auto'],suggestions=new Map(),watched=new WeakSet();
  const mode=()=>{try{const m=localStorage.getItem(modeKey);return modes.includes(m)?m:'suggest'}catch{return 'suggest'}};
  const cacheKey=(photo,folder)=>JSON.stringify([folder,typeof photo==='string'?photo:photo?.key]);
- function suggest(img,photo,folder=currentFolderId){
-  if(mode()==='off'||!img?.naturalWidth)return Promise.resolve(null);
+ async function suggest(img,photo,folder=currentFolderId,remote=false){
+  if(mode()==='off'||!img?.naturalWidth)return null;
+  const source=img.currentSrc||img.src,metadata=window.BildraumPhotoMetadata;
+  const item=typeof photo==='string'?(folder===currentFolderId?allPhotos.find(p=>p.key===photo):null):photo;
+  if(item&&metadata){
+   const data=metadata.cached(item)||await metadata.forPhoto(item,{remote});
+   if(metadata.validPoint(data.cameraPoint))return data.cameraPoint;
+  }
+  if(mode()==='off'||(img.currentSrc||img.src)!==source||!img.naturalWidth)return null;
   const key=cacheKey(photo,folder);if(suggestions.has(key))return suggestions.get(key);
   const result=Promise.resolve(window.BildraumFocusSaliency?.suggest(img)).catch(()=>null);
   suggestions.set(key,result);if(suggestions.size>512)suggestions.delete(suggestions.keys().next().value);
@@ -72,7 +79,7 @@
     img.src=src;await img.decode();
     if(token!==serial||!valid())return;
     img.hidden=false;ready=true;const old=focusPoint(photo);point=core.valid(old)?{x:old.x,y:old.y}:null;message(quiet&&point||quiet&&mode()!=='off'?'':'Tippe auf das Hauptmotiv.');paint();
-    if(!point&&mode()!=='off'){const suggested=await suggest(img,photo);if(token===serial&&valid()&&!point&&suggested){set(suggested);message(quiet?'':'Fokusvorschlag · bei Bedarf korrigieren.')}}
+    if(!point&&mode()!=='off'){const suggested=await suggest(img,photo,currentFolderId,true);if(token===serial&&valid()&&!point&&suggested){set(suggested);message(quiet?'':'Fokusvorschlag · bei Bedarf korrigieren.')}}
    }catch{if(token===serial&&valid()){message('Foto konnte nicht geladen werden.');paint()}}
   }
   function clear(){serial++;ready=false;point=null;img.hidden=true;img.removeAttribute('src');paint()}
@@ -183,7 +190,7 @@
   if(w.requested||w.manual||w.changed||mode()==='off')return;
   const src=w.photo.url;if(!src||w.photo.driveId&&!w.photo.thumb)return;
   w.requested=true;const img=new Image();img.src=src;
-  void img.decode().then(()=>suggest(img,w.photo,w.folder)).then(p=>{
+  void img.decode().then(()=>suggest(img,w.photo,w.folder,true)).then(p=>{
    if(work===w&&p&&!w.changed&&!w.manual&&!w.busy&&mode()!=='off'){w.point=p;w.suggested=true;updateWork()}
   }).catch(()=>{});
  }
