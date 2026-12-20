@@ -35,7 +35,8 @@
     if(blob.size!==p.bytes)throw Error('Kopie unvollständig');
     const thumb=await read(dir,i+'.thumb');
     if(!thumb.size)throw Error('Vorschau fehlt');
-    out.push({...p,file:new File([blob],p.name,{type:p.type,lastModified:p.modified}),privateCopy:true,thumb:new Blob([await thumb.arrayBuffer()],{type:p.thumbType})});
+    let rawFile=null;if(p.rawCompanion&&p.rawBytes){const raw=await read(dir,i+'.raw');if(raw.size!==p.rawBytes)throw Error('RAW-Kopie unvollständig');rawFile=new File([raw],p.rawCompanion.name,{type:'application/octet-stream',lastModified:p.rawCompanion.lastModified});}
+    out.push({...p,rawFile,file:new File([blob],p.name,{type:p.type,lastModified:p.modified}),privateCopy:true,thumb:new Blob([await thumb.arrayBuffer()],{type:p.thumbType})});
    }
    manifests.set(id,data);
    return out;
@@ -52,6 +53,12 @@
    const dir=await (await album(id)).getDirectoryHandle(data.copy),blob=await read(dir,i+'.image'),m=data.items[i];
    return blob.size===m.bytes?new File([blob],m.name,{type:m.type,lastModified:m.modified}):null;
   }catch{return null;}
+ }
+ async function getRaw(id,p){
+  if(!available()||!id||!p.rawCompanion)return null;
+  try{const data=manifests.get(id)??await info(id);if(!data)return null;const i=data.items.findIndex(m=>same(p,m)&&m.rawCompanion?.name===p.rawCompanion.name&&m.rawCompanion?.driveVersion===p.rawCompanion.driveVersion&&m.rawCompanion?.lastModified===p.rawCompanion.lastModified&&m.rawCompanion?.size===p.rawCompanion.size&&m.rawBytes);if(i<0)return null;
+   const dir=await (await album(id)).getDirectoryHandle(data.copy),blob=await read(dir,i+'.raw');return blob.size===data.items[i].rawBytes?blob:null;
+  }catch{return null}
  }
  async function original(p,id){
   if(p.file instanceof Blob&&p.file.size)return p.file;
@@ -80,12 +87,13 @@
     const blob=await original(p,run.id);
     validate(run);
     if(!(blob instanceof Blob)||!blob.size)throw Error('Original von '+p.name+' nicht verfügbar.');
-    const thumb=p.thumb?.size?p.thumb:await window.BildraumMedia.resize(blob,400);
+    const thumb=p.thumb?.size?p.thumb:await window.BildraumMedia.resize(await BildraumRaw.display(blob,p.name),400);
     if(!thumb?.size)throw Error('Vorschau von '+p.name+' nicht verfügbar.');
     validate(run);await write(dir,i+'.image',blob);await write(dir,i+'.thumb',thumb);
-    const {key,name,modified,ratio,takenAt,driveId,driveVersion,driveSize,sha256}=p;
-    items.push({key,name,modified,ratio,takenAt,driveId,driveVersion,driveSize,sha256,type:blob.type,thumbType:thumb.type,bytes:blob.size});
-    run.done++;run.bytes+=blob.size+thumb.size;paintJob(run);
+    let rawBytes=0;if(p.rawCompanion){const raw=await BildraumRaw.original(p);validate(run);await write(dir,i+'.raw',raw);rawBytes=raw.size;}
+    const {key,name,modified,ratio,takenAt,driveId,driveVersion,driveSize,sha256,rawCompanion}=p;
+    items.push({key,name,modified,ratio,takenAt,driveId,driveVersion,driveSize,sha256,rawCompanion,rawBytes,type:blob.type,thumbType:thumb.type,bytes:blob.size});
+    run.done++;run.bytes+=blob.size+thumb.size+rawBytes;paintJob(run);
    }
    validate(run);
    if(run.photos.length!==allPhotos.length||run.photos.some(p=>!allPhotos.includes(p)))throw Error('Album wurde während des Speicherns geändert. Bitte erneut versuchen.');
@@ -149,7 +157,7 @@
   if(await clear(id)){navNotice('Private Offline-Kopie entfernt.');if(currentFolderId===id){goHome();}}
   else navNotice('Private Kopie konnte nicht vollständig entfernt werden.');
  };
- window.BildraumPrivate={restore,get,render,clear,size,albumChanged(){
+ window.BildraumPrivate={restore,get,getRaw,render,clear,size,albumChanged(){
   const id=atHome?null:currentFolderId;if(id===lastFolder)return;lastFolder=id;
   if(job&&job.id!==id)job.cancelled=true;
   void render();

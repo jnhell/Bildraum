@@ -9,18 +9,26 @@ function nextPreview(queue){
  }
  return first;
 }
-function fullURL(p){if(!p)return '';if(!p.fullUrl&&p.file instanceof Blob){p.fullUrl=URL.createObjectURL(p.file);fullURLPhotos.add(p);}return p.fullUrl||'';}
-async function resolveOriginal(p){
+function fullURL(p){if(!p)return '';if(!p.fullUrl&&p.file instanceof Blob&&!window.BildraumRaw?.isRaw(p.name)){p.fullUrl=URL.createObjectURL(p.file);fullURLPhotos.add(p);}return p.fullUrl||'';}
+async function displayURL(p){
  const known=fullURL(p);if(known)return known;
+ if(!p||!BildraumRaw.isRaw(p.name)||!(p.file instanceof Blob))return '';
+ const file=p.file,epoch=selectionEpoch;
+ const jpeg=await BildraumRaw.preview(file);
+ if(!jpeg||epoch!==selectionEpoch||p.file!==file||!allPhotos.includes(p))return '';
+ if(!p.fullUrl){p.fullUrl=URL.createObjectURL(jpeg);fullURLPhotos.add(p);}return p.fullUrl;
+}
+async function resolveOriginal(p){
+ const known=await displayURL(p);if(known)return known;
  const epochAtRead=selectionEpoch,stored=await window.BildraumPrivate?.get(currentFolderId,p);
  if(epochAtRead!==selectionEpoch||!allPhotos.includes(p))return '';
- if(stored){p.file=stored;p.privateCopy=true;return fullURL(p);}
+ if(stored){p.file=stored;p.privateCopy=true;return displayURL(p);}
  if(p.driveId)return window.BildraumDrive?.original(p)||'';
  const handle=folderHandle,epoch=selectionEpoch;if(!handle||sourceMode!=='live')return '';
  if(!p.originalJob)p.originalJob=(async()=>{try{const f=await (await handle.getFileHandle(p.name)).getFile();if(epoch!==selectionEpoch||handle!==folderHandle||!allPhotos.includes(p)||fileKey(f)!==p.key)return false;p.file=f;return true;}catch{return false;}finally{delete p.originalJob;}})();
- await p.originalJob;if(epoch!==selectionEpoch||!allPhotos.includes(p))return '';return fullURL(p);
+ await p.originalJob;if(epoch!==selectionEpoch||!allPhotos.includes(p))return '';return displayURL(p);
 }
-async function resolveScreen(p){if(!p)return '';const cached=fullURL(p);if(cached)return cached;if(!p.driveId)return resolveOriginal(p);const epoch=selectionEpoch,stored=await window.BildraumPrivate?.get(currentFolderId,p);if(epoch!==selectionEpoch||!allPhotos.includes(p))return '';if(stored){p.file=stored;p.privateCopy=true;return fullURL(p);}return p.screenUrl||await window.BildraumDrive?.screen(p)||await resolveOriginal(p);}
+async function resolveScreen(p){if(!p)return '';const cached=await displayURL(p);if(cached)return cached;if(!p.driveId)return resolveOriginal(p);const epoch=selectionEpoch,stored=await window.BildraumPrivate?.get(currentFolderId,p);if(epoch!==selectionEpoch||!allPhotos.includes(p))return '';if(stored){p.file=stored;p.privateCopy=true;return displayURL(p);}return p.screenUrl||await window.BildraumDrive?.screen(p)||await resolveOriginal(p);}
 // Track only high-resolution previews currently loading or displayed.
 const livePreviews=new Set();
 function pruneFull(){const keep=new Set(preloaded.keys());if(morphRetained)keep.add(morphRetained);if(albumHero&&(albumHeroSource||albumHeroRequest))keep.add(albumHero);if(active){if(photos[index])keep.add(photos[index]);if(target>=0&&photos[target])keep.add(photos[target]);}for(const e of livePreviews)keep.add(e.p);for(const p of fullURLPhotos)if(!keep.has(p))dropFullURL(p);}

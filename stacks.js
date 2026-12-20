@@ -309,6 +309,11 @@
 
  async function fileFor(photo) {
   const name=photo.name||'Bild.jpg';
+  if(BildraumRaw.isRaw(name)){
+   const src=await resolveScreen(photo)||photo.url;let blob;try{if(src){const r=await fetch(src);if(r.ok)blob=await r.blob();}}catch{}
+   if(!blob?.size)blob=photo.thumb;if(!blob?.size||!blob.type.startsWith('image/'))throw Error('RAW-Vorschau fehlt');
+   const ext=blob.type.split('/')[1]?.replace('jpeg','jpg')||'jpg';return new File([blob],name.replace(/\.[^.]+$/,'')+'-Vorschau.'+ext,{type:blob.type});
+  }
   if(photo.file instanceof Blob)return photo.file instanceof File?photo.file:new File([photo.file],name,{type:photo.file.type});
   let blob=null;
   try {
@@ -368,7 +373,7 @@
     status.textContent='Bild kopiert.';
    }catch{fail('Kopieren');}
   },'stack-action');
-  const download=button('Herunterladen',()=>{
+  const download=button(BildraumRaw.isRaw(photo.name)?'Vorschau herunterladen':'Herunterladen',()=>{
    if(!file)return;
    const url=URL.createObjectURL(file);
    const link=document.createElement('a');
@@ -403,7 +408,17 @@
   copy.insertAdjacentHTML('afterbegin',controlIcon('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'));
   download.insertAdjacentHTML('afterbegin',controlIcon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>'));
   share.insertAdjacentHTML('afterbegin',controlIcon('<circle cx="6" cy="12" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="m8 11 8-4m-8 6 8 4"/>'));
-  panel.append(copy,download,share,status);
+  panel.append(copy,download,share);
+  if(BildraumRaw.hasRaw(photo)){
+   const rawDownload=button('RAW-Original herunterladen',async()=>{
+    rawDownload.disabled=true;status.textContent='RAW-Original wird geladen …';
+    try{const item=await BildraumRaw.original(photo);const url=URL.createObjectURL(item),link=document.createElement('a');link.href=url;link.download=item.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent='RAW-Original bereit.';}
+    catch(e){status.textContent=e.message||'RAW-Original nicht verfügbar.';}finally{rawDownload.disabled=false;}
+   },'stack-action');
+   rawDownload.insertAdjacentHTML('afterbegin',controlIcon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>'));
+   panel.append(rawDownload);
+  }
+  panel.append(status);
  }
 
  function openMenu(photo, origin) {

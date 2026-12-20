@@ -102,7 +102,8 @@
    let blob=photo.file instanceof Blob?photo.file:null;
    if(!blob&&remote){try{blob=await root.BildraumPrivate?.get(currentFolderId,photo)}catch{}}
    if(!blob&&remote&&!photo.driveId){try{await resolveOriginal(photo);blob=photo.file}catch{}}
-   if(!blob&&remote&&photo.driveId&&!signal?.aborted){try{blob=await root.BildraumDrive?.metadataHeader(photo,signal)}catch{}}
+   if(!blob&&remote&&photo.driveId&&!signal?.aborted){try{blob=root.BildraumRaw?.isRaw(photo.name)?await root.BildraumDrive?.rawPreview(photo,signal):await root.BildraumDrive?.metadataHeader(photo,signal)}catch{}}
+   else if(blob&&root.BildraumRaw?.isRaw(photo.name))blob=await root.BildraumRaw.preview(blob);
    if(signal?.aborted)return old?.data||{};
    if(blob instanceof Blob){const data=await read(blob);if(!signal?.aborted)cache.set(photo,{data,complete:true});return data}
    return old?.data||{};

@@ -38,13 +38,14 @@ test('settings use solid surfaces, remove gap preview, reserve right column for 
 });
 test('file preparation accepts original blobs and labels offline previews',async()=>{
  const code=stacks.slice(stacks.indexOf(' async function fileFor('),stacks.indexOf(' async function asPng('));
- const ctx=vm.createContext({Blob,File,resolveOriginal:async()=>'',fetch:async()=>({ok:true,blob:async()=>new Blob(['screen'],{type:'image/jpeg'})})});
+ const ctx=vm.createContext({Blob,File,BildraumRaw:require('../raw-photo.js'),resolveScreen:async()=>'',resolveOriginal:async()=>'',fetch:async()=>({ok:true,blob:async()=>new Blob(['screen'],{type:'image/jpeg'})})});
  const fileFor=vm.runInContext(code+'\nfileFor',ctx);
  const original=await fileFor({name:'original.png',file:new Blob(['original'],{type:'image/png'})});
  assert.equal(original.name,'original.png');assert.equal(await original.text(),'original');
  const preview=await fileFor({name:'original.png',screenUrl:'blob:screen'});
  assert.equal(preview.name,'original-Vorschau.jpg');assert.equal(await preview.text(),'screen');
  await assert.rejects(fileFor({name:'missing.jpg'}),/Bilddatei fehlt/);
+ const rawPreview=await fileFor({name:'P1.RW2',file:new Blob(['raw original']),url:'blob:screen'});assert.equal(rawPreview.name,'P1-Vorschau.jpg');assert.equal(await rawPreview.text(),'screen');
 });
 test('all views share the file menu and native share uses a prepared file',()=>{
  assert.match(stacks,/Gestures\.bindHold\(detailSurface,openDetailMenu/);

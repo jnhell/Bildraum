@@ -53,7 +53,7 @@
   val('proBias',Number.isFinite(meta.bias)?(meta.bias>0?'+':'')+fmt(meta.bias)+' EV':'');
   val('proDate',meta.date?.replace(/^(\d{4}):(\d{2}):(\d{2})/,'$3.$2.$1')||photo?.takenAt?.replace('T',' '));
   val('proDimensions',meta.width&&meta.height?meta.width+' × '+meta.height+' px':'');
-  const bytes=photo?.file?.size||Number(photo?.driveSize);val('proSize',bytes>0?fmt(bytes/1048576)+' MB':'');
+  const bytes=photo?.file?.size||Number(photo?.driveSize);val('proSize',bytes>0?fmt(bytes/1048576)+' MB':'');val('proFormat',photo?.rawCompanion?'JPEG + RAW (RW2)':BildraumRaw.isRaw(photo?.name)?'RAW (RW2) · JPEG-Vorschau':photo?.name?.split('.').pop()?.toUpperCase());
   val('proCamera',[meta.make,meta.model].filter(Boolean).join(' '));val('proLens',meta.lens);
   for(const id of ['proDistance','proBias','proDate','proDimensions','proSize','proCamera','proLens'])$(id).parentElement.hidden=$(id).textContent==='—';
   position();
