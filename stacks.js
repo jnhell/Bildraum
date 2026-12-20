@@ -58,6 +58,8 @@
   }
  }
 
+ function effectiveStacks(){const manual=read();return [...manual,...BildraumRaw.autoStacks(allPhotos,manual)];}
+
  function paintAtPosition() {
   const y = window.scrollY;
   layout();
@@ -79,7 +81,7 @@
 
  function entries(visible) {
   if(document.body.classList.contains('picking'))return visible.map((photo,i)=>({photo,i}));
-  const stacks = currentFolderId && !singleColumn ? read() : [];
+  const stacks = currentFolderId && !singleColumn ? effectiveStacks() : [];
   if (!stacks.length) return visible.map((photo, i) => ({photo, i}));
   const byKey = new Map(allPhotos.map(photo => [photo.key, photo]));
   const membership = new Map();
@@ -234,7 +236,8 @@
    layer.className = 'stack-layer';
    layer.loading = 'lazy';
    layer.draggable = false;
-   layer.hidden = !(member.thumb instanceof Blob);
+   layer.hidden = !(member.thumb instanceof Blob)&&!group.stack.automatic;
+   if(group.stack.automatic&&!member.thumb)layer.src=photo.url;
    layerImages.set(member,layer);
    const side = i ? 1 : -1;
    const angle = side * (2 + (seed+i) % 4 * .45);
@@ -503,7 +506,7 @@
    options.append(focusAction)
   }
   options.append(stackAction);
-  const occupied=new Set(read().flatMap(stack=>stack.keys));
+  const occupied=new Set(effectiveStacks().flatMap(stack=>stack.keys));
   stackAction.disabled=occupied.has(photo.key)||photos.filter(item=>!occupied.has(item.key)).length<2;
   panel.append(options);
   const files=actionGroup('Bilddatei','<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zm0 0v6h6"/><path d="m7 17 3-4 3 3 2-2 2 3"/>');
@@ -742,7 +745,9 @@
    thumbs.replaceChildren(...members.map(photo => {
     const thumb=button('', () => showGridStackMember(photo));
     thumb.setAttribute('aria-label',photo.name+' anzeigen');
+    if(group.stack.automatic){thumb.classList.add('stack-format-thumb');thumb.dataset.format=BildraumRaw.isRaw(photo.name)?'RAW':'JPEG';}
     const preview=image(photo);
+    if(group.stack.automatic&&!photo.thumb)preview.src=group.cover.url;
     preview.loading='lazy';
     preview.draggable=false;
     thumb.append(preview);
@@ -776,9 +781,10 @@
 
  stackMore.innerHTML=libIcon.more;
  stackMore.onclick=() => {
-  const stack=read().find(({id}) => id===currentGridStack()?.stack.id);
+  const stack=effectiveStacks().find(({id}) => id===currentGridStack()?.stack.id);
   const photo=photos[index];
   if (!stack || !photo) return;
+  if(stack.automatic){openMenu(photo,stackMore);return;}
   start(stackMore);
   const panel=showDialog('Stapeloptionen');
   const label=note(photo.name);

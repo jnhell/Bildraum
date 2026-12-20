@@ -15,7 +15,8 @@
    function tiff(start,end){
     if(start+8>end)return {};
     const order=v.getUint16(start),le=order===0x4949;
-    if((!le&&order!==0x4d4d)||v.getUint16(start+2,le)!==42)return {};
+    const magic=v.getUint16(start+2,le),raw=magic===0x55&&start===0;
+    if((!le&&order!==0x4d4d)||magic!==42&&!raw)return {};
     const u16=p=>v.getUint16(p,le),u32=p=>v.getUint32(p,le);
     function entries(pos){
      const result=new Map();if(pos<start||pos+2>end)return result;
@@ -44,8 +45,8 @@
      return num===1?out[0]:out;
     }
     const main=entries(start+u32(start+4)),get=(m,k)=>value(m.get(k));
-    const ex=entries(start+(get(main,0x8769)||0)),orientation=get(main,0x0112)||1;
-    const out={orientation,make:get(main,0x010f),model:get(main,0x0110),aperture:get(ex,0x829d),exposure:get(ex,0x829a),iso:get(ex,0x8827)||get(ex,0x8833),focal:get(ex,0x920a),bias:get(ex,0x9204),distance:get(ex,0x9206),date:get(ex,0x9003),width:get(ex,0xa002)||get(main,0x0100),height:get(ex,0xa003)||get(main,0x0101),lens:get(ex,0xa434),whiteBalance:get(ex,0xa403)===0?'Automatisch':get(ex,0xa403)===1?'Manuell':undefined};
+    const exOffset=get(main,0x8769),ex=exOffset?entries(start+exOffset):new Map(),orientation=get(main,0x0112)||1;
+    const out={orientation,make:get(main,0x010f),model:get(main,0x0110),aperture:get(ex,0x829d),exposure:get(ex,0x829a),iso:get(ex,0x8827)||get(ex,0x8833)||(raw?(get(main,0x37)||get(main,0x17)):undefined),focal:get(ex,0x920a),bias:get(ex,0x9204),distance:get(ex,0x9206),date:get(ex,0x9003),width:get(ex,0xa002)||get(main,0x0100),height:get(ex,0xa003)||get(main,0x0101),lens:get(ex,0xa434),whiteBalance:get(ex,0xa403)===0?'Automatisch':get(ex,0xa403)===1?'Manuell':undefined};
     const maker=ex.get(0x927c);
     if(maker&&maker.size>=14&&ascii(maker.at,12)==='Panasonic\0\0\0'){
      const mn=entries(maker.at+12),mode=get(mn,0x0007),af=get(mn,0x000f),wb=get(mn,0x0003),temp=get(mn,0x0044);
@@ -91,24 +92,53 @@
   for(let i=0;i+3<data.length;i+=4){if(data[i+3]<128)continue;for(let c=0;c<3;c++)rgb[c][data[i+c]>>2]++;luma[Math.min(63,Math.floor((.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])/4))]++}
   return {rgb,luma};
  }
- if(typeof module==='object'&&module.exports){module.exports={decode,read,histogram,orientedPoint,validPoint,LIMIT};return}
+ function driveData(m={}){
+  m=m||{};const out={};
+  for(const [key,field] of Object.entries({aperture:'aperture',exposure:'exposureTime',iso:'isoSpeed',focal:'focalLength',width:'width',height:'height',distance:'subjectDistance',bias:'exposureBias'})){
+   const v=m[field];if(typeof v==='number'&&Number.isFinite(v)&&(key==='bias'||v>0))out[key]=v;
+  }
+  for(const [key,field] of Object.entries({make:'cameraMake',model:'cameraModel',date:'time',lens:'lens'}))if(typeof m[field]==='string'&&m[field].trim())out[key]=m[field].slice(0,128);
+  if(typeof m.whiteBalance==='string'&&m.whiteBalance.trim())out.whiteBalance=/^auto(matic)?$/i.test(m.whiteBalance)?'Automatisch':/^manual$/i.test(m.whiteBalance)?'Manuell':m.whiteBalance.slice(0,64);
+  return out;
+ }
+ const hasExposure=d=>['aperture','exposure','iso','focal'].every(k=>Number.isFinite(d?.[k])&&d[k]>0);
+ if(typeof module==='object'&&module.exports){module.exports={decode,read,histogram,orientedPoint,validPoint,driveData,hasExposure,LIMIT};return}
  const cache=new WeakMap(),pending=new WeakMap();
- function cached(photo){return cache.get(photo)||null}
+ function cached(photo){if(!photo)return null;const record=cache.get(photo);const data={...photo.driveMetadata,...record?.data};return Object.keys(data).length?data:null;}
+ async function remember(photo,blob){
+  if(!photo||!(blob instanceof Blob))return {};
+  const data=await read(blob),previous=cache.get(photo);
+  const merged={...previous?.data,...data};
+  // Empty previews do not prevent an explicit original-header read later.
+  cache.set(photo,{data:merged,complete:hasExposure(merged)});
+  return cached(photo)||{};
+ }
  async function forPhoto(photo,{remote=false,signal}={}){
   if(!photo)return {};
-  const old=cache.get(photo);if(old&&(!remote||old.complete))return old.data;
-  if(pending.has(photo)){const result=await pending.get(photo);if(!remote||cache.get(photo)?.complete||signal?.aborted)return result;}
+  const old=cache.get(photo);if(old&&(!remote||old.complete))return cached(photo)||{};
+  if(pending.has(photo)){await pending.get(photo).catch(()=>{});if(!remote||cache.get(photo)?.complete||signal?.aborted)return cached(photo)||{};}
   const job=(async()=>{
    let blob=photo.file instanceof Blob?photo.file:null;
+   const raw=root.BildraumRaw?.isRaw(photo.name);
    if(!blob&&remote){try{blob=await root.BildraumPrivate?.get(currentFolderId,photo)}catch{}}
    if(!blob&&remote&&!photo.driveId){try{await resolveOriginal(photo);blob=photo.file}catch{}}
-   if(!blob&&remote&&photo.driveId&&!signal?.aborted){try{blob=root.BildraumRaw?.isRaw(photo.name)?await root.BildraumDrive?.rawPreview(photo,signal):await root.BildraumDrive?.metadataHeader(photo,signal)}catch{}}
-   else if(blob&&root.BildraumRaw?.isRaw(photo.name))blob=await root.BildraumRaw.preview(blob);
-   if(signal?.aborted)return old?.data||{};
-   if(blob instanceof Blob){const data=await read(blob);if(!signal?.aborted)cache.set(photo,{data,complete:true});return data}
-   return old?.data||{};
+   let data={...cache.get(photo)?.data};
+   if(blob instanceof Blob){
+    data={...data,...await read(blob)};
+    if(raw){const jpeg=await root.BildraumRaw.preview(blob);if(jpeg)data={...data,...await read(jpeg)};}
+   }else if(remote&&photo.driveId&&!signal?.aborted){
+    // Always read the original header for RW2, not just the rendered JPEG.
+    try{const head=await root.BildraumDrive?.metadataHeader(photo,signal);if(head)data={...data,...await read(head)};}catch{}
+    if(raw&&!signal?.aborted&&!hasExposure(data)){
+     try{const jpg=await root.BildraumDrive?.rawMetadataPreview(photo,signal);if(jpg)data={...data,...await read(jpg)};}catch{}
+    }
+   }
+   if(signal?.aborted)return cached(photo)||{};
+   data={...cache.get(photo)?.data,...data};
+   cache.set(photo,{data,complete:hasExposure(data)});
+   return cached(photo)||{};
   })();
   pending.set(photo,job);try{return await job}finally{if(pending.get(photo)===job)pending.delete(photo)}
  }
- root.BildraumPhotoMetadata={decode,read,histogram,orientedPoint,validPoint,forPhoto,cached:photo=>cached(photo)?.data||null};
+ root.BildraumPhotoMetadata={decode,read,histogram,orientedPoint,validPoint,driveData,hasExposure,forPhoto,cached,remember};
 })(typeof window==='undefined'?globalThis:window);

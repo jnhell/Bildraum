@@ -1190,3 +1190,9 @@ body.pro-mode #viewer.active #ratingPanel{display:none!important}
 }
 
 @media(max-width:365px){#ratingPanel .rating-tools button{min-width:40px;padding:0 6px}#ratingPanel .overlay-actions button{width:40px;min-width:40px}}
+
+/* Automatic RAW/JPEG stacks use the existing thumbnail strip. */
+#stackDetailThumbs .stack-format-thumb{position:relative}
+#stackDetailThumbs .stack-format-thumb::before{content:attr(data-format);position:absolute;bottom:2px;left:2px;right:2px;text-align:center;background:#111d;color:#fff;font-size:10px;line-height:16px;border-radius:4px;pointer-events:none}
+
+.pro-metadata-state{margin:0;text-align:center;color:#aaa;font-size:11px}

@@ -68,15 +68,31 @@
   for(const {raw,jpeg} of groups.values())if(raw.length===1&&jpeg.length===1){pairs.set(jpeg[0],raw[0]);skip.add(raw[0]);}
   return entries.filter(e=>!skip.has(e)).map(primary=>({primary,raw:pairs.get(primary)||null}));
  }
+ // The RAW is a real second stack member, not a second preview of the JPEG.
+ function expandPairs(entries){return pairEntries(entries).flatMap(({primary,raw})=>raw?[{primary,raw},{primary:raw,raw:null}]:[{primary,raw:null}])}
+ function matchingRaw(photo,photos){
+  const pair=photo?.rawCompanion;if(!pair||!isJpeg(photo.name))return null;
+  return photos.find(p=>isRaw(p.name)&&p.name===pair.name&&(pair.driveId?p.driveId===pair.driveId:p.key===JSON.stringify([pair.name,pair.size,pair.lastModified])))||null;
+ }
+ function autoStacks(photos,manual=[]){
+  const occupied=new Set(manual.flatMap(s=>s.keys)),out=[];
+  for(const p of photos){
+   if(occupied.has(p.key))continue;
+   const raw=matchingRaw(p,photos);if(!raw||occupied.has(raw.key))continue;
+   out.push({id:'raw-pair:'+p.key,cover:p.key,keys:[p.key,raw.key],automatic:true});occupied.add(p.key);occupied.add(raw.key);
+  }
+  return out;
+ }
  function companion(file){return file?{name:file.name,size:Number(file.size)||0,lastModified:Number(file.lastModified)||0,...(file.id?{driveId:file.id,driveVersion:String(file.version||file.modifiedTime||'')+':'+String(file.size||'')}:{})}:null}
  function attach(photo,raw){photo.rawCompanion=companion(raw);photo.rawFile=raw instanceof Blob?raw:null;return photo}
  function hasRaw(p){return isRaw(p?.name)||!!p?.rawCompanion}
  async function display(blob,name){return isRaw(name)?preview(blob):blob}
- if(typeof module==='object'&&module.exports)module.exports={HEADER,MAX_PREVIEW,PREVIEW_VERSION,isRaw,isJpeg,previewRange,checkedJpeg,scanJpeg,preview,pairEntries,companion,attach,hasRaw,display};
+ if(typeof module==='object'&&module.exports)module.exports={HEADER,MAX_PREVIEW,PREVIEW_VERSION,isRaw,isJpeg,previewRange,checkedJpeg,scanJpeg,preview,pairEntries,expandPairs,matchingRaw,autoStacks,companion,attach,hasRaw,display};
  else {
   async function original(p){
    if(!p||!hasRaw(p)||!allPhotos.includes(p))throw Error('RAW-Datei fehlt');
    const epoch=selectionEpoch,primary=isRaw(p.name),name=primary?p.name:p.rawCompanion.name;
+   const sibling=!primary&&matchingRaw(p,allPhotos);if(sibling)return original(sibling);
    let blob=primary?p.file:p.rawFile;
    if(!blob){try{blob=primary?await root.BildraumPrivate?.get(currentFolderId,p):await root.BildraumPrivate?.getRaw(currentFolderId,p)}catch{}}
    if(!blob&&p.driveId)blob=await root.BildraumDrive.rawOriginal(p);
@@ -88,6 +104,6 @@
    if(epoch!==selectionEpoch||!allPhotos.includes(p)||!(blob instanceof Blob)||!blob.size)throw Error('RAW-Original nicht verfügbar. Ordner online öffnen oder erneut freigeben.');
    return new File([blob],name,{type:'application/octet-stream'});
   }
-  root.BildraumRaw={HEADER,MAX_PREVIEW,PREVIEW_VERSION,isRaw,isJpeg,previewRange,checkedJpeg,scanJpeg,preview,pairEntries,companion,attach,hasRaw,display,original};
+  root.BildraumRaw={HEADER,MAX_PREVIEW,PREVIEW_VERSION,isRaw,isJpeg,previewRange,checkedJpeg,scanJpeg,preview,pairEntries,expandPairs,matchingRaw,autoStacks,companion,attach,hasRaw,display,original};
  }
 })(typeof window==='undefined'?globalThis:window);

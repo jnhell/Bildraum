@@ -13,7 +13,7 @@
   const source=img.currentSrc||img.src,metadata=window.BildraumPhotoMetadata;
   const item=typeof photo==='string'?(folder===currentFolderId?allPhotos.find(p=>p.key===photo):null):photo;
   if(item&&metadata){
-   const data=metadata.cached(item)||await metadata.forPhoto(item,{remote});
+   const remembered=metadata.cached(item);const data=metadata.validPoint(remembered?.cameraPoint)?remembered:await metadata.forPhoto(item,{remote});
    if(metadata.validPoint(data.cameraPoint))return data.cameraPoint;
   }
   if(mode()==='off'||(img.currentSrc||img.src)!==source||!img.naturalWidth)return null;

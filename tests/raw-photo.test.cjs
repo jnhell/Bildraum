@@ -29,7 +29,7 @@ test('RAW + JPEG uses the JPEG identity; separate folders and ambiguous stems st
 });
 test('RAW support is wired into import, caching, original download, display and metadata',()=>{
  const html=fs.readFileSync('index.html','utf8'),drive=fs.readFileSync('drive.js','utf8'),loader=fs.readFileSync('image-loader.js','utf8'),stack=fs.readFileSync('stacks.js','utf8'),priv=fs.readFileSync('private-album.js','utf8'),sw=fs.readFileSync('sw.js','utf8');
- assert.match(html,/accept="image\/\*,\.rw2"/);assert.match(html,/BildraumRaw\.pairEntries\(valid\)/);assert.match(html,/BildraumRaw\.pairEntries\(\[\.\.\.jpegFiles,\.\.\.rawPending\]\)/);
+ assert.match(html,/accept="image\/\*,\.rw2"/);assert.match(html,/BildraumRaw\.expandPairs\(valid\)/);assert.match(html,/BildraumRaw\.pairEntries\(\[\.\.\.jpegFiles,\.\.\.rawPending\]\)/);
  assert.match(loader,/const jpeg=await BildraumRaw\.preview\(file\)/);
  assert.match(drive,/requirePartial:true/);assert.match(drive,/async function rawOriginal\(p\)/);
  assert.match(stack,/RAW-Original herunterladen/);assert.match(priv,/await write\(dir,i\+'\.raw',raw\)/);assert.match(sw,/'raw-photo.js'/);
@@ -40,7 +40,7 @@ test('Drive RAW reads the embedded JPEG instead of Google thumbnail, and falls b
  bytes.set(new Uint8Array(header));bytes.set(jpeg,offset);
  const p={name:'P1.RW2',driveId:'raw-id',driveSize:String(bytes.length),thumbnailLink:'https://lh3.googleusercontent.com/bad'},c={abort:new AbortController()};
  const ranges=[];let full=0,partialFails=false;
- const context=vm.createContext({Blob,BildraumRaw:R,online:()=>true,belongs:()=>true,validId:()=>true,allPhotos:[p],thumbCorsFailed:false,
+ const context=vm.createContext({Blob,BildraumRaw:R,BildraumPhotoMetadata:{remember:async()=>{}},online:()=>true,belongs:()=>true,validId:()=>true,allPhotos:[p],thumbCorsFailed:false,
    request:async(path,params,signal,asBlob,options)=>{const [start,end]=options.headers.Range.match(/\d+/g).map(Number);ranges.push([start,end]);if(partialFails&&start>0)throw Error('Range rejected');return new Blob([bytes.slice(start,end+1)]);},
    media:async()=>{full++;return new Blob([bytes]);},fetch:()=>{throw Error('Google RAW thumbnail must never be fetched');}});
  vm.runInContext(source.slice(source.indexOf('async function rawPreview('),source.indexOf('async function rawOriginal('))+'\n'+source.slice(source.indexOf('async function remoteThumb('),source.indexOf('async function makeThumb(')),context);
@@ -59,4 +59,13 @@ test('RAW cache migration invalidates only unverified RAW thumbnails',()=>{
  const jpg={name:'P.jpg',thumb:new Blob(['image']),url:'blob:jpeg'};
  assert.ok(ctx.invalidateRawThumb(valid).thumb);assert.ok(ctx.invalidateRawThumb(jpg).thumb);assert.deepEqual(revoked,['blob:old']);
  assert.match(src,/row\.rawPreviewVersion!==BildraumRaw\.PREVIEW_VERSION\)thumb=null/);
+});
+
+test('RAW/JPEG become real auto stack members while keeping original identities and respecting existing manual stacks',()=>{
+ const raw=new File(['r'],'P100.RW2',{lastModified:1}),jpg=new File(['j'],'P100.jpg',{lastModified:2});
+ const rows=R.expandPairs([raw,jpg]);assert.equal(rows.length,2);
+ const key=f=>JSON.stringify([f.name,f.size,f.lastModified]);
+ const photos=rows.map(({primary,raw})=>R.attach({name:primary.name,key:key(primary)},raw));
+ const auto=R.autoStacks(photos);assert.equal(auto.length,1);assert.equal(auto[0].cover,key(jpg));assert.deepEqual(auto[0].keys,[key(jpg),key(raw)]);
+ assert.equal(R.autoStacks(photos,[{keys:[key(jpg),'other']}]).length,0);
 });

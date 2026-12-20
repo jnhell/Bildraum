@@ -90,9 +90,9 @@
     const thumb=p.thumb?.size?p.thumb:await window.BildraumMedia.resize(await BildraumRaw.display(blob,p.name),400);
     if(!thumb?.size)throw Error('Vorschau von '+p.name+' nicht verfügbar.');
     validate(run);await write(dir,i+'.image',blob);await write(dir,i+'.thumb',thumb);
-    let rawBytes=0;if(p.rawCompanion){const raw=await BildraumRaw.original(p);validate(run);await write(dir,i+'.raw',raw);rawBytes=raw.size;}
-    const {key,name,modified,ratio,takenAt,driveId,driveVersion,driveSize,sha256,rawCompanion,rawPreviewVersion}=p;
-    items.push({key,name,modified,ratio,takenAt,driveId,driveVersion,driveSize,sha256,rawCompanion,rawPreviewVersion,rawBytes,type:blob.type,thumbType:thumb.type,bytes:blob.size});
+    let rawBytes=0;if(p.rawCompanion&&!BildraumRaw.matchingRaw(p,run.photos)){const raw=await BildraumRaw.original(p);validate(run);await write(dir,i+'.raw',raw);rawBytes=raw.size;}
+    const {key,name,modified,ratio,takenAt,driveId,driveVersion,driveSize,sha256,rawCompanion,rawPreviewVersion,driveMetadata}=p;
+    items.push({key,name,modified,ratio,takenAt,driveId,driveVersion,driveSize,sha256,rawCompanion,rawPreviewVersion,driveMetadata,rawBytes,type:blob.type,thumbType:thumb.type,bytes:blob.size});
     run.done++;run.bytes+=blob.size+thumb.size+rawBytes;paintJob(run);
    }
    validate(run);

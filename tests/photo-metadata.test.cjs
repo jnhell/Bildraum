@@ -46,3 +46,21 @@ test('Pro mode uses optional data, local histogram, existing navigation and a bo
  assert.match(focus,/metadata\.validPoint\(data\.cameraPoint\)/);
  assert.match(sw,/'photo-metadata.js','album-focus.js','pro-mode.js'/);
 });
+test('RW2 header is decoded directly and provider fallbacks preserve only actual capture values',()=>{
+ const M=require('../photo-metadata.js'),buf=sample();new DataView(buf).setUint16(2,0x55,true);
+ const data=M.decode(buf);assert.equal(data.aperture,2.8);assert.equal(data.exposure,.002);assert.equal(data.iso,400);
+ assert.deepEqual(M.driveData({aperture:4,exposureTime:.01,isoSpeed:200,focalLength:25,exposureBias:0,location:{latitude:1},whiteBalance:'auto'}),{aperture:4,exposure:.01,iso:200,focal:25,bias:0,whiteBalance:'Automatisch'});
+ assert.deepEqual(M.driveData({aperture:0,isoSpeed:null,exposureTime:NaN}),{});
+});
+test('original metadata overrides Drive fallback, and failed/empty headers do not poison later retries',async()=>{
+ const vm=require('node:vm');let header=null,calls=0;
+ const root={BildraumRaw:require('../raw-photo.js'),BildraumDrive:{metadataHeader:async()=>{calls++;return header},rawMetadataPreview:async()=>null}};
+ vm.runInNewContext(fs.readFileSync('photo-metadata.js','utf8'),{window:root,Blob,DataView,Uint8Array,ArrayBuffer,WeakMap,Map});
+ const api=root.BildraumPhotoMetadata,p={name:'a.jpg',driveId:'x',driveMetadata:{aperture:4,iso:100}};
+ assert.equal(api.cached(p).iso,100);
+ assert.equal((await api.forPhoto(p,{remote:true})).aperture,4);
+ header=new Blob([sample()]);const result=await api.forPhoto(p,{remote:true});
+ assert.equal(result.aperture,2.8);assert.equal(result.iso,400);assert.equal(result.exposure,.002);assert.equal(calls,2);
+ const raw={name:'a.RW2',driveId:'r'};const b=sample();new DataView(b).setUint16(2,0x55,true);header=new Blob([b]);
+ assert.equal((await api.forPhoto(raw,{remote:true})).iso,400);
+});

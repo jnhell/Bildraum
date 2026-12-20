@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const core=window.BildraumPhotoMetadata,panel=$('photoProPanel'),marker=$('proFocusMarker'),camera=$('proCameraMarker'),hist=$('proHistogram'),toggle=$('proFocusToggle');
- let open=false,session=0,controller=null,photo=null,meta={},bins=null,focusVisible=false,rgb=true,computed=null,computing=false,visual=null;
+ let open=false,session=0,controller=null,photo=null,meta={},bins=null,focusVisible=false,rgb=true,computed=null,computing=false,visual=null,metadataLoading=false;
  const valid=(run,p)=>open&&run===session&&active&&photos[index]===p;
  const fmt=n=>Number(n).toLocaleString('de-DE',{maximumFractionDigits:2});
  const val=(id,text)=>{$(id).textContent=text||'—'};
@@ -42,6 +42,7 @@
  function paint(){
   val('proAperture',meta.aperture?'ƒ/'+fmt(meta.aperture):'');
   val('proExposure',exposure(meta.exposure));val('proISO',meta.iso?fmt(meta.iso):'');val('proFocal',meta.focal?fmt(meta.focal)+' mm':'');
+  const missing=!['aperture','exposure','iso','focal'].some(k=>Number.isFinite(meta[k])&&meta[k]>0),state=$('proMetadataState');state.hidden=!missing;state.textContent=metadataLoading?'Aufnahmedaten werden gelesen …':'Keine Aufnahmedaten verfügbar';
   const wb=[meta.whiteBalance,meta.temperature?fmt(meta.temperature)+' K':null].filter(Boolean).join(' · ');
   val('proWB',wb);
   const {manual,cam,suggestion}=focusData();
@@ -60,7 +61,7 @@
  }
  function imageReady(p,img){
   if(!open||photo!==p||!active||photos[index]!==p||!img?.naturalWidth)return;
-  visual=img;
+  visual=img;meta={...meta,...core.cached(p)};
   try{
    const c=document.createElement('canvas'),s=Math.min(1,256/Math.max(img.naturalWidth,img.naturalHeight));
    c.width=Math.max(1,Math.round(img.naturalWidth*s));c.height=Math.max(1,Math.round(img.naturalHeight*s));
@@ -76,7 +77,7 @@
  function update(){
   if(!open||!active)return;
   const p=photos[index];if(!p)return;
-  const run=++session;controller?.abort();controller=new AbortController();photo=p;meta=core.cached(p)||{};bins=null;computed=null;computing=false;visual=null;
+  const run=++session;controller?.abort();controller=new AbortController();photo=p;meta=core.cached(p)||{};metadataLoading=true;bins=null;computed=null;computing=false;visual=null;
   $('proPosition').textContent=(index+1)+' / '+photos.length;
   $('proHistogramState').hidden=false;$('proHistogramState').textContent='Histogramm wird geladen …';drawHistogram();paint();
   const preview=$('basePreview');
@@ -84,9 +85,9 @@
   else if(!preview.hidden&&preview.complete&&preview.naturalWidth)imageReady(p,preview);
   const signal=controller.signal;
   void core.forPhoto(p,{remote:true,signal}).then(data=>{
-   if(!valid(run,p))return;meta=data;paint();
+   if(!valid(run,p))return;metadataLoading=false;meta=data;paint();
    if(meta.cameraPoint)window.BildraumFocus?.refresh();
-  }).catch(()=>{});
+  }).catch(()=>{if(valid(run,p)){metadataLoading=false;paint()}});
  }
  function hide(){
   if(!open)return;open=false;++session;controller?.abort();controller=null;photo=null;meta={};visual=null;focusVisible=false;
