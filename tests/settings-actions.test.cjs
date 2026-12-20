@@ -68,3 +68,11 @@ test('refresh is accessible only in settings and landing hero has explicit home 
  assert.match(html,/albumVisit\.heroSeed=makeRandomSeed\(\)/);
  assert.match(html,/albumHome'\)\.onclick=\(\)=>goHome\(\)/);
 });
+test('Bildfokus is an independent App settings route, not a control in the advanced route wrapper',()=>{
+ const settings=html.slice(html.indexOf('id="settingsScroll"'),html.indexOf('id="advancedSettings"'));
+ const app=settings.slice(settings.indexOf('<p class="settings-section-label">App</p>'));
+ // The route must be a sibling of the other App settings, never unscoped content.
+ assert.match(app, /<\/details><details class="settings-group" id="focusSettings"><summary>[\s\S]*?<span>Bildfokus<\/span>[\s\S]*?<div class="settings-content"><label[^>]*for="focusMode"[^>]*>[\s\S]*?<select id="focusMode">[\s\S]*?<\/select>[\s\S]*?<\/div><\/details><details class="settings-group"><summary id="slideHeading">/);
+ assert.equal((html.match(/id="focusMode"/g)||[]).length,1);
+ assert.doesNotMatch(html,/<div class="settings-content advanced-content">\s*<div class="tag-filter-mode">/);
+});
