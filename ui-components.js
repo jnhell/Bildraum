@@ -104,7 +104,7 @@ function closeOnBackdrop(modal){
 
 // Shared action icons: one shape and one size per semantic action.
 const UI_ACTION_ICONS=Object.freeze({
- aperture:'<circle cx="12" cy="12" r="9"/><path d="m14.3 3.3 5.2 9M20.7 14.3h-10.4M14.4 20.7l-5.2-9M9.7 20.7l-5.2-9M3.3 9.7h10.4M9.6 3.3l5.2 9"/>',
+ aperture:'<circle cx="12" cy="12" r="10"/><path d="m14.31 8 5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16 3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94"/>',
  focus:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="4"/>',
  shuffle:'<path d="M3 6h3c4.5 0 7.5 12 12 12h3m-4-4 4 4-4 4M3 18h3c1.7 0 3.2-1.7 4.5-4m3-4c1.3-2.3 2.8-4 4.5-4h3m-4-4 4 4-4 4"/>',
  undo:'<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-2"/>'

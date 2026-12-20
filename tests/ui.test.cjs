@@ -97,8 +97,15 @@ test('pre-styled action buttons receive their SVG even when the icon class is al
  assert.match(focus.innerHTML,/<svg[^>]*>.*<path/);
  const first=aperture.innerHTML;ctx.initUIActionIcons();assert.equal(aperture.innerHTML,first);
 });
-test('inset Pro viewer has a full viewport opaque backing without clipping ambient light',()=>{
+test('Pro and Einordnen share the same opaque workspace, photo surface, radius and padding',()=>{
  const css=read('bildraum.css');
- assert.match(css,/body\.pro-mode #viewer\.active::before\{[^}]*position:fixed;inset:0;background:#000;z-index:-1;pointer-events:none/);
- assert.match(css,/body\.pro-mode #viewer\.active\{[^}]*overflow:visible;isolation:isolate/);
+ assert.match(css,/body:is\(\.tag-mode,\.pro-mode\)::before\{[^}]*position:fixed;inset:0;z-index:99;background:var\(--tag-work-surface\)/);
+ assert.match(css,/body:is\(\.tag-mode,\.pro-mode\) #viewer\.active\{[^}]*--tag-photo-padding:12px;[^}]*border-radius:var\(--radius-button\);background:var\(--work-photo-surface\);overflow:hidden/);
+ assert.match(css,/body:is\(\.tag-mode,\.pro-mode\) \.image-layer\{background:var\(--work-photo-surface\)/);
+ assert.match(html,/const padding=tagMode\|\|window\.BildraumPro\?\.isOpen\(\)\?/);
+});
+test('aperture is a symmetric six-blade contour inside its circular outline',()=>{
+ const {ctx}=fixture(),button=element();ctx.applyUIIcon(button,'aperture');
+ assert.match(button.innerHTML,/<circle cx="12" cy="12" r="10"\/>/);
+ assert.match(button.innerHTML,/d="m14\.31 8 5\.74 9\.94M9\.69 8h11\.48M7\.38 12l5\.74-9\.94M9\.69 16 3\.95 6\.06M14\.31 16H2\.83M16\.62 12l-5\.74 9\.94"/);
 });

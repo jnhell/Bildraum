@@ -445,10 +445,12 @@ body:not(.viewing) #saveFeedback{top:calc(var(--grid-tools-height) + 8px)}
 #tagModeAction{display:flex;align-items:center;text-align:left;gap:12px;width:100%;padding:12px 14px;min-height:60px;border-radius:var(--radius-card);background:#ffffff12;border:1px solid #ffffff12;color:#eee}
 #tagModeAction>span{flex:1;font-size:15px;font-weight:600}#tagModeAction small{display:block;color:#bbb;font-size:11px;font-weight:400;margin-top:3px}
 #tagModeAction svg,#tagWorkPanel svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
-body.tag-mode{--tag-work-surface:#171719}
-body.tag-mode::before{content:'';position:fixed;inset:0;z-index:99;background:var(--tag-work-surface)}
-body.tag-mode #viewer.active{--tag-photo-padding:12px;inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(var(--header-height,56px) + var(--tag-work-height,130px) + 8px) max(8px,env(safe-area-inset-left));height:auto;min-height:0;border-radius:var(--radius-button);background:#1d1d1d}
-body.tag-mode .image-layer{background:#1d1d1d}
+/* Shared photo workspace: Einordnen and Profimodus. */
+body:is(.tag-mode,.pro-mode){--tag-work-surface:#171719;--work-photo-surface:#1d1d1d}
+body:is(.tag-mode,.pro-mode)::before{content:'';position:fixed;inset:0;z-index:99;background:var(--tag-work-surface)}
+body:is(.tag-mode,.pro-mode) #viewer.active{--tag-photo-padding:12px;height:auto;min-height:0;border-radius:var(--radius-button);background:var(--work-photo-surface);overflow:hidden}
+body.tag-mode #viewer.active{inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(var(--header-height,56px) + var(--tag-work-height,130px) + 8px) max(8px,env(safe-area-inset-left))}
+body:is(.tag-mode,.pro-mode) .image-layer{background:var(--work-photo-surface)}
 body.tag-mode.viewing header#navigation{background:var(--backdrop);backdrop-filter:none;-webkit-backdrop-filter:none}
 body.tag-mode #viewer.active #ratingPanel,body.tag-mode #viewer.active #ratingPanel[hidden]{display:none!important}
 #tagWorkPanel{position:fixed;z-index:109;left:0;right:0;bottom:var(--header-height,56px);max-height:max(76px,calc(100dvh - var(--header-height,56px) - max(112px,30dvh)));display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:4px max(12px,env(safe-area-inset-left),env(safe-area-inset-right)) 8px;background:var(--tag-work-surface);color:#eee;touch-action:pan-y}
@@ -1163,12 +1165,10 @@ button.game-undo svg{width:19px;height:19px}
 #tagReviewUndo{padding:0}
 
 /* 8.4 — detail photography workspace, picture kept intact. */
-body.pro-mode #viewer.active{inset:max(8px,env(safe-area-inset-top)) 8px calc(var(--pro-panel-height,290px) + 8px) 8px;height:auto;min-height:0;background:#000;overflow:visible;isolation:isolate}
-/* The inset photo area must never reveal the album behind it. Keep Ambilight uncut. */
-body.pro-mode #viewer.active::before{content:"";position:fixed;inset:0;background:#000;z-index:-1;pointer-events:none}
+body.pro-mode #viewer.active{inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(var(--pro-panel-height,290px) + 8px) max(8px,env(safe-area-inset-left))}
 body.pro-mode #viewer.active #ratingPanel,body.pro-mode #navigation{visibility:hidden!important;pointer-events:none!important}
 body.pro-mode #viewer.active #ratingPanel{display:none!important}
-#photoProPanel{position:fixed;z-index:110;inset:auto 0 0;background:#171719;color:#eee;max-height:58dvh;overflow-y:auto;overscroll-behavior:contain;padding:7px max(16px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-right));display:grid;gap:8px;scrollbar-width:thin}
+#photoProPanel{position:fixed;z-index:110;inset:auto 0 0;background:var(--tag-work-surface,#171719);color:#eee;max-height:58dvh;overflow-y:auto;overscroll-behavior:contain;padding:7px max(16px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-right));display:grid;gap:8px;scrollbar-width:thin}
 .pro-head,.pro-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:29px;font-size:13px}
 .pro-head{font-variant-numeric:tabular-nums;color:#aaa}.pro-head button{min-height:36px;padding:0 10px;color:#eee}
 .pro-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center;padding:4px 0}
