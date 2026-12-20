@@ -1198,3 +1198,11 @@ body.pro-mode #viewer.active #ratingPanel{display:none!important}
 .pro-metadata-state{margin:0;text-align:center;color:#aaa;font-size:11px}
 
 .xmp-content .subtle{margin:0;line-height:1.45}.xmp-content .xmp-download{display:grid;place-items:center;min-height:44px;text-decoration:none;color:var(--ui-ink);background:var(--ui-control);border-radius:var(--radius-button)}
+
+/* 8.6.1 — folder reveal follows the natural, bottom-aligned home layout. */
+.library-group{--folder-motion:340ms cubic-bezier(.22,.75,.24,1)}
+.library-reveal{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows var(--folder-motion),opacity 220ms ease,visibility 0s 340ms}
+.library-reveal[data-open="true"]{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows var(--folder-motion),opacity 240ms ease,visibility 0s}
+.library-reveal>.library-children{min-height:0;overflow:hidden}
+.library-group-toggle svg:first-child{transition:transform var(--folder-motion)}
+@media(prefers-reduced-motion:reduce){.library-reveal,.library-group-toggle svg:first-child{transition:none!important}}
