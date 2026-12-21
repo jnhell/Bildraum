@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
- const ZOOM=1.24;
+ const ZOOM=1.16;
  const angleDelta=(angle,origin)=>((angle-origin+540)%360)-180;
  function tilt(beta,gamma,origin,screenAngle=0){
   if(![beta,gamma,origin?.beta,origin?.gamma].every(Number.isFinite))return null;
@@ -12,6 +12,11 @@
   if(![w,h,iw,ih].every(n=>Number.isFinite(n)&&n>0))return null;
   const scale=Math.max(w/iw,h/ih)*zoom,width=iw*scale,height=ih*scale;
   return {width,height,x:(width-w)*.5*clamp(x,-1,1),y:(height-h)*.5*clamp(y,-1,1)};
+ }
+ // A recessed photo window: the raised rim casts a shadow opposite the apparent motion.
+ function rimShadow(w,x=0,y=0){
+  const depth=clamp(w*.018,4,10);
+  return {x:depth*clamp(x,-1,1),y:depth*clamp(y,-1,1)};
  }
  // Pick only bright local peaks, not broad bright areas. Downsampled pixels stay on-device.
  function findHighlights(rgba,w,h,max=10){
@@ -51,10 +56,10 @@
   return alignment*clamp(motion,0,1);
  }
  const eligible=(stars,enabled,normal)=>stars===5&&enabled!==false&&normal===true;
- if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta,findHighlights,sparkleStrength,ZOOM};return;}
+ if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta,findHighlights,sparkleStrength,rimShadow,ZOOM};return;}
  const trigger=$('holoTrigger'),dialog=$('holoDialog'),stage=$('holoStage'),card=$('holoCard'),image=$('holoImage'),photoWindow=$('holoPhotoWindow'),plane=$('holoImagePlane'),glints=$('holoHighlights'),permission=$('holoPermission'),hint=$('holoHint'),setting=$('holoEnabled');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)'),seen=new Set();
- let current=null,currentAlbum=null,src='',opened=false,baseline=null,frame=0,target={x:0,y:0},pos={x:0,y:0},pointer=null,manualUntil=0,permissionGranted=false,sensorSeen=false,travel=null,peaks=[],motion=0,highlightJob=0;
+ let current=null,currentAlbum=null,src='',opened=false,baseline=null,frame=0,target={x:0,y:0},pos={x:0,y:0},pointer=null,manualUntil=0,permissionGranted=false,sensorSeen=false,travel=null,peaks=[],motion=0,highlightJob=0,rimWidth=0;
  function enabled(){return !!currentFolderId&&library.albums[currentFolderId]?.holoEnabled!==false;}
  function normal(){return !!(active&&!atHome&&!tagMode&&!detailReview&&!slidePlaying&&!window.BildraumPro?.isOpen()&&$('filterPanel').hidden);}
  function photoEligible(){return eligible(ratingOf(photos[index]),enabled(),normal());}
@@ -89,6 +94,9 @@
  function positionCrop(){
   if(!travel)return;
   plane.style.transform='translate3d(calc(-50% + '+(travel.x*pos.x).toFixed(2)+'px),calc(-50% + '+(travel.y*pos.y).toFixed(2)+'px),0)';
+  const rim=rimShadow(rimWidth,pos.x,pos.y);
+  photoWindow.style.setProperty('--rim-shadow-x',rim.x.toFixed(2)+'px');
+  photoWindow.style.setProperty('--rim-shadow-y',rim.y.toFixed(2)+'px');
  }
  function scanHighlights(){
   if(!opened||!image.naturalWidth||!image.naturalHeight)return;
@@ -164,7 +172,8 @@
   const width=Math.max(1,Math.min(stage.clientWidth-48,720,Math.max(1,stage.clientHeight-85)*ratio+22));
   card.style.width=width+'px';
   photoWindow.style.aspectRatio=String(ratio);
-  const fit=crop(photoWindow.clientWidth,photoWindow.clientHeight,image.naturalWidth||ratio,image.naturalHeight||1,1,1);
+  rimWidth=photoWindow.clientWidth;
+  const fit=crop(rimWidth,photoWindow.clientHeight,image.naturalWidth||ratio,image.naturalHeight||1,1,1);
   if(fit){travel=fit;plane.style.width=fit.width+'px';plane.style.height=fit.height+'px';}
   positionCrop();
  }

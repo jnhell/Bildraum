@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {eligible,tilt,crop,angleDelta,findHighlights,sparkleStrength,ZOOM}=require('../holo-card.js');
+const {eligible,tilt,crop,angleDelta,findHighlights,sparkleStrength,rimShadow,ZOOM}=require('../holo-card.js');
 test('only five-star photographs in normal detail qualify; album opt-out wins',()=>{
  for(const stars of [0,1,2,3,4,6,undefined])assert.equal(eligible(stars,true,true),false);
  assert.equal(eligible(5,true,true),true);
@@ -82,4 +82,23 @@ test('isolated bright highlights shimmer only near matching angles while moving'
  assert.equal(sparkleStrength(.33,0,0,1),1);
  assert.equal(sparkleStrength(-1,0,0,1),0);
  assert.ok(sparkleStrength(.4,0,0,.7)>0);
+});
+
+test('card travel is reduced by a third while still reaching all the photo edges',()=>{
+ const old=crop(360,480,750,1000,1,1,1.24);
+ const now=crop(360,480,750,1000,1,1);
+ assert.ok(Math.abs(now.x/old.x-2/3)<.001);
+ assert.ok(Math.abs(now.y/old.y-2/3)<.001);
+ assert.ok(Math.abs(now.width/360-1.16)<.001);
+ assert.ok(Math.abs(now.x-(now.width-360)/2)<.001);
+});
+test('recess shadow follows both tilt axes, is centered at rest and bounded on large cards',()=>{
+ assert.deepEqual(rimShadow(360,0,0),{x:0,y:0});
+ assert.deepEqual(rimShadow(2000,4,-4),{x:10,y:-10});
+ const left=rimShadow(360,-.5,.3),right=rimShadow(360,.5,-.3);
+ assert.equal(left.x,-right.x);
+ assert.equal(left.y,-right.y);
+ const css=fs.readFileSync('holo-card.css','utf8');
+ assert.match(css,/\.holo-photo::after\{[^}]*box-shadow:inset/);
+ assert.match(css,/var\(--rim-shadow-x,0px\) var\(--rim-shadow-y,0px\)/);
 });
