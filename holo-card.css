@@ -18,7 +18,7 @@
 #holoStage{position:relative;flex:1;min-height:0;min-width:0;display:grid;place-items:center;perspective:1050px;touch-action:none;user-select:none;isolation:isolate;overflow:hidden;outline-offset:-4px;--foil-angle:135deg;--shine-x:50%;--shine-y:50%;--tilt-x:0deg;--tilt-y:0deg;background:radial-gradient(ellipse at center,#282b34 0%,#111319 47%,#08090c 77%)}
 .holo-entrance{transform-style:preserve-3d;transition:opacity .3s ease,scale .4s cubic-bezier(.2,.8,.2,1);z-index:1}
 #holoDialog[open] .holo-entrance{animation:holo-reveal .72s cubic-bezier(.16,.76,.25,1) both}
-@keyframes holo-reveal{from{transform:rotateY(-92deg) scale(.8);opacity:0}40%{opacity:1}to{transform:rotateY(0) scale(1);opacity:1}}
+@keyframes holo-reveal{from{transform:rotateY(-92deg) scale(.8)}to{transform:rotateY(0) scale(1)}}
 #holoCard{position:relative;transform:rotateX(var(--tilt-x)) rotateY(var(--tilt-y));transform-style:preserve-3d;min-width:0;padding:10px 10px 6px;border-radius:15px;overflow:hidden;background:radial-gradient(ellipse at var(--shine-x) var(--shine-y),#fff 0%,#fff5 18%,transparent 53%),linear-gradient(var(--foil-angle),#666d78 0%,#f7f9ff 13%,#9fa9b9 24%,#e0c8ff 33%,#bee9ec 42%,#eeeef1 49%,#88939e 58%,#e8eaff 68%,#ffdec6 77%,#b1bbc8 87%,#f3f5fa 100%);box-shadow:0 0 0 1px #e9f4ff90,inset 0 0 0 2px #fff5,inset 0 0 0 4px #40475035,0 20px 58px #000a,0 0 50px #c7d9ff14}
 #holoCard::before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(117deg,#fff3 0px,transparent 1px,transparent 4px,#66708022 5px,transparent 6px);mix-blend-mode:overlay}
 #holoCard::after{content:'';position:absolute;inset:2px;pointer-events:none;border:1px solid #ffffff8c;border-radius:13px}

@@ -41,3 +41,9 @@ test('sparkle is above the fixed photo viewer and below the app navigation',()=>
  const nav=Number(app.match(/header#navigation\{[^}]*z-index:(\d+)/)[1]);
  assert.ok(sparkle>viewer&&sparkle<nav);
 });
+test('reveal animation does not override immersive opacity',()=>{
+ const css=fs.readFileSync('holo-card.css','utf8');
+ const reveal=css.match(/@keyframes holo-reveal\{[^\n]+/)[0];
+ assert.ok(!reveal.includes('opacity:'));
+ assert.match(css,/#holoDialog\.is-immersed \.holo-entrance\{opacity:0/);
+});
