@@ -1212,3 +1212,8 @@ body.pro-mode #viewer.active #ratingPanel{display:none!important}
 #albumTagGamePreview{gap:10px}
 @media(min-width:700px){#albumTagGameTeaser{padding:clamp(10px,1.6vw,18px)}#albumTagGamePreview{gap:clamp(10px,1.2vw,16px)}}
 #xmpSettings .field-label{font-size:var(--type-body);font-weight:600;margin-top:8px}
+
+/* Further moments at the end of a moment grid — same cards as the album overview. */
+.timeline-grid-teasers{--timeline-teaser-ratio:1.55;align-items:stretch;margin-top:24px;padding-inline:0;scroll-padding-inline:0;scroll-snap-align:start;min-width:0}
+.timeline-grid-teasers::after{content:'';flex:0 0 max(0px,calc(100% - min(82%,380px) - 12px))}
+#grid.focus-mode .timeline-grid-teasers{scroll-snap-align:center}
