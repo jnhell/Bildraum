@@ -34,3 +34,10 @@ test('holo assets are pre-cached, markup is accessible, album preference is pers
  assert.match(html,/holoEnabled:a\.holoEnabled!==false/);
  assert.match(html,/id="holoDialog" aria-labelledby="holoTitle"/);
 });
+test('sparkle is above the fixed photo viewer and below the app navigation',()=>{
+ const css=fs.readFileSync('holo-card.css','utf8'),app=fs.readFileSync('bildraum.css','utf8');
+ const sparkle=Number(css.match(/#holoTrigger\{[^}]*z-index:(\d+)/)[1]);
+ const viewer=Number(app.match(/\.viewer\{[^}]*z-index:(\d+)/)[1]);
+ const nav=Number(app.match(/header#navigation\{[^}]*z-index:(\d+)/)[1]);
+ assert.ok(sparkle>viewer&&sparkle<nav);
+});

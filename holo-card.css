@@ -1,5 +1,5 @@
 /* A reverse-foil collectible: keep the original photograph unprocessed. */
-#holoTrigger{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(var(--header-height,56px) + 70px + env(safe-area-inset-bottom));display:grid;place-items:center;width:46px;height:46px;min-height:44px;padding:0;z-index:12;border:1px solid #ffffff36;border-radius:50%;background:#15181db3;color:#e3e7ed;box-shadow:0 3px 20px #0006;backdrop-filter:blur(8px)}
+#holoTrigger{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(var(--header-height,56px) + 70px + env(safe-area-inset-bottom));display:grid;place-items:center;width:46px;height:46px;min-height:44px;padding:0;z-index:108;border:1px solid #ffffff36;border-radius:50%;background:#15181db3;color:#e3e7ed;box-shadow:0 3px 20px #0006;backdrop-filter:blur(8px)}
 #holoTrigger svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
 #holoTrigger.holo-glint{animation:holo-glint .95s ease-out both}
 @keyframes holo-glint{0%,100%{box-shadow:0 3px 20px #0006}35%{color:#fff;border-color:#e6eeffb0;box-shadow:0 0 0 5px #c2dcff28,0 0 26px #e5dcff80}65%{box-shadow:0 0 13px #dce5ff55}}
