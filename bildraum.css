@@ -1224,3 +1224,24 @@ body.pro-mode #viewer.active #ratingPanel{display:none!important}
 .moment-grid-teaser-heading>h2{font-size:var(--type-title);line-height:1.15;font-weight:600;margin:0}
 .moment-grid-overview{flex:none;display:inline-flex;align-items:center;gap:5px;padding:0;min-height:44px;white-space:nowrap}
 .moment-grid-overview svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
+
+/* Settings: full-height overlay, with a compact right-hand panel on larger screens. */
+#settingsBackdrop{
+ position:fixed;inset:0;z-index:119;background:#0007;opacity:0;visibility:hidden;pointer-events:none;
+ transition:opacity var(--motion-navigation) var(--motion-ease),visibility 0s linear var(--motion-navigation);
+}
+body.settings-open #settingsBackdrop{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+#filterPanel{
+ inset:0 0 0 auto;margin:0;width:100%;max-width:none;overflow:hidden;
+ padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+ padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);
+}
+#filterPanel[hidden].settings-closing{display:flex!important;pointer-events:none}
+#filterPanel .settings-heading{max-width:none;flex:none}
+#filterPanel .settings-page-frame{position:relative;display:flex;flex:1 1 auto;min-height:0;overflow:hidden}
+#filterPanel .settings-scroll{max-width:none;flex:1 1 100%;min-width:0}
+#filterPanel .settings-page-snapshot{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;scrollbar-width:none;background:var(--chrome-panel)}
+@media(min-width:768px){
+ #filterPanel{width:min(420px,100%);padding-left:0;border-left:1px solid var(--chrome-divider);box-shadow:-12px 0 36px #0005}
+}
+@media(prefers-reduced-motion:reduce){#settingsBackdrop{transition:none}}

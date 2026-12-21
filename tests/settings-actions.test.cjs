@@ -77,3 +77,45 @@ test('Bildfokus is an independent App settings route, not a control in the advan
  assert.equal((html.match(/id="focusMode"/g)||[]).length,1);
  assert.doesNotMatch(html,/<div class="settings-content advanced-content">\s*<div class="tag-filter-mode">/);
 });
+test('settings panel and inner pages move in the correct direction and reduce motion on request',async()=>{
+ const motions=[];
+ let reduced=false;
+ function visual(){
+  const attrs=new Set();
+  return {hidden:false,inert:false,scrollTop:0,classList:{add:key=>attrs.add(key),remove:key=>attrs.delete(key),contains:key=>attrs.has(key)},
+   animate(frames,options){let resolve;const motion={frames,options,finished:new Promise(r=>resolve=r),cancel(){this.cancelled=true},finish(){resolve()}};motions.push(motion);return motion;},
+   removeAttribute(){},setAttribute(){},querySelectorAll:()=>[],remove(){this.removed=true}};
+ }
+ const panel=visual(),scroll=visual(),snapshot=visual();
+ scroll.cloneNode=()=>snapshot;scroll.parentElement={append(){}};
+ const ctx=vm.createContext({$:id=>({settingsScroll:scroll,filterPanel:panel}[id]),document:{documentElement:{}},
+  getComputedStyle:()=>({getPropertyValue:()=>'',transform:'none'}),matchMedia:()=>({matches:reduced})});
+ const start=html.indexOf('const settingsScroll='),end=html.indexOf('function settingsPage(');
+ vm.runInContext(html.slice(start,end),ctx);
+ const run=cmd=>vm.runInContext(cmd,ctx);
+ run('prepareSettingsRouteMotion(false)()');
+ assert.equal(motions[0].frames[1].transform,'translateX(-100%)');
+ assert.equal(motions[1].frames[0].transform,'translateX(100%)');
+ assert.equal(snapshot.inert,true);
+ run('prepareSettingsRouteMotion(true)()');
+ assert.equal(motions[2].frames[1].transform,'translateX(100%)');
+ assert.equal(motions[3].frames[0].transform,'translateX(-100%)');
+ motions[3].finish();await Promise.resolve();assert.equal(snapshot.removed,true);
+ panel.hidden=true;run('setSettingsPanelVisibility(true)');
+ assert.equal(panel.hidden,false);assert.equal(panel.inert,false);
+ assert.equal(motions[4].frames[0].transform,'translateX(100%)');
+ motions[4].finish();await Promise.resolve();
+ run('setSettingsPanelVisibility(false)');
+ assert.equal(panel.hidden,true);assert.equal(panel.inert,true);
+ assert.equal(panel.classList.contains('settings-closing'),true);
+ assert.equal(motions[5].frames[1].transform,'translateX(100%)');
+ motions[5].finish();await Promise.resolve();assert.equal(panel.classList.contains('settings-closing'),false);
+ reduced=true;run('setSettingsPanelVisibility(true)');run('prepareSettingsRouteMotion(false)');assert.equal(motions.length,6);
+});
+test('settings panel covers phone, stays narrow and right-aligned on tablet/desktop',()=>{
+ assert.match(html,/<div id="settingsBackdrop" aria-hidden="true"><\/div><section id="filterPanel" role="dialog"/);
+ assert.match(html,/<div class="settings-page-frame"><div class="settings-scroll" id="settingsScroll">/);
+ assert.match(css,/#filterPanel\{\s*inset:0 0 0 auto;margin:0;width:100%/);
+ assert.match(css,/@media\(min-width:768px\)\{\s*#filterPanel\{width:min\(420px,100%\)/);
+ assert.match(css,/#filterPanel\[hidden\]\.settings-closing\{display:flex!important;pointer-events:none\}/);
+});
