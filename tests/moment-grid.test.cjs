@@ -1,10 +1,12 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
-test('moment-grid suggestions omit current and empty moments and prefer following moments',()=>{
+test('moment-grid suggestions omit current and empty moments and never wrap to earlier moments',()=>{
  const s=fs.readFileSync('album-timeline.js','utf8'),ctx=vm.createContext({teaserLimit:3});
  vm.runInContext(s.slice(s.indexOf('function gridRecommendations('),s.indexOf('function gridMomentRange(')),ctx);
  const moments=['a','b','c','d','e'].map(id=>({id,photos:id==='c'?[]:[{}]}));
- assert.deepEqual(Array.from(ctx.gridRecommendations(moments,'b'),e=>e.id),['d','e','a']);
- assert.deepEqual(Array.from(ctx.gridRecommendations(moments,'e'),e=>e.id),['d','b','a']);assert.equal(ctx.gridRecommendations(moments,'missing').length,0);
+ assert.deepEqual(Array.from(ctx.gridRecommendations(moments,'b'),e=>e.id),['d','e']);
+ assert.deepEqual(Array.from(ctx.gridRecommendations(moments,'e'),e=>e.id),[]);assert.equal(ctx.gridRecommendations(moments,'missing').length,0);
+ const timed=[{id:'early',start:'2026-01-01T10:00:00',end:'2026-01-01T11:00:00',photos:[{}]},{id:'same-day',start:'2026-01-01T18:00:00',end:'2026-01-01T19:00:00',photos:[{}]},{id:'tomorrow',start:'2026-01-02T09:00:00',end:'2026-01-02T10:00:00',photos:[{}]}];
+ assert.deepEqual(Array.from(ctx.gridRecommendations(timed,'early',{start:'2026-01-01T00:00:00',end:'2026-01-01T23:59:59'}),e=>e.id),['tomorrow']);
  const layout=fs.readFileSync('grid-layout.js','utf8');assert.match(layout,/grid\.append\(groups\);BildraumTimeline\.renderGridTeasers\(\)/);
 });
 test('time-filter aliases resolve to an exact or overlapping timeline moment',()=>{

@@ -294,11 +294,13 @@ const BildraumTimeline=(()=>{
   if(focused)(cards.find(card=>card.dataset.timelineTeaser===focused)||$('albumTimelineOpen')).focus({preventScroll:true});
  }
  // The moment grid is a distinct destination from the chronological timeline.
- function gridRecommendations(moments,id){
+ function gridRecommendations(moments,id,range=null){
   const current=moments.findIndex(event=>event.id===id);
-  if(current<0)return [];
-  return moments.slice(current+1).concat(moments.slice(0,current).reverse())
-   .filter(event=>event.id!==id&&event.photos.length).slice(0,teaserLimit);
+  const exact=current>=0&&(!range||(moments[current].start===range.start&&moments[current].end===range.end));
+  // Events already arrive in chronological order. Never wrap to an older event.
+  // For a broader date filter, continue only after the end of the selected period.
+  const next=exact?moments.slice(current+1):range?moments.filter(event=>event.start>range.end):[];
+  return next.filter(event=>event.id!==id&&event.photos.length).slice(0,teaserLimit);
  }
  function gridMomentRange(event){return {id:event.id,title:eventTitle(event)||clockLabel(event),start:event.start,end:event.end};}
  function momentForRange(moments,range){
@@ -317,11 +319,11 @@ const BildraumTimeline=(()=>{
   const settings=library.albums[currentFolderId];
   const moments=events(allPhotos,normalizeTimeCollections(settings?.timeCollections),settings?.timeNotes||[],settings?.deletedTimeEvents||[]);
   const current=momentForRange(moments,gridTimeRange);
-  const others=current?gridRecommendations(moments,current.id):moments.filter(event=>event.photos.length).slice(0,teaserLimit);
+  const others=gridRecommendations(moments,current?.id,gridTimeRange);
   const section=makeElement('section','moment-grid-teasers');
   section.setAttribute('aria-labelledby','momentGridTeaserTitle');
   const heading=makeElement('div','moment-grid-teaser-heading');
-  const title=makeElement('h2','album-section-title',others.length?'Weitere Momente':'Momente');title.id='momentGridTeaserTitle';
+  const title=makeElement('h2','album-section-title',others.length?'Nächste Momente':'Momente');title.id='momentGridTeaserTitle';
   const overview=button('Zum Zeitstrahl','album-section-link moment-grid-overview',()=>openTimelineFromGrid(current?.id||''));
   overview.append(icon('arrow'));heading.append(title,overview);section.append(heading);
   if(others.length){
