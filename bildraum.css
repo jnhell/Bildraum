@@ -1212,3 +1212,9 @@ body.pro-mode #viewer.active #ratingPanel{display:none!important}
 #albumTagGamePreview{gap:10px}
 @media(min-width:700px){#albumTagGameTeaser{padding:clamp(10px,1.6vw,18px)}#albumTagGamePreview{gap:clamp(10px,1.2vw,16px)}}
 #xmpSettings .field-label{font-size:var(--type-body);font-weight:600;margin-top:8px}
+
+/* 8.6.3 — related moment cards follow the masonry grid, not the timeline. */
+.moment-grid-teasers{margin:36px 0 0;padding-top:20px;border-top:1px solid var(--chrome-divider)}
+.moment-grid-teasers>h2{font-size:var(--type-title);line-height:1.15;font-weight:600;margin:0 0 16px;padding-inline:var(--album-inset,16px)}
+.moment-grid-teasers .album-rail{align-items:stretch}
+#grid.focus-mode .moment-grid-teasers{display:none}
