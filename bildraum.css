@@ -404,7 +404,7 @@ body:not(.viewing) #saveFeedback{top:calc(var(--grid-tools-height) + 8px)}
 #empty #entryActions #createAlbum{flex:1 1 0;width:auto;min-width:0}
 #empty #entryActions #createLibraryFolder{width:52px;height:52px;min-height:52px;min-width:0;padding:0;justify-content:center;flex:none;border:1px solid #ffffff25;background:#ffffff12;color:#eee;border-radius:var(--ui-pill)}
 #empty #entryActions #createLibraryFolder svg{width:22px;height:22px}
-#firstUseHint{flex:0 0 100%;min-width:0;width:100%;overflow-wrap:anywhere}
+#firstUseHint{min-width:0;width:100%;margin-top:8px;overflow-wrap:anywhere}
 #empty .library-dialog .library-dialog-head{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center}
 #empty .library-dialog .library-dialog-head h2{min-width:0;line-height:1.25}
 #empty .library-dialog .library-dialog-head button{display:grid;place-items:center;box-sizing:border-box;width:44px;max-width:44px;min-width:44px;height:44px;min-height:var(--touch-size);padding:0;margin:0;border:0;border-radius:var(--radius-button);background:transparent;font-size:24px;line-height:1}
