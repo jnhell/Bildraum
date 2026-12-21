@@ -116,6 +116,6 @@ test('settings panel covers phone, stays narrow and right-aligned on tablet/desk
  assert.match(html,/<div id="settingsBackdrop" aria-hidden="true"><\/div><section id="filterPanel" role="dialog"/);
  assert.match(html,/<div class="settings-page-frame"><div class="settings-scroll" id="settingsScroll">/);
  assert.match(css,/#filterPanel\{\s*inset:0 0 0 auto;margin:0;width:100%/);
- assert.match(css,/@media\(min-width:768px\)\{\s*#filterPanel\{width:min\(420px,100%\)/);
+ assert.match(css,/@media\(min-width:768px\)\{\s*#filterPanel\{width:min\(var\(--side-panel-width\),100%\)/);
  assert.match(css,/#filterPanel\[hidden\]\.settings-closing\{display:flex!important;pointer-events:none\}/);
 });

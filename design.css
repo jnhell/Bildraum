@@ -54,6 +54,7 @@
  --motion-sheet:200ms;
  --motion-standard:240ms;
  --motion-navigation:300ms;
+ --side-panel-width:420px;
  --motion-ease:cubic-bezier(.2,.7,.2,1);
  --menu-duration:480ms;
  --menu-motion:var(--menu-duration) cubic-bezier(.42,0,.58,1);

@@ -5,7 +5,7 @@ const html=require('node:fs').readFileSync('index.html','utf8');
 const between=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 test('manual tag mode returns to the view that opened it',()=>{
  const calls=[],button={focus:()=>calls.push('focus')},ctx=vm.createContext({
-  active:true,settling:false,currentFolderId:'album',tagMode:false,tagModeReturn:null,detailReview:null,
+  active:true,settling:false,currentFolderId:'album',photos:[{}],index:0,tagMode:false,tagModeReturn:null,detailReview:null,
   window:{BildraumStacks:{closeStrip(){}}},ratingPanel:{hidden:true},
   $:()=>button,setTagWork(on){ctx.tagMode=on;calls.push(on?'open':'close');if(!on)ctx.tagModeReturn=null;},
   setMenu:()=>calls.push('menu'),updateRatingPanel:()=>calls.push('rating'),returnFromDetail:origin=>calls.push(origin),finishDetailReview:()=>calls.push('round')
@@ -19,7 +19,7 @@ test('manual tag mode returns to the view that opened it',()=>{
  assert.deepEqual(calls,['open','focus','close','menu','rating','focus']);
  assert.equal(ctx.ratingPanel.hidden,false);
  ctx.detailReview={task:{group:'category'}};ctx.finishTagMode();assert.equal(calls.at(-1),'round');
- assert.ok(!html.includes('id="tagSub"'));assert.ok(html.includes('kind===\'tag\'){if(currentFolderId)startTagMode(\'detail\')'));
+ assert.ok(!html.includes('id="tagSub"'));assert.ok(!html.includes('id="starToggle"'));assert.match(html,/\$\('tagToggle'\)\.onclick=\(\)=>\{[\s\S]*?startTagMode\('detail'\)/);
 });
 test('category progress counts photos, not multiple tags and not other categories',()=>{
  const items=[{tags:['a','b']},{tags:['c']},{tags:[]},{tags:['b','c']}];

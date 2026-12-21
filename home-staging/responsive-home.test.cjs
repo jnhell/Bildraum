@@ -20,8 +20,8 @@ test('staging shares the original album markup and does not register a productio
  const original=fs.readFileSync('index.html','utf8'),stage=fs.readFileSync('staging-home-834.html','utf8'),css=fs.readFileSync('home-staging/responsive-home.css','utf8');
  const block=s=>s.slice(s.indexOf('function renderRecents(){'),s.indexOf("$('createAlbum').onclick="));
  assert.equal(block(stage),block(original));
- assert.match(css,/@media \(min-width:700px\)/);
- assert.match(css,/:has\(\.library-group-toggle\[aria-expanded="true"\]\)\{grid-column:1\/-1\}/);
+ assert.match(css,/@media\(min-width:768px\)/);
+ assert.match(css,/grid-template-columns:minmax\(0,1fr\) var\(--side-panel-width\)/);
  assert.doesNotMatch(stage,/<script src="\.\/pwa\.js"/);
  assert.doesNotMatch(stage,/<link rel="manifest"/);
  for(const [,script] of stage.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(script.trim())assert.doesNotThrow(()=>new vm.Script(script));

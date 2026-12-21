@@ -65,8 +65,8 @@
     choices.append(...bar.querySelectorAll('[data-grid-filter]:not([data-grid-filter="sort"])'));
     choices.hidden=false;
    }else{
-    const sort=bar.querySelector('[data-grid-filter="sort"]');
-    for(const b of [...choices.children])bar.insertBefore(b,sort);
+    const reset=bar.querySelector('.grid-filter-reset');
+    for(const b of [...choices.children])bar.insertBefore(b,reset);
     choices.hidden=true;
     bar.classList.remove('expanded');toggle.setAttribute('aria-expanded','false');
    }
@@ -287,6 +287,8 @@
   button(studio,'Film zusammenstellen',()=>{if(check.checked)try{localStorage.setItem('bildraum:filmIntro','off')}catch{}create()}).className='primary'
  }
  for(const bar of [$('gridFilterRail'),$('gridToolsRow')]){
+  const reset=bar.querySelector('.grid-filter-reset'),sort=bar.querySelector('[data-grid-filter="sort"]');
+  if(reset&&sort)bar.insertBefore(reset,sort);
   const toggle=button(bar,'',()=>{});toggle.innerHTML=icon('M3 6h18M6 12h12m-9 6h6');toggle.className='filmKey grid-filter-icon';
   toggle.setAttribute('aria-label',toggle.title='Filter');
   const launch=button(bar,'',enter);launch.className='filmKey filmStart';launch.innerHTML=filmIcon;
