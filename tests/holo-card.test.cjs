@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {eligible,tilt,crop,angleDelta,findHighlights,sparkleStrength,rimShadow,recessOffsets,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM}=require('../holo-card.js');
+const {eligible,tilt,crop,angleDelta,findHighlights,sparkleStrength,rimShadow,recessOffsets,detailRail,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM}=require('../holo-card.js');
 test('only five-star photographs in normal detail qualify; album opt-out wins',()=>{
  for(const stars of [0,1,2,3,4,6,undefined])assert.equal(eligible(stars,true,true),false);
  assert.equal(eligible(5,true,true),true);
@@ -134,4 +134,23 @@ test('photo parallax and rim shadow both reverse relative to the card tilt, with
  const neutral=recessOffsets(travel,360,0,0);
  for(const val of [...Object.values(neutral.image),...Object.values(neutral.shadow)])assert.ok(val===0);
  assert.match(fs.readFileSync('holo-card.js','utf8'),/recessOffsets\(travel,rimWidth,pos.x,pos.y\)/);
+});
+
+test('Holo action uses free top/right letterbox space and only reserves a rail for overlapping photos',()=>{
+ const size=44,top=8,right=8,edge=top+size+4;
+ assert.equal(detailRail(390,844,1.5),0); // landscape on phone: top space
+ assert.equal(detailRail(1366,1024,.75),0); // portrait on tablet: right space
+ assert.equal(detailRail(390,844,390/844),edge); // phone-shaped photo: needs rail
+ assert.equal(detailRail(1366,1024,1366/1024),edge);
+ assert.equal(detailRail(390,844,390/844,47,8),95); // notch/safe area
+ for(const [w,h] of [[320,740],[390,844],[768,1024],[1366,1024],[1920,1080]])for(const ratio of [.35,.5,.75,1,1.33,1.5,2,3]){
+  const inset=detailRail(w,h,ratio),height=Math.min(h-inset,w/ratio),width=height*ratio;
+  const photoTop=inset+(h-inset-height)/2,photoRight=(w+width)/2;
+  assert.ok(photoTop>=top+size||photoRight<=w-right-size,`${w}x${h} ${ratio}`);
+ }
+ const css=fs.readFileSync('holo-card.css','utf8'),js=fs.readFileSync('holo-card.js','utf8'),html=fs.readFileSync('index.html','utf8');
+ assert.match(css,/#holoTrigger\{[^}]*top:max\(8px,env\(safe-area-inset-top\)\)/);
+ assert.match(css,/padding-top:var\(--holo-top-inset,0px\)/);
+ assert.match(js,/target<0&&zoom<=1\.001&&!fillToggle\.checked/);
+ assert.match(html,/BildraumHolo\?\.detailInset\(p,w,availableHeight,r\)/);
 });

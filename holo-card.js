@@ -64,8 +64,15 @@
   const alignment=Math.max(0,1-Math.abs(angle-.33)/.28);
   return alignment*clamp(motion,0,1);
  }
+ // Reuse the natural letterbox above or alongside the photo; reserve a rail only on collision.
+ function detailRail(w,h,ratio,top=8,right=8,size=44){
+  if(!(w>0&&h>0&&ratio>0))return 0;
+  const height=Math.min(h,w/ratio),width=height*ratio;
+  const clearance=top+size+4;
+  return (h-height)/2>=clearance||(w-width)/2>=right+size+4?0:Math.min(clearance,Math.max(0,h-1));
+ }
  const eligible=(stars,enabled,normal)=>stars===5&&enabled!==false&&normal===true;
- if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta,findHighlights,sparkleStrength,rimShadow,recessOffsets,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM};return;}
+ if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta,findHighlights,sparkleStrength,rimShadow,recessOffsets,detailRail,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM};return;}
  const trigger=$('holoTrigger'),dialog=$('holoDialog'),stage=$('holoStage'),card=$('holoCard'),image=$('holoImage'),photoWindow=$('holoPhotoWindow'),plane=$('holoImagePlane'),glints=$('holoHighlights'),permission=$('holoPermission'),hint=$('holoHint'),setting=$('holoEnabled');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)'),seen=new Set(),detailSeen=new Set();
  const detailFlash=$('holoDetailFlash');let detailPending=null,detailFrame=0,detailTimer=0;
@@ -73,6 +80,11 @@
  function enabled(){return !!currentFolderId&&library.albums[currentFolderId]?.holoEnabled!==false;}
  function normal(){return !!(active&&!atHome&&!tagMode&&!detailReview&&!slidePlaying&&!window.BildraumPro?.isOpen()&&$('filterPanel').hidden);}
  function photoEligible(){return eligible(ratingOf(photos[index]),enabled(),normal());}
+ function detailInset(p,w,h,ratio){
+  if(!active||atHome||tagMode||detailReview||window.BildraumPro?.isOpen()||fillToggle.checked||!p||!enabled()||ratingOf(p)!==5)return 0;
+  const style=getComputedStyle(trigger);
+  return detailRail(w,h,ratio,parseFloat(style.top)||8,parseFloat(style.right)||8,parseFloat(style.width)||44);
+ }
  function visualSource(){
   if(large.classList.contains('is-sharp')&&large.naturalWidth&&large.getAttribute('src'))return large.getAttribute('src');
   const preview=$('basePreview');
@@ -82,7 +94,10 @@
   const album=atHome?null:currentFolderId;
   $('holoSettings').hidden=!album;
   setting.checked=!!album&&enabled();
-  const p=photos[index],allowed=!!p&&photoEligible()&&!settling;
+  const p=photos[index];
+  // Refitting on preference/rating changes also keeps the button out of the picture.
+  if(active&&p){const inset=detailInset(p,viewer.clientWidth,viewer.clientHeight,p.ratio||1);if((parseFloat($('base').style.getPropertyValue('--holo-top-inset'))||0)!==inset)fitImage(large,p.ratio);}
+  const allowed=!!p&&photoEligible()&&!settling&&target<0&&zoom<=1.001&&!fillToggle.checked;
   trigger.hidden=!allowed;
   if(allowed){
    const key=JSON.stringify([album,p.key]);
@@ -288,6 +303,6 @@
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearDetailFlash();});
  reduce.addEventListener?.('change',()=>{if(reduce.matches)clearDetailFlash();});
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
- window.BildraumHolo={sync,updateSource,photoShown,hide,isOpen:()=>opened};
+ window.BildraumHolo={sync,detailInset,updateSource,photoShown,hide,isOpen:()=>opened};
  sync();
 })();

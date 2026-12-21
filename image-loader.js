@@ -179,4 +179,4 @@ function displayPhoto(img,p,initial=false,carriedGlow=''){
 }
 function show(i){if(i<0||i>=photos.length)return;const carried=target===i?glowFor(nextImage).firstElementChild.getAttribute('src')||'':'';if(i!==index)restoreGridStackCover();index=i;renderCount();resetZoom();displayPhoto(large,photos[i],!carried,carried);large.alt=`Bild ${i+1} von ${photos.length}`;applyZoom();if(tagMode||!ratingPanel.hidden)updateRatingPanel();window.BildraumPro?.update();window.BildraumHolo?.photoShown(photos[i]);schedulePrefs();}
 function resetFade(){++fadeToken;settling=false;target=-1;progress=0;overlay.style.transition='none';overlay.style.opacity='0';clearDisplay(nextImage);window.BildraumPro?.position();window.BildraumHolo?.sync();}
-function setTarget(i){if(i===target)return;overlay.style.opacity='0';progress=0;target=i>=0&&i<photos.length?i:-1;if(target>=0)displayPhoto(nextImage,photos[target]);else clearDisplay(nextImage);}
+function setTarget(i){if(i===target)return;overlay.style.opacity='0';progress=0;target=i>=0&&i<photos.length?i:-1;if(target>=0)displayPhoto(nextImage,photos[target]);else clearDisplay(nextImage);window.BildraumHolo?.sync();}
