@@ -152,5 +152,7 @@ test('Holo action uses free top/right letterbox space and only reserves a rail f
  assert.match(css,/#holoTrigger\{[^}]*top:max\(8px,env\(safe-area-inset-top\)\)/);
  assert.match(css,/padding-top:var\(--holo-top-inset,0px\)/);
  assert.match(js,/target<0&&zoom<=1\.001&&!fillToggle\.checked/);
+ assert.doesNotMatch(js,/\btarget=\{x:/,'card tilt must not shadow the detail swipe index');
+ assert.match(js,/tiltTarget=\{x:/);
  assert.match(html,/BildraumHolo\?\.detailInset\(p,w,availableHeight,r\)/);
 });
