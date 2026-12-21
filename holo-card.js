@@ -80,8 +80,9 @@
  function enabled(){return !!currentFolderId&&library.albums[currentFolderId]?.holoEnabled!==false;}
  function normal(){return !!(active&&!atHome&&!tagMode&&!detailReview&&!slidePlaying&&!window.BildraumPro?.isOpen()&&$('filterPanel').hidden);}
  function photoEligible(){return eligible(ratingOf(photos[index]),enabled(),normal());}
+ function detailMenuOpen(){return menuVisible&&!ratingPanel.hidden;}
  function detailInset(p,w,h,ratio){
-  if(!active||atHome||tagMode||detailReview||window.BildraumPro?.isOpen()||fillToggle.checked||!p||!enabled()||ratingOf(p)!==5)return 0;
+  if(!normal()||!detailMenuOpen()||zoom>1.001||fillToggle.checked||!p||!enabled()||ratingOf(p)!==5)return 0;
   const style=getComputedStyle(trigger);
   return detailRail(w,h,ratio,parseFloat(style.top)||8,parseFloat(style.right)||8,parseFloat(style.width)||44);
  }
@@ -97,7 +98,7 @@
   const p=photos[index];
   // Refitting on preference/rating changes also keeps the button out of the picture.
   if(active&&p){const inset=detailInset(p,viewer.clientWidth,viewer.clientHeight,p.ratio||1);if((parseFloat($('base').style.getPropertyValue('--holo-top-inset'))||0)!==inset)fitImage(large,p.ratio);}
-  const allowed=!!p&&photoEligible()&&!settling&&target<0&&zoom<=1.001&&!fillToggle.checked;
+  const allowed=!!p&&photoEligible()&&detailMenuOpen()&&!settling&&target<0&&zoom<=1.001&&!fillToggle.checked;
   trigger.hidden=!allowed;
   if(allowed){
    const key=JSON.stringify([album,p.key]);
@@ -303,6 +304,7 @@
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearDetailFlash();});
  reduce.addEventListener?.('change',()=>{if(reduce.matches)clearDetailFlash();});
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(sync).observe(ratingPanel,{attributes:true,attributeFilter:['hidden']});
  window.BildraumHolo={sync,detailInset,updateSource,photoShown,hide,isOpen:()=>opened};
  sync();
 })();

@@ -156,3 +156,14 @@ test('Holo action uses free top/right letterbox space and only reserves a rail f
  assert.match(js,/tiltTarget=\{x:/);
  assert.match(html,/BildraumHolo\?\.detailInset\(p,w,availableHeight,r\)/);
 });
+
+test('Holo button and its reserved space follow the floating menu; first-view photo glints do not',()=>{
+ const js=fs.readFileSync('holo-card.js','utf8'),html=fs.readFileSync('index.html','utf8');
+ assert.match(js,/function detailMenuOpen\(\)\{return menuVisible&&!ratingPanel\.hidden;\}/);
+ assert.match(js,/function detailInset[\s\S]*?if\(!normal\(\)\|\|!detailMenuOpen\(\)/);
+ assert.match(js,/const allowed=!!p&&photoEligible\(\)&&detailMenuOpen\(\)/);
+ assert.match(js,/new MutationObserver\(sync\)\.observe\(ratingPanel,\{attributes:true,attributeFilter:\['hidden'\]\}\)/);
+ assert.match(html,/function setMenu\(visible\)[^\n]*menuVisible=visible;[^\n]*BildraumHolo\?\.sync\(\)/);
+ const flash=js.slice(js.indexOf('function photoShown('),js.indexOf('function render(){'));
+ assert.doesNotMatch(flash,/detailMenuOpen|menuVisible|ratingPanel/);
+});
