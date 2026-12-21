@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {eligible,tilt,crop,angleDelta,findHighlights,sparkleStrength,rimShadow,ZOOM}=require('../holo-card.js');
+const {eligible,tilt,crop,angleDelta,findHighlights,sparkleStrength,rimShadow,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM}=require('../holo-card.js');
 test('only five-star photographs in normal detail qualify; album opt-out wins',()=>{
  for(const stars of [0,1,2,3,4,6,undefined])assert.equal(eligible(stars,true,true),false);
  assert.equal(eligible(5,true,true),true);
@@ -84,21 +84,42 @@ test('isolated bright highlights shimmer only near matching angles while moving'
  assert.ok(sparkleStrength(.4,0,0,.7)>0);
 });
 
-test('card travel is reduced by a third while still reaching all the photo edges',()=>{
- const old=crop(360,480,750,1000,1,1,1.24);
+test('card travel is reduced further while still reaching all the photo edges',()=>{
+ const old=crop(360,480,750,1000,1,1,1.16);
  const now=crop(360,480,750,1000,1,1);
- assert.ok(Math.abs(now.x/old.x-2/3)<.001);
- assert.ok(Math.abs(now.y/old.y-2/3)<.001);
- assert.ok(Math.abs(now.width/360-1.16)<.001);
+ assert.ok(Math.abs(now.x/old.x-0.625)<.001);
+ assert.ok(Math.abs(now.y/old.y-0.625)<.001);
+ assert.ok(Math.abs(now.width/360-1.10)<.001);
  assert.ok(Math.abs(now.x-(now.width-360)/2)<.001);
 });
 test('recess shadow follows both tilt axes, is centered at rest and bounded on large cards',()=>{
  assert.deepEqual(rimShadow(360,0,0),{x:0,y:0});
- assert.deepEqual(rimShadow(2000,4,-4),{x:10,y:-10});
+ assert.deepEqual(rimShadow(2000,4,-4),{x:18,y:-18});
  const left=rimShadow(360,-.5,.3),right=rimShadow(360,.5,-.3);
  assert.equal(left.x,-right.x);
  assert.equal(left.y,-right.y);
  const css=fs.readFileSync('holo-card.css','utf8');
  assert.match(css,/\.holo-photo::after\{[^}]*box-shadow:inset/);
  assert.match(css,/var\(--rim-shadow-x,0px\) var\(--rim-shadow-y,0px\)/);
+});
+
+test('each photo has a stable foil texture, with five distinct variants',()=>{
+ const keys=Array.from({length:100},(_,i)=>'album/photo'+i);
+ const variants=new Set(keys.map(foilPattern));
+ assert.equal(variants.size,FOILS.length);assert.equal(FOILS.length,5);
+ for(const key of keys)assert.equal(foilPattern(key),foilPattern(key));
+ const css=fs.readFileSync('holo-card.css','utf8');
+ for(const foil of FOILS.filter(x=>x!=='lines'))assert.ok(css.includes('data-foil="'+foil+'"'));
+});
+test('detail highlights run top to bottom in less than half a second',()=>{
+ assert.equal(flashDelay(0),0);assert.ok(flashDelay(.25)<flashDelay(.75));
+ assert.ok(flashDelay(1)+FLASH_SPARK<=500);
+ assert.equal(flashDelay(1)+FLASH_SPARK,FLASH_DURATION);
+ const html=fs.readFileSync('index.html','utf8'),loader=fs.readFileSync('image-loader.js','utf8'),css=fs.readFileSync('holo-card.css','utf8'),js=fs.readFileSync('holo-card.js','utf8');
+ assert.match(html,/id="holoDetailFlash" aria-hidden="true" hidden/);
+ assert.match(loader,/BildraumHolo\?\.photoShown\(photos\[i\]\)/);
+ assert.match(js,/detailSeen\.has\(key\)/);
+ assert.match(js,/viewer\.addEventListener\('pointerdown',clearDetailFlash/);
+ assert.match(css,/holo-detail-spark 210ms/);
+ assert.match(css,/\.holo-peak,#holoDetailFlash\{display:none!important/);
 });

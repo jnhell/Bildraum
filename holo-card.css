@@ -19,21 +19,30 @@
 .holo-entrance{transform-style:preserve-3d;z-index:1}
 #holoDialog[open] .holo-entrance{animation:holo-reveal .72s cubic-bezier(.16,.76,.25,1) both}
 @keyframes holo-reveal{from{transform:rotateY(-92deg) scale(.8)}to{transform:rotateY(0) scale(1)}}
-#holoCard{position:relative;transform:rotateX(var(--tilt-x)) rotateY(var(--tilt-y));transform-style:preserve-3d;min-width:0;padding:10px 10px 6px;border-radius:15px;overflow:hidden;background:radial-gradient(ellipse at var(--shine-x) var(--shine-y),#fff 0%,#fff5 18%,transparent 53%),linear-gradient(var(--foil-angle),#666d78 0%,#f7f9ff 13%,#9fa9b9 24%,#e0c8ff 33%,#bee9ec 42%,#eeeef1 49%,#88939e 58%,#e8eaff 68%,#ffdec6 77%,#b1bbc8 87%,#f3f5fa 100%);box-shadow:0 0 0 1px #e9f4ff90,inset 0 0 0 2px #fff5,inset 0 0 0 4px #40475035,0 20px 58px #000a,0 0 50px #c7d9ff14}
-#holoCard::before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(117deg,#fff3 0px,transparent 1px,transparent 4px,#66708022 5px,transparent 6px);mix-blend-mode:overlay}
-#holoCard::after{content:'';position:absolute;inset:2px;pointer-events:none;border:1px solid #ffffff8c;border-radius:13px}
+#holoCard{position:relative;transform:rotateX(var(--tilt-x)) rotateY(var(--tilt-y));transform-style:preserve-3d;min-width:0;padding:clamp(16px,2.4vw,23px) clamp(16px,2.4vw,23px) 9px;border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at var(--shine-x) var(--shine-y),#fff 0%,#fff5 18%,transparent 53%),linear-gradient(var(--foil-angle),#666d78 0%,#f7f9ff 13%,#9fa9b9 24%,#e0c8ff 33%,#bee9ec 42%,#eeeef1 49%,#88939e 58%,#e8eaff 68%,#ffdec6 77%,#b1bbc8 87%,#f3f5fa 100%);box-shadow:0 0 0 1px #e9f4ff90,inset 0 0 0 2px #fff5,inset 0 0 0 4px #40475035,0 20px 58px #000a,0 0 50px #c7d9ff14}
+#holoCard::before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(117deg,#fff7 0px,transparent 1px,transparent 4px,#66708055 5px,transparent 6px);mix-blend-mode:overlay}
+/* Embossed, deterministic foil variants: the colors follow the tilt, the etching stays put. */
+#holoCard[data-foil="diamond"]::before{background:repeating-linear-gradient(45deg,#fff7 0 1px,transparent 1px 8px,#3339 8px 9px,transparent 9px 16px),repeating-linear-gradient(-45deg,#fff8 0 1px,transparent 1px 8px,#3337 8px 9px,transparent 9px 16px)}
+#holoCard[data-foil="rings"]::before{background:repeating-radial-gradient(circle at center,#fff9 0 1px,#414c6244 1px 2px,transparent 2px 6px);background-size:31px 31px}
+#holoCard[data-foil="prism"]::before{background:conic-gradient(from 25deg,#fff8 0deg 35deg,#4446 35deg 70deg,transparent 70deg 120deg,#fff7 120deg 160deg,#4446 160deg 205deg,transparent 205deg 280deg,#fff6 280deg 360deg);background-size:24px 24px}
+#holoCard[data-foil="waves"]::before{background:repeating-radial-gradient(ellipse at 50% 0%,transparent 0 4px,#fff9 5px,#3c465b55 6px,transparent 7px 12px);background-size:36px 22px}
+#holoCard::after{content:'';position:absolute;inset:2px;pointer-events:none;border:1px solid #ffffff8c;border-radius:16px}
 .holo-photo{position:relative;border:1px solid #0e1219a8;border-radius:7px;overflow:hidden;background:#050505;box-shadow:0 1px 3px #0008;aspect-ratio:1}
 /* The photograph sits below the aperture: a fine ambient occlusion plus a moving inner shadow. */
-.holo-photo::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 4px 1px #0006,inset var(--rim-shadow-x,0px) var(--rim-shadow-y,0px) 7px -1px #0009,inset 0 0 0 1px #0004}
-#holoImagePlane{position:absolute;top:50%;left:50%;width:116%;height:116%;transform:translate3d(-50%,-50%,0);pointer-events:none;will-change:transform}
+.holo-photo::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 9px 2px #0008,inset var(--rim-shadow-x,0px) var(--rim-shadow-y,0px) 14px 0 #000b,inset 0 0 0 1px #0008}
+#holoImagePlane{position:absolute;top:50%;left:50%;width:110%;height:110%;transform:translate3d(-50%,-50%,0);pointer-events:none;will-change:transform}
 #holoImage{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #holoHighlights{position:absolute;inset:0;pointer-events:none}
 .holo-peak{position:absolute;display:block;width:var(--peak-size,16px);height:var(--peak-size,16px);opacity:0;transform:translate(-50%,-50%) scale(var(--peak-scale,1));pointer-events:none;mix-blend-mode:screen;filter:drop-shadow(0 0 3px #dceaffb0)}
 .holo-peak::before{content:'';position:absolute;inset:0;clip-path:polygon(50% 0%,57% 43%,100% 50%,57% 57%,50% 100%,43% 57%,0% 50%,43% 43%);background:linear-gradient(125deg,#c1d9ff,#fff 42%,#fff 58%,#f0d7ff)}
 .holo-peak::after{content:'';position:absolute;inset:-36%;background:radial-gradient(circle,#fff 0%,#dceaff70 12%,#c9ddff24 28%,transparent 60%);border-radius:50%}
+/* One short downward sparkle wave on an eligible photograph, clipped to its real bounds. */
+#holoDetailFlash{position:absolute;z-index:3;overflow:hidden;pointer-events:none;isolation:isolate}
+#holoDetailFlash .holo-peak{animation:holo-detail-spark 210ms ease-out both}
+@keyframes holo-detail-spark{0%{opacity:0;transform:translate(-50%,-50%) scale(.55)}30%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}100%{opacity:0;transform:translate(-50%,-50%) scale(.7)}}
 .holo-reveal-shine{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;border-radius:inherit;background:linear-gradient(115deg,transparent 11%,#f9eeff44 35%,#fff9 48%,#d3faff55 58%,transparent 84%);background-size:230% 100%;background-position:100% 50%;mix-blend-mode:screen}
 #holoDialog[open] .holo-reveal-shine{animation:holo-card-flash .5s .44s ease-out both}
 @keyframes holo-card-flash{0%{opacity:0;background-position:100% 50%}30%{opacity:.85}100%{opacity:0;background-position:0% 50%}}
 .holo-stars{position:relative;display:flex;justify-content:center;gap:6px;align-items:center;height:33px;color:#3b424d;text-shadow:0 1px 0 #fff;font-size:19px;letter-spacing:1px}
-@media (max-height:480px){.holo-head,.holo-foot{padding-block:5px}.holo-foot{gap:4px;flex-direction:row;flex-wrap:wrap}.holo-foot p{font-size:11px}.holo-stars{height:25px}#holoCard{padding:7px 7px 3px}.holo-head h2{font-size:14px}}
-@media(prefers-reduced-motion:reduce){#holoTrigger.holo-glint,#holoDialog[open] .holo-entrance{animation:none}#holoDialog[open] .holo-reveal-shine{animation:none}.holo-peak{display:none}#holoCard{transform:none}}
+@media (max-height:480px){.holo-head,.holo-foot{padding-block:5px}.holo-foot{gap:4px;flex-direction:row;flex-wrap:wrap}.holo-foot p{font-size:11px}.holo-stars{height:25px}#holoCard{padding:12px 12px 5px}.holo-head h2{font-size:14px}}
+@media(prefers-reduced-motion:reduce){#holoTrigger.holo-glint,#holoDialog[open] .holo-entrance{animation:none}#holoDialog[open] .holo-reveal-shine{animation:none}.holo-peak,#holoDetailFlash{display:none!important}#holoCard{transform:none}}

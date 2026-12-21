@@ -1,7 +1,11 @@
 'use strict';
 (()=>{
  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
- const ZOOM=1.16;
+ const ZOOM=1.10;
+ const FLASH_DURATION=460,FLASH_SPARK=210;
+ const FOILS=['lines','diamond','rings','prism','waves'];
+ function foilPattern(key){let hash=2166136261;for(const c of String(key)){hash=Math.imul(hash^c.charCodeAt(0),16777619);}return FOILS[(hash>>>0)%FOILS.length];}
+ const flashDelay=y=>Math.round(clamp(y,0,1)*(FLASH_DURATION-FLASH_SPARK));
  const angleDelta=(angle,origin)=>((angle-origin+540)%360)-180;
  function tilt(beta,gamma,origin,screenAngle=0){
   if(![beta,gamma,origin?.beta,origin?.gamma].every(Number.isFinite))return null;
@@ -15,7 +19,7 @@
  }
  // A recessed photo window: the raised rim casts a shadow opposite the apparent motion.
  function rimShadow(w,x=0,y=0){
-  const depth=clamp(w*.018,4,10);
+  const depth=clamp(w*.038,8,18);
   return {x:depth*clamp(x,-1,1),y:depth*clamp(y,-1,1)};
  }
  // Pick only bright local peaks, not broad bright areas. Downsampled pixels stay on-device.
@@ -56,9 +60,10 @@
   return alignment*clamp(motion,0,1);
  }
  const eligible=(stars,enabled,normal)=>stars===5&&enabled!==false&&normal===true;
- if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta,findHighlights,sparkleStrength,rimShadow,ZOOM};return;}
+ if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta,findHighlights,sparkleStrength,rimShadow,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM};return;}
  const trigger=$('holoTrigger'),dialog=$('holoDialog'),stage=$('holoStage'),card=$('holoCard'),image=$('holoImage'),photoWindow=$('holoPhotoWindow'),plane=$('holoImagePlane'),glints=$('holoHighlights'),permission=$('holoPermission'),hint=$('holoHint'),setting=$('holoEnabled');
- const reduce=matchMedia('(prefers-reduced-motion: reduce)'),seen=new Set();
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)'),seen=new Set(),detailSeen=new Set();
+ const detailFlash=$('holoDetailFlash');let detailPending=null,detailFrame=0,detailTimer=0;
  let current=null,currentAlbum=null,src='',opened=false,baseline=null,frame=0,target={x:0,y:0},pos={x:0,y:0},pointer=null,manualUntil=0,permissionGranted=false,sensorSeen=false,travel=null,peaks=[],motion=0,highlightJob=0,rimWidth=0;
  function enabled(){return !!currentFolderId&&library.albums[currentFolderId]?.holoEnabled!==false;}
  function normal(){return !!(active&&!atHome&&!tagMode&&!detailReview&&!slidePlaying&&!window.BildraumPro?.isOpen()&&$('filterPanel').hidden);}
@@ -79,6 +84,8 @@
    if(!seen.has(key)){if(seen.size>512)seen.clear();seen.add(key);trigger.classList.remove('holo-glint');void trigger.offsetWidth;trigger.classList.add('holo-glint');}
   }
   if(opened&&(!p||p.key!==current?.key||album!==currentAlbum||!enabled()))close();
+  if(!normal()||opened||!p||!enabled()||ratingOf(p)!==5||detailPending&&detailPending.key!==detailKey(p))clearDetailFlash();
+  else queueDetailFlash();
  }
  setting.addEventListener('change',()=>{
   if(!currentFolderId)return;
@@ -86,6 +93,7 @@
   void saveLibrary(true);sync();
  });
  function updateSource(){
+  queueDetailFlash();
   if(!opened||current?.key!==photos[index]?.key||currentAlbum!==currentFolderId)return;
   const next=visualSource();
   if(!next||next===src)return;
@@ -98,30 +106,81 @@
   photoWindow.style.setProperty('--rim-shadow-x',rim.x.toFixed(2)+'px');
   photoWindow.style.setProperty('--rim-shadow-y',rim.y.toFixed(2)+'px');
  }
+ function readHighlights(img){
+  if(!img.naturalWidth||!img.naturalHeight)return [];
+  try{
+   const scale=Math.min(1,192/Math.max(img.naturalWidth,img.naturalHeight));
+   const canvas=document.createElement('canvas');
+   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+   canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+   const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return [];
+   context.drawImage(img,0,0,canvas.width,canvas.height);
+   return findHighlights(context.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
+  }catch{return [];} // Cross-origin pixels: no fabricated highlights.
+ }
+ function peakElement(point,i){
+  const el=document.createElement('span');el.className='holo-peak';
+  el.style.left=point.x*100+'%';el.style.top=point.y*100+'%';
+  el.style.setProperty('--peak-size',String(12+(i%3)*3)+'px');
+  return el;
+ }
  function scanHighlights(){
   if(!opened||!image.naturalWidth||!image.naturalHeight)return;
   const job=++highlightJob;
-  // Delay the small canvas read until off the opening frame.
   setTimeout(()=>{
    if(!opened||job!==highlightJob)return;
-   try{
-    const scale=Math.min(1,192/Math.max(image.naturalWidth,image.naturalHeight));
-    const canvas=document.createElement('canvas');
-    canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
-    canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
-    const context=canvas.getContext('2d',{willReadFrequently:true});
-    if(!context)return;
-    context.drawImage(image,0,0,canvas.width,canvas.height);
-    const points=findHighlights(context.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
-    peaks=points.map((point,i)=>{
-     const el=document.createElement('span');el.className='holo-peak';
-     el.style.left=point.x*100+'%';el.style.top=point.y*100+'%';
-     el.style.setProperty('--peak-size',String(12+(i%3)*3)+'px');
-     return {el,phase:i*2.399963};
-    });
-    glints.replaceChildren(...peaks.map(p=>p.el));
-   }catch{/* No access to pixels: keep the foil effect, without fabricated highlights. */}
+   peaks=readHighlights(image).map((point,i)=>({el:peakElement(point,i),phase:i*2.399963}));
+   glints.replaceChildren(...peaks.map(p=>p.el));
   },180);
+ }
+ // The detail-view wave only uses the current visible photograph. It runs once per
+ // photo per session, never while swiping, editing, morphing or a slideshow is active.
+ function detailKey(p){return JSON.stringify([currentFolderId,p?.key]);}
+ function clearDetailFlash(){
+  detailPending=null;cancelAnimationFrame(detailFrame);detailFrame=0;clearTimeout(detailTimer);detailTimer=0;
+  if(!detailFlash.hidden){detailFlash.hidden=true;detailFlash.replaceChildren();}
+ }
+ function queueDetailFlash(){
+  if(detailPending&&!detailFrame)detailFrame=requestAnimationFrame(runDetailFlash);
+ }
+ function photoShown(p){
+  clearDetailFlash();
+  if(!p||reduce.matches||!normal()||ratingOf(p)!==5||!enabled())return;
+  const key=detailKey(p);if(detailSeen.has(key))return;
+  detailPending={key,lastSource:null};queueDetailFlash();
+ }
+ function runDetailFlash(){
+  detailFrame=0;const p=photos[index],pending=detailPending;
+  if(!pending)return;
+  if(!p||pending.key!==detailKey(p)||!photoEligible()||opened||reduce.matches){clearDetailFlash();return;}
+  if(settling||viewer.classList.contains('morphing')||pointers.size)return;
+  const preview=$('basePreview'),sharp=large.classList.contains('is-sharp');
+  const img=sharp?large:!preview.hidden?preview:null;
+  if(!img?.complete||!img.naturalWidth||!img.naturalHeight)return;
+  const source=img.currentSrc||img.src;
+  if(!source||source===pending.lastSource)return;pending.lastSource=source;
+  const points=readHighlights(img);
+  if(!points.length){if(sharp)detailPending=null;return;}
+  const rect=img.getBoundingClientRect(),baseRect=$('base').getBoundingClientRect();
+  const scale=Math.min(rect.width/img.naturalWidth,rect.height/img.naturalHeight);
+  const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+  if(!(w>0&&h>0)){pending.lastSource=null;return;}
+  const left=rect.left+(rect.width-w)/2,top=rect.top+(rect.height-h)/2;
+  const visibleTop=Math.max(top,baseRect.top),visibleBottom=Math.min(top+h,baseRect.bottom);
+  const visibleLeft=Math.max(left,baseRect.left),visibleRight=Math.min(left+w,baseRect.right);
+  if(visibleBottom<=visibleTop||visibleRight<=visibleLeft){pending.lastSource=null;return;}
+  const visible=points.filter(point=>{const x=left+point.x*w,y=top+point.y*h;return x>=visibleLeft&&x<=visibleRight&&y>=visibleTop&&y<=visibleBottom;});
+  if(!visible.length){if(sharp)detailPending=null;return;}
+  detailPending=null;detailSeen.add(pending.key);if(detailSeen.size>1024)detailSeen.delete(detailSeen.values().next().value);
+  detailFlash.style.left=(left-baseRect.left)+'px';detailFlash.style.top=(top-baseRect.top)+'px';
+  detailFlash.style.width=w+'px';detailFlash.style.height=h+'px';
+  detailFlash.replaceChildren(...visible.map((point,i)=>{
+   const el=peakElement(point,i);el.style.setProperty('--peak-size',String(18+(i%3)*4)+'px');
+   el.style.animationDelay=flashDelay((top+point.y*h-visibleTop)/(visibleBottom-visibleTop))+'ms';
+   return el;
+  }));
+  detailFlash.hidden=false;
+  detailTimer=setTimeout(()=>{detailFlash.hidden=true;detailFlash.replaceChildren();detailTimer=0;},FLASH_DURATION+20);
  }
  function render(){
   frame=0;
@@ -169,7 +228,10 @@
  function size(){
   if(!opened)return;
   const ratio=image.naturalWidth&&image.naturalHeight?image.naturalWidth/image.naturalHeight:Number(current?.ratio)||1;
-  const width=Math.max(1,Math.min(stage.clientWidth-48,720,Math.max(1,stage.clientHeight-85)*ratio+22));
+  const style=getComputedStyle(card);
+  const horizontal=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+2;
+  const vertical=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+card.querySelector('.holo-stars').offsetHeight+2;
+  const width=Math.max(1,Math.min(stage.clientWidth-48,720,Math.max(1,stage.clientHeight-vertical-36)*ratio+horizontal));
   card.style.width=width+'px';
   photoWindow.style.aspectRatio=String(ratio);
   rimWidth=photoWindow.clientWidth;
@@ -181,7 +243,8 @@
   if(opened||!photoEligible()||settling||!photos[index])return;
   const next=visualSource();if(!next){navNotice('Das Foto wird noch geladen.');return;}
   stopSlideshow();resetFade();clearGestures();clearTimeout(tapTimer);lastTap=0;
-  current=photos[index];currentAlbum=currentFolderId;src='';opened=true;
+  clearDetailFlash();current=photos[index];currentAlbum=currentFolderId;src='';opened=true;
+  card.dataset.foil=foilPattern(detailKey(current));
   baseline=null;sensorSeen=false;pointer=null;manualUntil=0;target={x:0,y:0};pos={x:0,y:0};motion=0;travel=null;peaks=[];
   hint.textContent='Neige die Karte oder ziehe das Bild.';
   permission.hidden=reduce.matches||permissionGranted||typeof window.DeviceOrientationEvent?.requestPermission!=='function';
@@ -212,7 +275,14 @@
  image.addEventListener('load',()=>{size();scanHighlights();});
  document.addEventListener('visibilitychange',()=>{if(opened)recenter();});
  reduce.addEventListener?.('change',()=>{if(opened){recenter();permission.hidden=reduce.matches||permissionGranted||typeof window.DeviceOrientationEvent?.requestPermission!=='function';}});
+ $('basePreview').addEventListener('load',queueDetailFlash);
+ new MutationObserver(queueDetailFlash).observe(viewer,{attributes:true,attributeFilter:['class']});
+ viewer.addEventListener('pointerdown',clearDetailFlash,{passive:true});
+ viewer.addEventListener('wheel',clearDetailFlash,{passive:true});
+ window.addEventListener('resize',()=>{if(detailPending){detailPending.lastSource=null;queueDetailFlash();}else clearDetailFlash();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearDetailFlash();});
+ reduce.addEventListener?.('change',()=>{if(reduce.matches)clearDetailFlash();});
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
- window.BildraumHolo={sync,updateSource,hide,isOpen:()=>opened};
+ window.BildraumHolo={sync,updateSource,photoShown,hide,isOpen:()=>opened};
  sync();
 })();
