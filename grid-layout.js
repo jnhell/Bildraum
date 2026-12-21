@@ -2,7 +2,7 @@
 let lastLayout=null;
 function layoutContext(){
  return [selectionEpoch,columnCount(),grid.clientWidth,imageGap,singleColumn,dateToggle.checked,
-         sort.value,dateSortSource.value,!!gridSimilarityFilter,!!gridPaletteFilter,gridTimeRange?.id||null];
+         sort.value,dateSortSource.value,!!gridSimilarityFilter,!!gridPaletteFilter,gridTimeRange?.id||null,gridTimeRange?.start||null,gridTimeRange?.end||null];
 }
 function refreshUnchangedGrid(){
  if(!lastLayout||active||atHome||albumLanding||singleColumn||gridDetail||!photos.length||

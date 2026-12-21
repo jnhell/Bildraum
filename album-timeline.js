@@ -301,38 +301,73 @@ const BildraumTimeline=(()=>{
    .filter(event=>event.id!==id&&event.photos.length).slice(0,teaserLimit);
  }
  function gridMomentRange(event){return {id:event.id,title:eventTitle(event)||clockLabel(event),start:event.start,end:event.end};}
+ function momentForRange(moments,range){
+  if(!range)return null;
+  const exact=moments.find(event=>event.id===range.id)||moments.find(event=>event.start===range.start&&event.end===range.end);
+  if(exact)return exact;
+  // The time dropdown also contains generated ranges (time:...) and whole days.
+  // Resolve those to the timeline event with the most photos inside the interval.
+  let best=null,score=0;
+  for(const event of moments){const count=event.photos.filter(photo=>photo.takenAt>=range.start&&photo.takenAt<=range.end).length;if(count>score){best=event;score=count;}}
+  return best;
+ }
  function renderGridTeasers(){
   gridTeaserPreviews.clear();
-  if(!visit?.grid||visit.folder!==currentFolderId||atHome||albumLanding||singleColumn||!gridTimeRange||gridTimeRange.id!==visit.gridEvent||!photos.length)return;
+  if(atHome||albumLanding||singleColumn||!gridTimeRange||!photos.length)return;
   const settings=library.albums[currentFolderId];
   const moments=events(allPhotos,normalizeTimeCollections(settings?.timeCollections),settings?.timeNotes||[],settings?.deletedTimeEvents||[]);
-  const others=gridRecommendations(moments,visit.gridEvent);
-  if(!others.length)return;
+  const current=momentForRange(moments,gridTimeRange);
+  const others=current?gridRecommendations(moments,current.id):moments.filter(event=>event.photos.length).slice(0,teaserLimit);
   const section=makeElement('section','moment-grid-teasers');
   section.setAttribute('aria-labelledby','momentGridTeaserTitle');
-  const title=makeElement('h2','album-section-title','Weitere Momente');title.id='momentGridTeaserTitle';
-  const rail=makeElement('div','album-rail');
-  const featured=others.map(event=>({event,photo:eventCover(event.photos)}));
-  rail.style.setProperty('--timeline-teaser-ratio',String(averageTeaserRatio(featured.map(item=>item.photo))));
-  for(const item of featured)rail.append(teaserCard(item,()=>switchGridMoment(item.event),gridTeaserPreviews,'grid'));
-  section.append(title,rail);grid.append(section);
+  const heading=makeElement('div','moment-grid-teaser-heading');
+  const title=makeElement('h2','album-section-title',others.length?'Weitere Momente':'Momente');title.id='momentGridTeaserTitle';
+  const overview=button('Zum Zeitstrahl','album-section-link moment-grid-overview',()=>openTimelineFromGrid(current?.id||''));
+  overview.append(icon('arrow'));heading.append(title,overview);section.append(heading);
+  if(others.length){
+   const rail=makeElement('div','album-rail');
+   const featured=others.map(event=>({event,photo:eventCover(event.photos)}));
+   rail.style.setProperty('--timeline-teaser-ratio',String(averageTeaserRatio(featured.map(item=>item.photo))));
+   for(const item of featured)rail.append(teaserCard(item,()=>switchGridMoment(item.event),gridTeaserPreviews,'grid'));
+   section.append(rail);
+  }
+  grid.append(section);
   for(const [photo,images] of gridTeaserPreviews)for(const image of images)observeAlbumPreview(image,photo);
  }
  function switchGridMoment(event){
-  if(!canReturn()||!visit.gridEvent||gridTimeRange?.id!==visit.gridEvent||event.id===visit.gridEvent)return;
-  const oldRange=gridTimeRange,oldY=window.scrollY,oldVisit=visit;
+  if(atHome||albumLanding||active||!gridTimeRange||event.id===gridTimeRange.id)return;
+  const oldRange=gridTimeRange,oldY=window.scrollY,folder=currentFolderId,epoch=selectionEpoch;
   const next=gridMomentRange(event);
   const show=(range,y=0)=>{
-   if(visit!==oldVisit||!canReturn())return;
-   resetGridDiscovery();
-   if(collectionFilters){collectionFilters.keys=null;collectionFilters.tags={include:[],exclude:[],noTags:false,mode:'all'};}
-   filterMode.value='all';orientation.value='all';singleColumn=false;
-   visit.gridEvent=range.id;gridTimeRange=range;gridTimeSort=true;gridFilterPanel='time';
+   if(folder!==currentFolderId||epoch!==selectionEpoch||atHome||albumLanding||active)return;
+   if(visit?.grid&&visit.folder===folder)visit.gridEvent=range.id;
+   gridTimeRange=range;gridTimeSort=true;gridFilterPanel='time';singleColumn=false;
    applyFilter(true);window.scrollTo(0,y);
-   $('gridTimelineBack').focus({preventScroll:true});
+   $('gridTimeSelect').focus({preventScroll:true});
   };
   BildraumHistory.enter('moment-grid',()=>show(oldRange,oldY),()=>show(next));
   show(next);
+ }
+ function openTimelineFromGrid(eventId){
+  if(atHome||albumLanding||active||loading||!gridTimeRange)return;
+  if(canReturn()){fromGrid(eventId);return;}
+  const saved={range:gridTimeRange,timeSort:gridTimeSort,panel:gridFilterPanel,palette:gridPaletteFilter,similarity:gridSimilarityFilter,collection:collectionFilters,rating:filterMode.value,threshold:threshold.value,orientation:orientation.value,singleColumn,y:window.scrollY,albumScroll,albumReturnFocus};
+  BildraumHistory.enter('timeline',close,()=>openTimelineFromGrid(eventId));
+  visit={folder:currentFolderId,open:true,grid:false,albumY:albumScroll,gridEvent:null,timelineY:0,teaserEvent:eventId,slides:new Map(),expanded:new Set(),gridReturn:saved};
+  stopGridObserver();albumLanding=true;syncScreen();renderCount();
+  focusTimelineEvent(eventId);
+ }
+ function focusTimelineEvent(id){
+  const event=id&&timelineEvent(id);
+  if(event){event.scrollIntoView({block:'start'});event.focus({preventScroll:true});}
+  else{window.scrollTo(0,0);$('timelineTitle').focus({preventScroll:true});}
+ }
+ function returnToFilteredGrid(saved){
+  reset();resetGridDiscovery();clearGrid();albumLanding=false;
+  collectionFilters=saved.collection;filterMode.value=saved.rating;threshold.value=saved.threshold;orientation.value=saved.orientation;singleColumn=saved.singleColumn;
+  gridTimeRange=saved.range;gridTimeSort=saved.timeSort;gridFilterPanel=saved.panel;gridPaletteFilter=saved.palette;gridSimilarityFilter=saved.similarity;albumScroll=saved.albumScroll;albumReturnFocus=saved.albumReturnFocus;
+  applyFilter(false);window.scrollTo(0,saved.y);
+  grid.querySelector('.moment-grid-overview')?.focus({preventScroll:true});
  }
  function eventPreviews(photos){
   const cover=eventCover(photos);
@@ -546,6 +581,7 @@ const BildraumTimeline=(()=>{
  function canReturn(){return !!visit?.grid&&visit.folder===currentFolderId&&!atHome&&!albumLanding&&!active&&!loading;}
  function render(){
   if(!isOpen())return;
+  $('timelineBack').lastChild.textContent=visit.gridReturn?'Zurück zum Grid':'Zur Albumübersicht';
   const settings=library.albums[currentFolderId],collections=normalizeTimeCollections(settings?.timeCollections),notes=settings?.timeNotes||[];
   const deleted=settings?.deletedTimeEvents||[];
   const token=JSON.stringify([collections,notes,deleted,allPhotos.map(photo=>photo.takenAt)]);
@@ -631,6 +667,7 @@ const BildraumTimeline=(()=>{
  function close(){
   if(!isOpen())return;
   if(BildraumHistory.close('timeline',close))return;
+  if(visit.gridReturn){returnToFilteredGrid(visit.gridReturn);return;}
   const {albumY,teaserEvent}=visit;
   if($('timeCollectionDialog').open)$('timeCollectionDialog').close();
   reset();
@@ -657,9 +694,10 @@ const BildraumTimeline=(()=>{
  }
  function openGrid(event){leaveForGrid(event);}
  function openGallery(feed){leaveForGrid(null,feed);}
- function fromGrid(){
+ function fromGrid(anchor=''){
   if(!canReturn())return;
-  if(BildraumHistory.backTo('timeline',fromGrid))return;
+  if(typeof anchor!=='string')anchor='';
+  if(BildraumHistory.backTo('timeline',()=>fromGrid(anchor)))return;
   const {timelineY,timelineOrigin}=visit;
   resetGridDiscovery();
   if(collectionFilters)restoreAlbumFilters();
@@ -669,6 +707,7 @@ const BildraumTimeline=(()=>{
   visit.grid=false;
   syncScreen();
   renderCount();
+  if(anchor){focusTimelineEvent(anchor);return;}
   window.scrollTo(0,timelineY);
   const event=timelineEvent(timelineOrigin);
   (event?.querySelector('.timeline-photo-count')||$('timelineTitle')).focus({preventScroll:true});

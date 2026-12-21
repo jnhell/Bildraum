@@ -7,3 +7,12 @@ test('moment-grid suggestions omit current and empty moments and prefer followin
  assert.deepEqual(Array.from(ctx.gridRecommendations(moments,'e'),e=>e.id),['d','b','a']);assert.equal(ctx.gridRecommendations(moments,'missing').length,0);
  const layout=fs.readFileSync('grid-layout.js','utf8');assert.match(layout,/grid\.append\(groups\);BildraumTimeline\.renderGridTeasers\(\)/);
 });
+test('time-filter aliases resolve to an exact or overlapping timeline moment',()=>{
+ const s=fs.readFileSync('album-timeline.js','utf8'),ctx=vm.createContext({});
+ vm.runInContext(s.slice(s.indexOf('function momentForRange('),s.indexOf('function renderGridTeasers(')),ctx);
+ const a={id:'timeline:a',start:'2026-01-01T10:00:00',end:'2026-01-01T10:10:00',photos:[{takenAt:'2026-01-01T10:00:00'}]},b={id:'timeline:b',start:'2026-01-01T11:00:00',end:'2026-01-01T11:10:00',photos:[{takenAt:'2026-01-01T11:01:00'},{takenAt:'2026-01-01T11:10:00'}]};
+ assert.equal(ctx.momentForRange([a,b],{...a,id:'time:2026-01-01T10:00'}),a);
+ assert.equal(ctx.momentForRange([a,b],{id:'day:2026-01-01',start:'2026-01-01T00:00:00',end:'2026-01-01T23:59:59'}),b);
+ assert.equal(ctx.momentForRange([a,b],{id:'other',start:'2026-01-02T00:00:00',end:'2026-01-02T23:59:59'}),null);
+ assert.match(s,/openTimelineFromGrid\(current\?\.id\|\|''\)/);
+});

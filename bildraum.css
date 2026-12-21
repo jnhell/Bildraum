@@ -1218,3 +1218,9 @@ body.pro-mode #viewer.active #ratingPanel{display:none!important}
 .moment-grid-teasers>h2{font-size:var(--type-title);line-height:1.15;font-weight:600;margin:0 0 16px;padding-inline:var(--album-inset,16px)}
 .moment-grid-teasers .album-rail{align-items:stretch}
 #grid.focus-mode .moment-grid-teasers{display:none}
+
+/* 8.6.4 — moment-grid navigation uses the same section link as the album overview. */
+.moment-grid-teaser-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 var(--album-inset,16px);margin-bottom:16px}
+.moment-grid-teaser-heading>h2{font-size:var(--type-title);line-height:1.15;font-weight:600;margin:0}
+.moment-grid-overview{flex:none;display:inline-flex;align-items:center;gap:5px;padding:0;min-height:44px;white-space:nowrap}
+.moment-grid-overview svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
