@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'..','album-timeline.js'),'utf8').replace('return {filmMoments,','return {gridMomentDeck,filmMoments,');
+const deck=vm.runInNewContext(src+'\nBildraumTimeline.gridMomentDeck');
+const moments=['a','b','c','d'].map(id=>({id,photos:[{}]}));
+const result=(events,id)=>{const x=deck(events,id);return [Array.from(x.entries,e=>e.id),x.initial]};
+assert.deepEqual(result(moments,'a'),[['b','c','d'],0]);
+assert.deepEqual(result(moments,'b'),[['a','c','d'],1]);
+assert.deepEqual(result(moments,'d'),[['a','b','c'],2]);
+assert.deepEqual(result([moments[0]],'a'),[[],-1]);
+assert.deepEqual(result(moments,'missing'),[[],-1]);
+assert.deepEqual(result([moments[0],{id:'empty',photos:[]},moments[2]],'a'),[['c'],0]);
+console.log('Moment carousel: 6 navigation scenarios passed.');
