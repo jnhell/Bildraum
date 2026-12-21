@@ -17,10 +17,15 @@
   const scale=Math.max(w/iw,h/ih)*zoom,width=iw*scale,height=ih*scale;
   return {width,height,x:(width-w)*.5*clamp(x,-1,1),y:(height-h)*.5*clamp(y,-1,1)};
  }
- // A recessed photo window: the raised rim casts a shadow opposite the apparent motion.
+ // Calculate the directional shadow cast by the raised rim.
  function rimShadow(w,x=0,y=0){
   const depth=clamp(w*.038,8,18);
   return {x:depth*clamp(x,-1,1),y:depth*clamp(y,-1,1)};
+ }
+ // The recessed image and rim shadow move against the card tilt, independently of the foil.
+ function recessOffsets(travel,w,x,y){
+  const u=clamp(-x,-1,1),v=clamp(-y,-1,1);
+  return {image:{x:travel.x*u,y:travel.y*v},shadow:rimShadow(w,u,v)};
  }
  // Pick only bright local peaks, not broad bright areas. Downsampled pixels stay on-device.
  function findHighlights(rgba,w,h,max=10){
@@ -60,7 +65,7 @@
   return alignment*clamp(motion,0,1);
  }
  const eligible=(stars,enabled,normal)=>stars===5&&enabled!==false&&normal===true;
- if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta,findHighlights,sparkleStrength,rimShadow,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM};return;}
+ if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta,findHighlights,sparkleStrength,rimShadow,recessOffsets,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM};return;}
  const trigger=$('holoTrigger'),dialog=$('holoDialog'),stage=$('holoStage'),card=$('holoCard'),image=$('holoImage'),photoWindow=$('holoPhotoWindow'),plane=$('holoImagePlane'),glints=$('holoHighlights'),permission=$('holoPermission'),hint=$('holoHint'),setting=$('holoEnabled');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)'),seen=new Set(),detailSeen=new Set();
  const detailFlash=$('holoDetailFlash');let detailPending=null,detailFrame=0,detailTimer=0;
@@ -101,8 +106,8 @@
  }
  function positionCrop(){
   if(!travel)return;
-  plane.style.transform='translate3d(calc(-50% + '+(travel.x*pos.x).toFixed(2)+'px),calc(-50% + '+(travel.y*pos.y).toFixed(2)+'px),0)';
-  const rim=rimShadow(rimWidth,pos.x,pos.y);
+  const {image:offset,shadow:rim}=recessOffsets(travel,rimWidth,pos.x,pos.y);
+  plane.style.transform='translate3d(calc(-50% + '+offset.x.toFixed(2)+'px),calc(-50% + '+offset.y.toFixed(2)+'px),0)';
   photoWindow.style.setProperty('--rim-shadow-x',rim.x.toFixed(2)+'px');
   photoWindow.style.setProperty('--rim-shadow-y',rim.y.toFixed(2)+'px');
  }

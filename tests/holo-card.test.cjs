@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {eligible,tilt,crop,angleDelta,findHighlights,sparkleStrength,rimShadow,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM}=require('../holo-card.js');
+const {eligible,tilt,crop,angleDelta,findHighlights,sparkleStrength,rimShadow,recessOffsets,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM}=require('../holo-card.js');
 test('only five-star photographs in normal detail qualify; album opt-out wins',()=>{
  for(const stars of [0,1,2,3,4,6,undefined])assert.equal(eligible(stars,true,true),false);
  assert.equal(eligible(5,true,true),true);
@@ -122,4 +122,16 @@ test('detail highlights run top to bottom in less than half a second',()=>{
  assert.match(js,/viewer\.addEventListener\('pointerdown',clearDetailFlash/);
  assert.match(css,/holo-detail-spark 210ms/);
  assert.match(css,/\.holo-peak,#holoDetailFlash\{display:none!important/);
+});
+
+test('photo parallax and rim shadow both reverse relative to the card tilt, without increasing travel',()=>{
+ const travel=crop(360,480,750,1000,1,1);
+ for(const x of [-1,-.5,.5,1])for(const y of [-1,-.5,.5,1]){
+  const {image,shadow}=recessOffsets(travel,360,x,y);
+  assert.equal(image.x,-travel.x*x);assert.equal(image.y,-travel.y*y);
+  assert.deepEqual(shadow,rimShadow(360,-x,-y));
+ }
+ const neutral=recessOffsets(travel,360,0,0);
+ for(const val of [...Object.values(neutral.image),...Object.values(neutral.shadow)])assert.ok(val===0);
+ assert.match(fs.readFileSync('holo-card.js','utf8'),/recessOffsets\(travel,rimWidth,pos.x,pos.y\)/);
 });
