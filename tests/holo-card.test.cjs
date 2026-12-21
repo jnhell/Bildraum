@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {eligible,tilt,crop,angleDelta}=require('../holo-card.js');
+const {eligible,tilt,crop,angleDelta,findHighlights,sparkleStrength,ZOOM}=require('../holo-card.js');
 test('only five-star photographs in normal detail qualify; album opt-out wins',()=>{
  for(const stars of [0,1,2,3,4,6,undefined])assert.equal(eligible(stars,true,true),false);
  assert.equal(eligible(5,true,true),true);
@@ -41,9 +41,45 @@ test('sparkle is above the fixed photo viewer and below the app navigation',()=>
  const nav=Number(app.match(/header#navigation\{[^}]*z-index:(\d+)/)[1]);
  assert.ok(sparkle>viewer&&sparkle<nav);
 });
-test('reveal animation does not override immersive opacity',()=>{
- const css=fs.readFileSync('holo-card.css','utf8');
- const reveal=css.match(/@keyframes holo-reveal\{[^\n]+/)[0];
- assert.ok(!reveal.includes('opacity:'));
- assert.match(css,/#holoDialog\.is-immersed \.holo-entrance\{opacity:0/);
+test('the card itself is the clipped immersive viewport; there is no separate mode',()=>{
+ const html=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('holo-card.css','utf8'),js=fs.readFileSync('holo-card.js','utf8');
+ assert.match(html,/id="holoPhotoWindow"><div id="holoImagePlane"><img id="holoImage"/);
+ assert.match(html,/id="holoHighlights" aria-hidden="true"/);
+ assert.doesNotMatch(html,/holoImmersive|holoImmerse/);
+ assert.doesNotMatch(js,/setImmersed/);
+ assert.match(css,/\.holo-photo\{[^}]*overflow:hidden/);
+ assert.match(css,/@keyframes holo-card-flash/);
+ assert.ok(ZOOM>1&&ZOOM<1.4);
+ const fit=crop(100,150,100,150,1,1);
+ assert.ok(fit.x>0&&fit.y>0);
+});
+function picture(w,h,value=30){
+ const pixels=new Uint8ClampedArray(w*h*4);
+ for(let i=0;i<pixels.length;i+=4){pixels[i]=pixels[i+1]=pixels[i+2]=value;pixels[i+3]=255;}
+ return pixels;
+}
+function patch(pixels,w,h,cx,cy,r,value){
+ for(let y=Math.max(0,cy-r);y<=Math.min(h-1,cy+r);y++)for(let x=Math.max(0,cx-r);x<=Math.min(w-1,cx+r);x++){
+  const i=(y*w+x)*4;pixels[i]=pixels[i+1]=pixels[i+2]=value;
+ }
+}
+test('real bright peaks are located, capped and spread apart, without inventing lights',()=>{
+ const w=120,h=100,p=picture(w,h);
+ const spots=[[12,12],[35,12],[58,12],[81,12],[104,12],[12,35],[35,35],[58,35],[81,35],[104,35],[12,58],[35,58]];
+ for(const [x,y] of spots)patch(p,w,h,x,y,1,255);
+ const found=findHighlights(p,w,h);
+ assert.equal(found.length,10);
+ for(const point of found)assert.ok(spots.some(([x,y])=>Math.hypot(point.x*w-x,point.y*h-y)<3));
+ assert.equal(findHighlights(p,w,h,5).length,5);
+ assert.equal(findHighlights(p,w,h,0).length,0);
+ assert.deepEqual(findHighlights(picture(w,h,255),w,h),[]);
+ assert.deepEqual(findHighlights(picture(w,h,30),w,h),[]);
+ const broad=picture(w,h);patch(broad,w,h,60,50,35,255);
+ assert.deepEqual(findHighlights(broad,w,h),[]);
+});
+test('isolated bright highlights shimmer only near matching angles while moving',()=>{
+ assert.equal(sparkleStrength(.33,0,0,0),0);
+ assert.equal(sparkleStrength(.33,0,0,1),1);
+ assert.equal(sparkleStrength(-1,0,0,1),0);
+ assert.ok(sparkleStrength(.4,0,0,.7)>0);
 });

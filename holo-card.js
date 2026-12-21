@@ -1,22 +1,60 @@
 'use strict';
 (()=>{
  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+ const ZOOM=1.24;
  const angleDelta=(angle,origin)=>((angle-origin+540)%360)-180;
  function tilt(beta,gamma,origin,screenAngle=0){
   if(![beta,gamma,origin?.beta,origin?.gamma].every(Number.isFinite))return null;
   const x=angleDelta(gamma,origin.gamma),y=angleDelta(beta,origin.beta),r=screenAngle*Math.PI/180;
   return {x:clamp((x*Math.cos(r)+y*Math.sin(r))/24,-1,1),y:clamp((y*Math.cos(r)-x*Math.sin(r))/24,-1,1)};
  }
- function crop(w,h,iw,ih,x=0,y=0,zoom=1.18){
+ function crop(w,h,iw,ih,x=0,y=0,zoom=ZOOM){
   if(![w,h,iw,ih].every(n=>Number.isFinite(n)&&n>0))return null;
   const scale=Math.max(w/iw,h/ih)*zoom,width=iw*scale,height=ih*scale;
   return {width,height,x:(width-w)*.5*clamp(x,-1,1),y:(height-h)*.5*clamp(y,-1,1)};
  }
+ // Pick only bright local peaks, not broad bright areas. Downsampled pixels stay on-device.
+ function findHighlights(rgba,w,h,max=10){
+  const limit=clamp(Math.floor(max)||0,0,10);
+  if(!limit||w<9||h<9||rgba.length<w*h*4)return [];
+  const light=new Float32Array(w*h),sum=new Float64Array((w+1)*(h+1)),stride=w+1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=y*w+x,j=i*4;
+   light[i]=(rgba[j]*.2126+rgba[j+1]*.7152+rgba[j+2]*.0722)*rgba[j+3]/65025;
+   sum[(y+1)*stride+x+1]=light[i]+sum[y*stride+x+1]+sum[(y+1)*stride+x]-sum[y*stride+x];
+  }
+  function average(x,y,r){
+   const l=Math.max(0,x-r),t=Math.max(0,y-r),rgt=Math.min(w,x+r+1),b=Math.min(h,y+r+1);
+   return (sum[b*stride+rgt]-sum[t*stride+rgt]-sum[b*stride+l]+sum[t*stride+l])/((rgt-l)*(b-t));
+  }
+  const candidates=[],radius=Math.max(3,Math.round(Math.min(w,h)*.035));
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+   const v=light[y*w+x];if(v<.81)continue;
+   if(light[y*w+x-1]>v||light[y*w+x+1]>v||light[(y-1)*w+x]>v||light[(y+1)*w+x]>v)continue;
+   const near=average(x,y,1),surround=average(x,y,radius),contrast=v-surround;
+   if(contrast<.13||near-surround<.035)continue;
+   const flanks=[[x-radius,y],[x+radius,y],[x,y-radius],[x,y+radius]];
+   if(flanks.filter(([a,b])=>v-average(clamp(a,0,w-1),clamp(b,0,h-1),0)>.09).length<3)continue;
+   candidates.push({x:(x+.5)/w,y:(y+.5)/h,score:contrast*.72+v*.28});
+  }
+  candidates.sort((a,b)=>b.score-a.score);
+  const selected=[],gap=Math.max(4,Math.min(w,h)*.105);
+  for(const p of candidates){
+   if(selected.some(q=>Math.hypot((q.x-p.x)*w,(q.y-p.y)*h)<gap))continue;
+   selected.push(p);if(selected.length>=limit)break;
+  }
+  return selected;
+ }
+ function sparkleStrength(x,y,phase,motion){
+  const angle=x*Math.cos(phase)+y*Math.sin(phase);
+  const alignment=Math.max(0,1-Math.abs(angle-.33)/.28);
+  return alignment*clamp(motion,0,1);
+ }
  const eligible=(stars,enabled,normal)=>stars===5&&enabled!==false&&normal===true;
- if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta};return;}
- const trigger=$('holoTrigger'),dialog=$('holoDialog'),stage=$('holoStage'),card=$('holoCard'),image=$('holoImage'),immersion=$('holoImmersive'),immersiveImage=$('holoImmersiveImage'),toggle=$('holoImmerse'),permission=$('holoPermission'),hint=$('holoHint'),setting=$('holoEnabled');
+ if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta,findHighlights,sparkleStrength,ZOOM};return;}
+ const trigger=$('holoTrigger'),dialog=$('holoDialog'),stage=$('holoStage'),card=$('holoCard'),image=$('holoImage'),photoWindow=$('holoPhotoWindow'),plane=$('holoImagePlane'),glints=$('holoHighlights'),permission=$('holoPermission'),hint=$('holoHint'),setting=$('holoEnabled');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)'),seen=new Set();
- let current=null,currentAlbum=null,src='',immersed=false,opened=false,baseline=null,frame=0,target={x:0,y:0},pos={x:0,y:0},pointer=null,manualUntil=0,permissionGranted=false,sensorSeen=false;
+ let current=null,currentAlbum=null,src='',opened=false,baseline=null,frame=0,target={x:0,y:0},pos={x:0,y:0},pointer=null,manualUntil=0,permissionGranted=false,sensorSeen=false,travel=null,peaks=[],motion=0,highlightJob=0;
  function enabled(){return !!currentFolderId&&library.albums[currentFolderId]?.holoEnabled!==false;}
  function normal(){return !!(active&&!atHome&&!tagMode&&!detailReview&&!slidePlaying&&!window.BildraumPro?.isOpen()&&$('filterPanel').hidden);}
  function photoEligible(){return eligible(ratingOf(photos[index]),enabled(),normal());}
@@ -46,27 +84,52 @@
   if(!opened||current?.key!==photos[index]?.key||currentAlbum!==currentFolderId)return;
   const next=visualSource();
   if(!next||next===src)return;
-  src=next;image.src=next;immersiveImage.src=next;
+  src=next;++highlightJob;peaks=[];glints.replaceChildren();image.src=next;
  }
  function positionCrop(){
-  if(!immersed)return;
-  const fit=crop(immersion.clientWidth,immersion.clientHeight,immersiveImage.naturalWidth,immersiveImage.naturalHeight,pos.x,pos.y);
-  if(!fit)return;
-  immersiveImage.style.width=fit.width+'px';immersiveImage.style.height=fit.height+'px';
-  immersiveImage.style.transform='translate3d(calc(-50% + '+fit.x+'px),calc(-50% + '+fit.y+'px),0)';
+  if(!travel)return;
+  plane.style.transform='translate3d(calc(-50% + '+(travel.x*pos.x).toFixed(2)+'px),calc(-50% + '+(travel.y*pos.y).toFixed(2)+'px),0)';
+ }
+ function scanHighlights(){
+  if(!opened||!image.naturalWidth||!image.naturalHeight)return;
+  const job=++highlightJob;
+  // Delay the small canvas read until off the opening frame.
+  setTimeout(()=>{
+   if(!opened||job!==highlightJob)return;
+   try{
+    const scale=Math.min(1,192/Math.max(image.naturalWidth,image.naturalHeight));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+    const context=canvas.getContext('2d',{willReadFrequently:true});
+    if(!context)return;
+    context.drawImage(image,0,0,canvas.width,canvas.height);
+    const points=findHighlights(context.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
+    peaks=points.map((point,i)=>{
+     const el=document.createElement('span');el.className='holo-peak';
+     el.style.left=point.x*100+'%';el.style.top=point.y*100+'%';
+     el.style.setProperty('--peak-size',String(12+(i%3)*3)+'px');
+     return {el,phase:i*2.399963};
+    });
+    glints.replaceChildren(...peaks.map(p=>p.el));
+   }catch{/* No access to pixels: keep the foil effect, without fabricated highlights. */}
+  },180);
  }
  function render(){
   frame=0;
   if(!opened)return;
   const f=reduce.matches?1:.18;
-  pos.x+=(target.x-pos.x)*f;pos.y+=(target.y-pos.y)*f;
+  const dx=(target.x-pos.x)*f,dy=(target.y-pos.y)*f;
+  pos.x+=dx;pos.y+=dy;
+  motion=reduce.matches?0:Math.max(motion*.89,Math.min(1,Math.hypot(dx,dy)*32));
   stage.style.setProperty('--tilt-x',(-pos.y*13).toFixed(2)+'deg');
   stage.style.setProperty('--tilt-y',(pos.x*15).toFixed(2)+'deg');
   stage.style.setProperty('--foil-angle',(135+pos.x*58-pos.y*32).toFixed(1)+'deg');
   stage.style.setProperty('--shine-x',(50+pos.x*46).toFixed(1)+'%');
   stage.style.setProperty('--shine-y',(50+pos.y*46).toFixed(1)+'%');
   positionCrop();
-  if(Math.abs(target.x-pos.x)+Math.abs(target.y-pos.y)>.003)frame=requestAnimationFrame(render);
+  for(const p of peaks){const strength=sparkleStrength(pos.x,pos.y,p.phase,motion);p.el.style.opacity=strength.toFixed(3);p.el.style.setProperty('--peak-scale',(.65+strength*.65).toFixed(3));}
+  if(Math.abs(target.x-pos.x)+Math.abs(target.y-pos.y)>.003||motion>.008)frame=requestAnimationFrame(render);
  }
  function move(x,y){target={x:clamp(x,-1,1),y:clamp(y,-1,1)};if(!frame)frame=requestAnimationFrame(render);}
  function orient(e){
@@ -89,7 +152,7 @@
  stage.addEventListener('pointermove',pointerMove);
  function release(e){if(pointer!==e.pointerId)return;pointer=null;manualUntil=performance.now()+1000;}
  stage.addEventListener('pointerup',release);stage.addEventListener('pointercancel',release);stage.addEventListener('lostpointercapture',release);
- stage.addEventListener('pointerleave',()=>{if(pointer===null&&!immersed)move(0,0);});
+ stage.addEventListener('pointerleave',()=>{if(pointer===null)move(0,0);});
  stage.addEventListener('keydown',e=>{
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(e.key))return;
   e.preventDefault();manualUntil=performance.now()+1800;
@@ -100,21 +163,20 @@
   const ratio=image.naturalWidth&&image.naturalHeight?image.naturalWidth/image.naturalHeight:Number(current?.ratio)||1;
   const width=Math.max(1,Math.min(stage.clientWidth-48,720,Math.max(1,stage.clientHeight-85)*ratio+22));
   card.style.width=width+'px';
-  image.style.aspectRatio=String(ratio);
+  photoWindow.style.aspectRatio=String(ratio);
+  const fit=crop(photoWindow.clientWidth,photoWindow.clientHeight,image.naturalWidth||ratio,image.naturalHeight||1,1,1);
+  if(fit){travel=fit;plane.style.width=fit.width+'px';plane.style.height=fit.height+'px';}
   positionCrop();
- }
- function setImmersed(value){
-  immersed=value;dialog.classList.toggle('is-immersed',value);toggle.textContent=value?'Zur Karte':'Eintauchen';toggle.setAttribute('aria-pressed',String(value));immersion.setAttribute('aria-hidden',String(!value));card.setAttribute('aria-hidden',String(value));size();
  }
  function open(replay=false){
   if(opened||!photoEligible()||settling||!photos[index])return;
   const next=visualSource();if(!next){navNotice('Das Foto wird noch geladen.');return;}
   stopSlideshow();resetFade();clearGestures();clearTimeout(tapTimer);lastTap=0;
   current=photos[index];currentAlbum=currentFolderId;src='';opened=true;
-  baseline=null;sensorSeen=false;pointer=null;manualUntil=0;target={x:0,y:0};pos={x:0,y:0};
-  hint.textContent='Ziehe das Bild oder bewege die Maus.';
+  baseline=null;sensorSeen=false;pointer=null;manualUntil=0;target={x:0,y:0};pos={x:0,y:0};motion=0;travel=null;peaks=[];
+  hint.textContent='Neige die Karte oder ziehe das Bild.';
   permission.hidden=reduce.matches||permissionGranted||typeof window.DeviceOrientationEvent?.requestPermission!=='function';
-  setImmersed(false);dialog.showModal();updateSource();size();move(0,0);
+  dialog.showModal();updateSource();size();move(0,0);
   window.addEventListener('deviceorientation',orient,{passive:true});window.addEventListener('resize',resize);
   screen.orientation?.addEventListener?.('change',recenter);
   if(!replay)BildraumHistory.enter('photo-holo',hide,()=>open(true));
@@ -125,7 +187,7 @@
   if(!opened)return;
   opened=false;window.removeEventListener('deviceorientation',orient);window.removeEventListener('resize',resize);screen.orientation?.removeEventListener?.('change',recenter);
   cancelAnimationFrame(frame);frame=0;pointer=null;baseline=null;current=null;currentAlbum=null;src='';
-  dialog.close();image.removeAttribute('src');immersiveImage.removeAttribute('src');
+  dialog.close();++highlightJob;image.removeAttribute('src');glints.replaceChildren();peaks=[];travel=null;motion=0;
   if(!trigger.hidden)trigger.focus({preventScroll:true});
  }
  function close(){if(opened&&!BildraumHistory.close('photo-holo',hide))hide();}
@@ -137,9 +199,8 @@
   }catch{if(opened){permission.hidden=true;hint.textContent='Du kannst das Bild auch durch Ziehen bewegen.';}}
  });
  trigger.addEventListener('click',()=>open());$('holoClose').addEventListener('click',close);
- toggle.addEventListener('click',()=>setImmersed(!immersed));
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
- image.addEventListener('load',size);immersiveImage.addEventListener('load',positionCrop);
+ image.addEventListener('load',()=>{size();scanHighlights();});
  document.addEventListener('visibilitychange',()=>{if(opened)recenter();});
  reduce.addEventListener?.('change',()=>{if(opened){recenter();permission.hidden=reduce.matches||permissionGranted||typeof window.DeviceOrientationEvent?.requestPermission!=='function';}});
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
