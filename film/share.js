@@ -14,6 +14,14 @@
   if(typeof value!=='string'||value.length>max||required&&!value.trim())throw Error('Ungültige Filmdaten.');
   return value
  }
+ // The film contains only photographic settings; never GPS, dates, filenames or serials.
+ function captureDetails(data){
+  if(!data||typeof data!=='object')return null;
+  const result={};
+  for(const key of ['aperture','exposure','iso','focal'])if(Number.isFinite(data[key])&&data[key]>0)result[key]=data[key];
+  for(const key of ['make','model','lens'])if(typeof data[key]==='string'&&data[key].trim())result[key]=data[key].trim().slice(0,128);
+  return Object.keys(result).length?result:null;
+ }
  function clean(data,count){
   if(!data||!Number.isInteger(count)||count<1||count>36)throw Error('Ungültige Filmdaten.');
   if(!Array.isArray(data.events)||data.events.length>100)throw Error('Ungültige Momente.');
@@ -22,7 +30,12 @@
    if(!Array.isArray(data.focus)||data.focus.length!==count||data.focus.some(p=>p!==null&&(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>1||p.y<0||p.y>1)))throw Error('Ungültiger Bildfokus.');
    focus=data.focus.map(p=>p?{x:p.x,y:p.y}:null);
   }
-  return {...(focus?{focus}:{}),recipient:validText(data.recipient,26,true),title:validText(data.title,70,true),message:validText(data.message,600),
+  let capture;
+  if(data.capture!==undefined){
+   if(!Array.isArray(data.capture)||data.capture.length!==count)throw Error('Ungültige Aufnahmedaten.');
+   capture=data.capture.map(captureDetails);
+  }
+  return {...(capture?.some(Boolean)?{capture}:{}),...(focus?{focus}:{}),recipient:validText(data.recipient,26,true),title:validText(data.title,70,true),message:validText(data.message,600),
    cover:Number.isInteger(data.cover)&&data.cover>=0&&data.cover<count?data.cover:0,cta:data.cta===true,
    events:data.events.map(e=>{
     if(!Array.isArray(e.frames)||!e.frames.length||e.frames.length>count||!e.frames.every(i=>Number.isInteger(i)&&i>=0&&i<count))throw Error('Ungültige Momente.');
@@ -79,6 +92,6 @@
   try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>limit+28)throw Error('Filmdatei ist zu groß.');parts.push(value)}}finally{await reader.cancel().catch(()=>{})}
   return new Blob(parts,{type:'application/octet-stream'})
  }
- const api={seal,unseal,parse,link,download,apiOk,marker,limit};
+ const api={captureDetails,seal,unseal,parse,link,download,apiOk,marker,limit};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.BildraumFilmShare=api;
 })(globalThis);

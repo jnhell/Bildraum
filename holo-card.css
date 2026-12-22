@@ -62,3 +62,13 @@
 .holo-stars{position:relative;display:flex;justify-content:center;gap:6px;align-items:center;height:33px;color:#3b424d;text-shadow:0 1px 0 #fff;font-size:19px;letter-spacing:1px}
 @media (max-height:480px){.holo-head,.holo-foot{padding-block:5px}.holo-foot{gap:4px;flex-direction:row;flex-wrap:wrap}.holo-foot p{font-size:11px}.holo-stars{height:25px}#holoCard{padding:12px 12px 5px}.holo-head h2{font-size:14px}.holo-moment{font-size:15px;padding-bottom:5px}.holo-capture{padding:3px 1px}.holo-capture dt{font-size:9px}.holo-capture dd{font-size:12px}}
 @media(prefers-reduced-motion:reduce){#holoTrigger.holo-glint,#holoDialog[open] .holo-entrance{animation:none}#holoDialog[open] .holo-reveal-shine{animation:none}.holo-peak,#holoDetailFlash{display:none!important}#holoCard{transform:none}}
+/* Image-derived light, and the same lens/number treatment in both clients. */
+.shared-ambilight{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;overflow:hidden;z-index:0;opacity:.8;mask-image:linear-gradient(to bottom,transparent,#000 88px,#000 calc(100% - 88px),transparent);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 88px,#000 calc(100% - 88px),transparent)}
+.shared-ambilight img{display:block;width:100%;height:100%;object-fit:cover;filter:blur(30px) brightness(var(--ambient-brightness,.65)) saturate(var(--ambient-saturation,1.48));transform:scale(1.14)}
+.shared-ambilight::after{content:'';position:absolute;inset:0;background:linear-gradient(to right,#000,transparent 78px,transparent calc(100% - 78px),#000)}
+#holoStage{background:#08090c}
+.holo-ambient{width:100%;height:100%;max-width:1000px;opacity:.74}
+.holo-ambient img{filter:blur(64px) brightness(var(--ambient-brightness,.585)) saturate(var(--ambient-saturation,1.432))}
+.ambient-glow.shared-ambilight{top:calc(50% + var(--holo-top-inset,0px)/2)}
+.holo-meta{position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;color:#26303b;margin-top:6px;padding:2px 2px 1px;text-shadow:0 1px 0 #ffffff9e;font-size:10px;font-weight:600;line-height:1.28}
+.holo-equipment{min-width:0;display:grid;gap:2px}.holo-equipment span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.holo-number{flex:none;font-variant-numeric:tabular-nums;letter-spacing:.04em}

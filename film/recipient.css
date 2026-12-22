@@ -1,0 +1,26 @@
+/* Shared collector and ambient photo treatment, with the film's existing chrome. */
+[hidden]{display:none!important}
+#rail .film-ambient{width:calc(100% + 200px);height:calc(100% + 200px)}
+#rail .film-ambient img{inset:auto;position:relative;object-fit:cover}
+body.noLight .film-ambient{display:none}
+#rail .negative{isolation:isolate}
+#rail .detail-preview,#rail .detail-original{z-index:1}
+#filmGrid{margin-inline:max(calc(var(--photo-gap) / 3),env(safe-area-inset-left,0px)) max(calc(var(--photo-gap) / 3),env(safe-area-inset-right,0px))}
+.timeline-photo-glow{position:absolute;top:50%;left:50%;width:calc(100% + 28px);height:calc(100% + 26px);transform:translate(-50%,-50%);object-fit:cover;filter:blur(19px) saturate(1.25);opacity:.64;mix-blend-mode:screen;pointer-events:none}
+#holoTrigger{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));}
+#filmDownload{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0;z-index:108;background:#15181d80;border:1px solid #ffffff26;color:#e3e7ed;border-radius:50%}
+#filmDownload svg{width:22px;height:22px}
+body.stack #filmPrefs{visibility:hidden}
+#holoDialog{border-radius:0}
+#holoDialog img{max-width:none;max-height:none}
+#holoDialog h3{margin:0}
+#holoDialog .holo-capture{margin:0}
+#motionIntro,#photoDownload{padding:24px;line-height:1.45}
+#motionIntro h2,#photoDownload h2{margin:0 0 12px;font-size:23px}
+#motionIntro p,#photoDownload p{font-size:14px;color:#c5c6cb;margin:0 0 18px}
+#motionIntro button,#photoDownload button{width:100%;margin:5px 0}
+#motionYes,#downloadJPEG{background:#eee;color:#171719}
+#number{cursor:pointer;pointer-events:auto}
+body.film-negative #rail .negative{border:10px solid #211711;border-block-width:17px}
+body.film-negative #rail .negative::after{content:'';position:absolute;inset:-15px -7px;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 8px,#b9916e 8px 17px,transparent 17px 26px) top/100% 7px no-repeat,repeating-linear-gradient(90deg,transparent 0 8px,#b9916e 8px 17px,transparent 17px 26px) bottom/100% 7px no-repeat;z-index:4}
+body.film-negative #rail :is(.detail-original,.detail-preview){filter:invert(1) hue-rotate(180deg) sepia(.24)}

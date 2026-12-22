@@ -1244,3 +1244,4 @@ body.settings-open #settingsBackdrop{opacity:1;visibility:visible;pointer-events
  #filterPanel{width:min(var(--side-panel-width),100%);padding-left:0;border-left:1px solid var(--chrome-divider);box-shadow:-12px 0 36px #0005}
 }
 @media(prefers-reduced-motion:reduce){#settingsBackdrop{transition:none}}
+.settings-credit{color:#8f9196;font-size:11px;text-align:center;line-height:1.5;margin:28px 12px 12px}

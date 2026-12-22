@@ -54,9 +54,18 @@ test('sender only changes created film files; receiver has separate settings and
  assert.match(drive,/await checkFilmFile\(file\);/);
  assert.match(sender,/cta.checked=draft.cta===true/);
  assert.match(sender,/unseal\(await BildraumFilmShare.download/);
- assert.match(receiver,/gloss=true,tiltEnabled=true/);
+ assert.match(receiver,/gloss=true,tiltEnabled=holoCore.choice\(\)===true/);
  assert.match(receiver,/\.invite'\).hidden=film.cta!==true/);
  for(const id of ['motion','gloss','reflect'])assert.ok(!html.includes('id="'+id+'"'));
  assert.match(html,/id="reflection" type="checkbox" checked/);
  assert.match(html,/id="tiltEnabled" type="checkbox" checked/);
+});
+
+test('capture data is opt-in to the encrypted film format and sensitive fields are never exported',async()=>{
+ const source={iso:200,aperture:2.8,exposure:1/250,focal:35,make:'Lumix',model:'G9',lens:'35 mm',gps:'private',serial:'secret',date:'2020',filename:'private.jpg'};
+ const expected={iso:200,aperture:2.8,exposure:1/250,focal:35,make:'Lumix',model:'G9',lens:'35 mm'};
+ const sealed=await share.seal({...data,capture:[source,null]},images);
+ const result=await share.unseal(sealed.blob,sealed.key);
+ assert.deepEqual(result.data.capture,[expected,null]);
+ await assert.rejects(share.seal({...data,capture:[source]},images));
 });
