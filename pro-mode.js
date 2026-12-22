@@ -5,7 +5,6 @@
  const valid=(run,p)=>open&&run===session&&active&&photos[index]===p;
  const fmt=n=>Number(n).toLocaleString('de-DE',{maximumFractionDigits:2});
  const val=(id,text)=>{$(id).textContent=text||'—'};
- const exposure=n=>!Number.isFinite(n)||n<=0?'—':n<1?'1/'+fmt(1/n)+' s':fmt(n)+' s';
  function isOpen(){return open}
  function size(){
   if(!open)return;
@@ -40,8 +39,8 @@
   put(camera,cam);
  }
  function paint(){
-  val('proAperture',meta.aperture?'ƒ/'+fmt(meta.aperture):'');
-  val('proExposure',exposure(meta.exposure));val('proISO',meta.iso?fmt(meta.iso):'');val('proFocal',meta.focal?fmt(meta.focal)+' mm':'');
+  const capture=core.formatExposureValues(meta);
+  val('proAperture',capture.aperture);val('proExposure',capture.exposure);val('proISO',capture.iso);val('proFocal',capture.focal);
   const missing=!['aperture','exposure','iso','focal'].some(k=>Number.isFinite(meta[k])&&meta[k]>0),state=$('proMetadataState');state.hidden=!missing;state.textContent=metadataLoading?'Aufnahmedaten werden gelesen …':'Keine Aufnahmedaten verfügbar';
   const wb=[meta.whiteBalance,meta.temperature?fmt(meta.temperature)+' K':null].filter(Boolean).join(' · ');
   val('proWB',wb);

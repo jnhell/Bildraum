@@ -167,3 +167,25 @@ test('Holo button and its reserved space follow the floating menu; first-view ph
  const flash=js.slice(js.indexOf('function photoShown('),js.indexOf('function render(){'));
  assert.doesNotMatch(flash,/detailMenuOpen|menuVisible|ratingPanel/);
 });
+
+test('moment title belongs above the photo and EXIF plaque follows the stars, within the card sizing calculation',()=>{
+ const html=fs.readFileSync('index.html','utf8'),js=fs.readFileSync('holo-card.js','utf8'),css=fs.readFileSync('holo-card.css','utf8');
+ const card=html.slice(html.indexOf('id="holoCard"'),html.indexOf('class="holo-reveal-shine"'));
+ assert.ok(card.indexOf('id="holoMoment"')<card.indexOf('id="holoPhotoWindow"'));
+ assert.ok(card.indexOf('class="holo-stars"')<card.indexOf('id="holoCapture"'));
+ for(const field of ['Aperture','Exposure','ISO','Focal'])assert.ok(card.includes('id="holo'+field+'"'));
+ assert.match(js,/momentHeading\.hidden=!title/);
+ assert.match(js,/momentHeading\.offsetHeight\+card\.querySelector\('\.holo-stars'\)\.offsetHeight\+capturePanel\.offsetHeight/);
+ assert.match(css,/#holoCard\.holo-compact \.holo-capture\{grid-template-columns:repeat\(2,/);
+ assert.match(js,/captureRequest\?\.abort\(\);captureRequest=null/);
+});
+test('card reads cached EXIF instantly and ignores stale asynchronous metadata after opening another photo',async()=>{
+ const vm=require('node:vm'),js=fs.readFileSync('holo-card.js','utf8');
+ const values=[],title={},p={key:'a'},q={key:'b'};let resolveA,resolveB;
+ const core={cached:p=>({iso:p===q?200:100}),forPhoto:p=>new Promise(r=>p===q?resolveB=r:resolveA=r)};
+ const ctx=vm.createContext({window:{BildraumPhotoMetadata:core},BildraumTimeline:{photoMomentTitle:p=>p===q?'Zweiter Moment':'Erster Moment'},momentHeading:title,paintCapture:data=>values.push(data.iso),AbortController,current:p,currentAlbum:'album',opened:true,captureRequest:null});
+ vm.runInContext(js.slice(js.indexOf('function loadCardDetails('),js.indexOf('function size(){')),ctx);
+ ctx.loadCardDetails();assert.equal(title.textContent,'Erster Moment');assert.deepEqual(values,[100]);
+ ctx.current=q;ctx.loadCardDetails();assert.equal(title.textContent,'Zweiter Moment');resolveA({iso:999});await Promise.resolve();assert.deepEqual(values,[100,200]);
+ resolveB({iso:400});await Promise.resolve();assert.deepEqual(values,[100,200,400]);
+});

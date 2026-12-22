@@ -64,3 +64,12 @@ test('original metadata overrides Drive fallback, and failed/empty headers do no
  const raw={name:'a.RW2',driveId:'r'};const b=sample();new DataView(b).setUint16(2,0x55,true);header=new Blob([b]);
  assert.equal((await api.forPhoto(raw,{remote:true})).iso,400);
 });
+
+test('collectible capture values use the same German EXIF formatting as Pro mode without fabricating missing fields',()=>{
+ const {formatExposureValues:fmt}=require('../photo-metadata.js');
+ assert.deepEqual(fmt({aperture:2.8,exposure:1/500,iso:400,focal:35}),{aperture:'ƒ/2,8',exposure:'1/500 s',iso:'400',focal:'35 mm'});
+ assert.deepEqual(fmt({aperture:0,exposure:2.5,iso:NaN,focal:-2}),{aperture:'—',exposure:'2,5 s',iso:'—',focal:'—'});
+ assert.deepEqual(fmt(null),{aperture:'—',exposure:'—',iso:'—',focal:'—'});
+ const pro=fs.readFileSync('pro-mode.js','utf8'),holo=fs.readFileSync('holo-card.js','utf8');
+ assert.match(pro,/core\.formatExposureValues\(meta\)/);assert.match(holo,/BildraumPhotoMetadata\?\.formatExposureValues\(data\)/);
+});

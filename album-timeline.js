@@ -903,6 +903,14 @@ const BildraumTimeline=(()=>{
   for(const image of previews.get(photo)||[])albumPreview(image,photo);
   for(const image of gridTeaserPreviews.get(photo)||[])albumPreview(image,photo);
  }
+ // Read the same moment membership and displayed title as the timeline, including deleted events.
+ function photoMomentTitle(photo){
+  if(!photo?.takenAt||!currentFolderId)return '';
+  const settings=library.albums[currentFolderId];
+  const matches=events(allPhotos,normalizeTimeCollections(settings?.timeCollections),settings?.timeNotes||[],settings?.deletedTimeEvents||[]).filter(event=>event.photos.some(p=>p.key===photo.key));
+  const event=matches.find(e=>e.id===gridTimeRange?.id)||matches.find(e=>eventTitle(e))||matches[0];
+  return event?(eventTitle(event)||fallbackEventTitle(event)):'';
+ }
  function filmMoments(picks){
   const settings=library.albums[currentFolderId],allowed=new Set(picks.map(p=>p.key));
   return events(allPhotos,normalizeTimeCollections(settings?.timeCollections),settings?.timeNotes||[],settings?.deletedTimeEvents||[]).flatMap(event=>{
@@ -912,5 +920,5 @@ const BildraumTimeline=(()=>{
    return [{id:event.id,title:eventTitle(event)||fallbackEventTitle(event),description:plainNote(noteBody(body)).slice(0,1000),keys}]
   })
  }
- return {filmMoments,init,isOpen,canReturn,openGallery,render,renderLanding,renderGridTeasers,reset,cleanNotes,cleanDeletedEvents,refresh,previews:()=>previews};
+ return {photoMomentTitle,filmMoments,init,isOpen,canReturn,openGallery,render,renderLanding,renderGridTeasers,reset,cleanNotes,cleanDeletedEvents,refresh,previews:()=>previews};
 })();

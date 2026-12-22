@@ -76,6 +76,7 @@
  const trigger=$('holoTrigger'),dialog=$('holoDialog'),stage=$('holoStage'),card=$('holoCard'),image=$('holoImage'),photoWindow=$('holoPhotoWindow'),plane=$('holoImagePlane'),glints=$('holoHighlights'),permission=$('holoPermission'),hint=$('holoHint'),setting=$('holoEnabled');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)'),seen=new Set(),detailSeen=new Set();
  const detailFlash=$('holoDetailFlash');let detailPending=null,detailFrame=0,detailTimer=0;
+ const momentHeading=$('holoMoment'),capturePanel=$('holoCapture');let captureRequest=null;
  let current=null,currentAlbum=null,src='',opened=false,baseline=null,frame=0,tiltTarget={x:0,y:0},pos={x:0,y:0},pointer=null,manualUntil=0,permissionGranted=false,sensorSeen=false,travel=null,peaks=[],motion=0,highlightJob=0,rimWidth=0;
  function enabled(){return !!currentFolderId&&library.albums[currentFolderId]?.holoEnabled!==false;}
  function normal(){return !!(active&&!atHome&&!tagMode&&!detailReview&&!slidePlaying&&!window.BildraumPro?.isOpen()&&$('filterPanel').hidden);}
@@ -246,14 +247,39 @@
   e.preventDefault();manualUntil=performance.now()+1800;
   if(e.key==='Home')recenter();else move(tiltTarget.x+(e.key==='ArrowRight'?.2:e.key==='ArrowLeft'?-.2:0),tiltTarget.y+(e.key==='ArrowDown'?.2:e.key==='ArrowUp'?-.2:0));
  });
+ function paintCapture(data){
+  const values=window.BildraumPhotoMetadata?.formatExposureValues(data)||{};
+  for(const [id,key] of [['holoAperture','aperture'],['holoExposure','exposure'],['holoISO','iso'],['holoFocal','focal']]){
+   const value=values[key]||'—',el=$(id);el.textContent=value;el.title=value;
+  }
+ }
+ function loadCardDetails(){
+  captureRequest?.abort();
+  const p=current,album=currentAlbum,core=window.BildraumPhotoMetadata;
+  const title=BildraumTimeline.photoMomentTitle(p);
+  momentHeading.textContent=title;momentHeading.title=title;momentHeading.hidden=!title;
+  paintCapture(core?.cached(p));
+  if(!core)return;
+  const request=captureRequest=new AbortController();
+  void core.forPhoto(p,{remote:true,signal:request.signal}).then(data=>{
+   if(opened&&current===p&&currentAlbum===album&&captureRequest===request&&!request.signal.aborted)paintCapture(data);
+  }).catch(()=>{});
+ }
  function size(){
   if(!opened)return;
   const ratio=image.naturalWidth&&image.naturalHeight?image.naturalWidth/image.naturalHeight:Number(current?.ratio)||1;
   const style=getComputedStyle(card);
   const horizontal=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+2;
-  const vertical=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+card.querySelector('.holo-stars').offsetHeight+2;
-  const width=Math.max(1,Math.min(stage.clientWidth-48,720,Math.max(1,stage.clientHeight-vertical-36)*ratio+horizontal));
-  card.style.width=width+'px';
+  const paddingVertical=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+2;
+  let width=Math.max(1,Math.min(stage.clientWidth-48,720));
+  // Re-measure wrapped titles and compact two-column specs after narrowing the card.
+  for(let pass=0;pass<4;pass++){
+   card.style.width=width+'px';card.classList.toggle('holo-compact',width-horizontal<248);
+   const chrome=paddingVertical+momentHeading.offsetHeight+card.querySelector('.holo-stars').offsetHeight+capturePanel.offsetHeight;
+   const next=Math.max(1,Math.min(width,Math.max(1,stage.clientHeight-chrome-36)*ratio+horizontal));
+   if(width-next<.5||pass===3)break;
+   width=next;
+  }
   photoWindow.style.aspectRatio=String(ratio);
   rimWidth=photoWindow.clientWidth;
   const fit=crop(rimWidth,photoWindow.clientHeight,image.naturalWidth||ratio,image.naturalHeight||1,1,1);
@@ -266,6 +292,7 @@
   stopSlideshow();resetFade();clearGestures();clearTimeout(tapTimer);lastTap=0;
   clearDetailFlash();current=photos[index];currentAlbum=currentFolderId;src='';opened=true;
   card.dataset.foil=foilPattern(detailKey(current));
+  loadCardDetails();
   baseline=null;sensorSeen=false;pointer=null;manualUntil=0;tiltTarget={x:0,y:0};pos={x:0,y:0};motion=0;travel=null;peaks=[];
   hint.textContent='Neige die Karte oder ziehe das Bild.';
   permission.hidden=reduce.matches||permissionGranted||typeof window.DeviceOrientationEvent?.requestPermission!=='function';
@@ -278,7 +305,7 @@
  function resize(){size();recenter();}
  function hide(){
   if(!opened)return;
-  opened=false;window.removeEventListener('deviceorientation',orient);window.removeEventListener('resize',resize);screen.orientation?.removeEventListener?.('change',recenter);
+  opened=false;captureRequest?.abort();captureRequest=null;window.removeEventListener('deviceorientation',orient);window.removeEventListener('resize',resize);screen.orientation?.removeEventListener?.('change',recenter);
   cancelAnimationFrame(frame);frame=0;pointer=null;baseline=null;current=null;currentAlbum=null;src='';
   dialog.close();++highlightJob;image.removeAttribute('src');glints.replaceChildren();peaks=[];travel=null;motion=0;
   if(!trigger.hidden)trigger.focus({preventScroll:true});

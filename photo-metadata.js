@@ -102,7 +102,13 @@
   return out;
  }
  const hasExposure=d=>['aperture','exposure','iso','focal'].every(k=>Number.isFinite(d?.[k])&&d[k]>0);
- if(typeof module==='object'&&module.exports){module.exports={decode,read,histogram,orientedPoint,validPoint,driveData,hasExposure,LIMIT};return}
+ // Shared photography labels for the Pro panel and collectible cards.
+ function formatExposureValues(data={}){
+  const valid=n=>Number.isFinite(n)&&n>0,fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
+  const {aperture,exposure,iso,focal}=data||{};
+  return {aperture:valid(aperture)?'ƒ/'+fmt(aperture):'—',exposure:valid(exposure)?(exposure<1?'1/'+fmt(1/exposure):fmt(exposure))+' s':'—',iso:valid(iso)?fmt(iso):'—',focal:valid(focal)?fmt(focal)+' mm':'—'};
+ }
+ if(typeof module==='object'&&module.exports){module.exports={decode,read,histogram,orientedPoint,validPoint,driveData,hasExposure,formatExposureValues,LIMIT};return}
  const cache=new WeakMap(),pending=new WeakMap();
  function cached(photo){if(!photo)return null;const record=cache.get(photo);const data={...photo.driveMetadata,...record?.data};return Object.keys(data).length?data:null;}
  async function remember(photo,blob){
@@ -140,5 +146,5 @@
   })();
   pending.set(photo,job);try{return await job}finally{if(pending.get(photo)===job)pending.delete(photo)}
  }
- root.BildraumPhotoMetadata={decode,read,histogram,orientedPoint,validPoint,driveData,hasExposure,forPhoto,cached,remember};
+ root.BildraumPhotoMetadata={decode,read,histogram,orientedPoint,validPoint,driveData,hasExposure,formatExposureValues,forPhoto,cached,remember};
 })(typeof window==='undefined'?globalThis:window);

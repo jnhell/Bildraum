@@ -18,3 +18,16 @@ test('time-filter aliases resolve to an exact or overlapping timeline moment',()
  assert.equal(ctx.momentForRange([a,b],{id:'other',start:'2026-01-02T00:00:00',end:'2026-01-02T23:59:59'}),null);
  assert.match(s,/openTimelineFromGrid\(current\?\.id\|\|''\)/);
 });
+
+test('Holo moment title respects actual timeline membership, named notes, deleted ranges and current range preference',()=>{
+ const p={key:'a',takenAt:'2026-01-02T10:00:00'},q={key:'b',takenAt:'2026-01-02T18:00:00'},undated={key:'c'};
+ const settings={timeCollections:[],timeNotes:[],deletedTimeEvents:[]};
+ const ctx=vm.createContext({currentFolderId:'album',library:{albums:{album:settings}},allPhotos:[p,q,undated],gridTimeRange:null,normalizeTimeCollections:r=>r||[],photoInTimeRange:(photo,r)=>photo.takenAt>=r.start&&photo.takenAt<=r.end,compareCapturePhotos:(a,b)=>a.takenAt.localeCompare(b.takenAt),captureBursts:photos=>photos.map(p=>({start:p.takenAt,end:p.takenAt,pictures:[p]}))});
+ const api=vm.runInContext(fs.readFileSync('album-timeline.js','utf8')+'\nBildraumTimeline',ctx);
+ assert.equal(api.photoMomentTitle(p),'Am Vormittag');assert.equal(api.photoMomentTitle(undated),'');
+ settings.timeCollections=[{id:'one',title:'Im Park',start:p.takenAt,end:p.takenAt},{id:'two',title:'Sommerurlaub',start:p.takenAt,end:p.takenAt}];
+ assert.equal(api.photoMomentTitle(p),'Im Park');ctx.gridTimeRange={id:'two'};assert.equal(api.photoMomentTitle(p),'Sommerurlaub');
+ settings.timeNotes=[{id:'n',event:'two',title:'Sonnenstrahlen'}];assert.equal(api.photoMomentTitle(p),'Sonnenstrahlen');
+ settings.deletedTimeEvents=[{id:'one',start:p.takenAt,end:p.takenAt,hidePhotos:true,noteIds:[]},{id:'two',start:p.takenAt,end:p.takenAt,hidePhotos:true,noteIds:['n']}];
+ assert.equal(api.photoMomentTitle(p),'');assert.equal(api.photoMomentTitle(q),'Am Abend');
+});
