@@ -196,3 +196,42 @@ body:has(#filmLab[open]){overflow:hidden}
 body.picking .filmStart{display:none!important}
 #studio .film-page-head{flex-wrap:nowrap}
 #studio .film-page-content h1:focus{outline:none}
+
+/* Live contact-sheet reordering: small visual grip, full-size touch target. */
+#studio .film-order-sort-row{margin:0 0 12px}
+#studio .film-order-sort{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:44px;border-radius:10px;background:var(--chrome-surface,#202123);font-size:14px;font-weight:500}
+#studio .film-order-sort svg{width:18px;height:18px}
+#studio .film-order-status{font-size:12px;margin:6px 2px 0;color:#b9b9be;line-height:1.35}
+#studio .film-order-status:empty{display:none}
+#studio .film-order-grid{position:relative}
+#studio .film-order-card{will-change:auto}
+#studio .film-order-card.dragging{opacity:1;outline:2px dashed #ffffff70;outline-offset:-2px;background:#ffffff0b}
+#studio .film-order-card.dragging img{opacity:.13}
+#studio .film-order-card.dragging .film-order-number,#studio .film-order-card.dragging .film-order-handle{opacity:0}
+#studio .film-order-handle{right:1px;bottom:1px;width:44px;height:44px;padding:0;display:grid;place-items:end;background:transparent;border-radius:0;cursor:grab;touch-action:none}
+#studio .film-order-handle svg{width:23px;height:23px;padding:3px;background:#111b;border-radius:5px;margin:3px;stroke-width:2.6}
+#studio .film-order-ghost{position:fixed;left:0;top:0;z-index:20;margin:0;padding:0;min-width:0;min-height:0;outline:1px solid #ffffff85;overflow:hidden;border-radius:5px;background:#161616;box-shadow:0 8px 26px #000b;pointer-events:none;transform-origin:center;display:block;will-change:transform}
+#studio .film-order-ghost img{width:100%;height:100%;object-fit:cover}
+#studio .film-order-ghost .film-order-handle{display:none}
+#studio .film-order-help{font-size:12px;color:#a8a9ae;margin:10px 0 22px;line-height:1.4}
+#studio .film-order-cta{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 14px;margin:24px 0 0;border-radius:12px;background:var(--chrome-surface,#202123);cursor:pointer}
+#studio .film-order-cta span{display:grid;gap:4px;min-width:0}
+#studio .film-order-cta strong{font-size:15px;font-weight:500}
+#studio .film-order-cta small{font-size:12px;color:#aeb0b6}
+#studio .film-order-cta input{appearance:none;display:block;flex:0 0 42px;width:42px;height:25px;margin:0;border:1px solid #ffffff30;border-radius:20px;background:#4b4c52;position:relative;cursor:pointer;transition:background .16s ease}
+#studio .film-order-cta input::after{content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;background:#e8e8ea;border-radius:50%;transition:transform .16s ease}
+#studio .film-order-cta input:checked{background:#e8e8ea;border-color:#e8e8ea}
+#studio .film-order-cta input:checked::after{background:#222;transform:translateX(17px)}
+#studio .film-order-cta input:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){#studio .film-order-cta input,#studio .film-order-cta input::after{transition:none}}
+
+/* Quiet overlapping prints rather than an envelope in the landing-page teaser. */
+.film-photo-pile{flex:0 0 94px;width:94px;height:82px;position:relative;display:block;isolation:isolate;pointer-events:none;margin:0 1px}
+.film-pile-print{position:absolute;left:10px;top:8px;width:74px;height:64px;border:3px solid #e8e4de;border-bottom-width:5px;border-radius:2px;box-shadow:0 2px 5px #0007;background:#d8d2c8;display:grid;place-items:center;overflow:hidden}
+.film-pile-print img{display:block;width:100%;height:100%;object-fit:cover;min-height:0}
+.film-pile-layer-2{transform:translate(-5px,0) rotate(-13deg);background:#c9c4ba}
+.film-pile-layer-1{transform:translate(6px,1px) rotate(11deg);background:#ddd8cd}
+.film-pile-layer-0{transform:translate(0,-2px) rotate(-3deg)}
+.film-pile-print svg{width:23px;height:23px;fill:none;stroke:#77736d;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.film-widget-card{padding:14px 18px;gap:18px;min-height:106px}
+#studio .film-order-help{margin:8px 0 12px}
