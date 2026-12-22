@@ -1159,9 +1159,11 @@ function syncCollector(){
 }
 function setNegative(on){
  negativeMode=on;document.body.classList.toggle('film-negative',on);
- if(on)notice('Negativ · Tippe auf die Bildnummer, um zurückzukehren.');
+ $('#number').classList.toggle('is-negative',on);
  syncCollector();
 }
+$('#number').addEventListener('pointerdown',e=>e.stopPropagation());
+$('#number').addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();$('#number').click()}});
 $('#number').addEventListener('click',()=>{
  if(negativeMode){setNegative(false);return}
  clearTimeout(negativeTimer);negativeTimer=setTimeout(()=>negativeTaps=0,1600);
