@@ -49,8 +49,37 @@ test('Color cards put available neutrals first and use measured, non-fixed hue p
 test('film landing teaser omits redundant actions and progress, but the full lab retains them',()=>{
  const teaser=read(sender,' function renderLanding(){',' $(\'albumFilmAll\').onclick');
  assert.doesNotMatch(teaser,/film-widget-footer|Alle Filme|Neuer Film|progress\(copy,item\)/);
- assert.match(teaser,/Film erstellen/);assert.match(teaser,/Weitergestalten/);
+ assert.match(teaser,/Film erstellen/);assert.match(teaser,/Film öffnen/);
  const lab=read(sender,' function renderLab(){',' function hideLab(');
  assert.match(lab,/Neuer Film/);assert.match(lab,/progress\(copy,item\)/);
  assert.match(html,/id="albumFilmAll"/);
+});
+
+const setup=vm.runInNewContext(read(sender,' function hasSetup(',' function attach(')+';hasSetup');
+test('New films enter setup, configured and legacy films open directly',()=>{
+ assert.equal(setup({setupComplete:false,cover:'first'}),false);
+ assert.equal(setup({setupComplete:true}),true);
+ assert.equal(setup({cover:'first'}),true);
+ assert.equal(setup({keys:[],events:[]}),false);
+});
+const reorder=vm.runInNewContext(read(sender,' function reorderFrames(',' function orderPage(')+';reorderFrames');
+test('Dedicated ordering moves frames without dropping or duplicating photos',()=>{
+ const frames=['a','b','c','d'];
+ assert.equal(reorder(frames,0,3),true);
+ assert.deepEqual(frames,['b','c','d','a']);
+ assert.equal(reorder(frames,3,1),true);
+ assert.deepEqual(frames,['b','a','c','d']);
+ assert.equal(reorder(frames,4,0),false);
+ assert.equal(reorder(frames,0,-1),false);
+});
+test('Grid only selects; step flow and separate ordering are destinations from overview',()=>{
+ const grid=read(sender,' function paintTiles(){',' function field(');
+ assert.match(grid,/dataset.filmSelected/);
+ assert.doesNotMatch(grid,/ondragstart|ondrop|reorderFrames|moveFrame/);
+ assert.match(sender,/if\(!draft.setupComplete\)\{editStep/);
+ assert.match(sender,/Reihenfolge speichern/);
+ assert.match(sender,/Film fertigstellen/);
+ assert.match(sender,/draft.setupComplete=true/);
+ const menu=read(sender,' function manageItem(',' // The album widget');
+ assert.doesNotMatch(menu,/field\(/);
 });
