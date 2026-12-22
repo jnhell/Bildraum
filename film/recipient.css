@@ -24,3 +24,5 @@ body.stack #filmPrefs{visibility:hidden}
 body.film-negative #rail .negative{border:10px solid #211711;border-block-width:17px}
 body.film-negative #rail .negative::after{content:'';position:absolute;inset:-15px -7px;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 8px,#b9916e 8px 17px,transparent 17px 26px) top/100% 7px no-repeat,repeating-linear-gradient(90deg,transparent 0 8px,#b9916e 8px 17px,transparent 17px 26px) bottom/100% 7px no-repeat;z-index:4}
 body.film-negative #rail :is(.detail-original,.detail-preview){filter:invert(1) hue-rotate(180deg) sepia(.24)}
+
+#number.is-negative::before{content:"NEG · ";font-size:10px;color:#edb480} #number:focus-visible{outline:2px solid #fff;outline-offset:3px}

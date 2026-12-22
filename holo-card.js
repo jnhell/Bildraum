@@ -114,6 +114,7 @@
   const album=atHome?null:currentFolderId;
   $('holoSettings').hidden=!album;
   setting.checked=!!album&&enabled();
+  const tiltOption=$('holoTiltEnabled');if(tiltOption)tiltOption.checked=choice()!==false;
   const p=photos[index];
   // Refitting on preference/rating changes also keeps the button out of the picture.
   if(active&&p){const inset=detailInset(p,viewer.clientWidth,viewer.clientHeight,p.ratio||1);if((parseFloat($('base').style.getPropertyValue('--holo-top-inset'))||0)!==inset)fitImage(large,p.ratio);}
