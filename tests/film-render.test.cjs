@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const source=fs.readFileSync('film/preview.js','utf8');
 test('film retains low resolution canvases and Blob URLs rather than a full canvas per photo',()=>{
  assert.match(source,/420\/Math.max\(w,h\)/);
- assert.match(source,/photoSources.push\(\{url,thumb:tile.toDataURL/);
+ assert.match(source,/photoSources.push\(\{key:String\(i\),ratio:w\/h,url,thumb:tile.toDataURL/);
  assert.doesNotMatch(source,/tile.width=w;tile.height=h/);
  assert.match(source,/webglcontextlost.*renderer\(true\)/);
  assert.match(source,/for\(const paper of \[\.\.\.fronts,back,closedBack,\.\.\.flaps\]\)draw.forget\(paper\)/);
@@ -17,12 +17,12 @@ test('detail maintains a visible thumbnail and upgrades three nearby frames inde
  }
  function item(){
   const preview=image(),original=image(),light=image();
-  return {hidden:false,style:{},firstElementChild:{style:{setProperty(){}}},querySelectorAll:()=>[preview,original,light],querySelector:selector=>({'.detail-preview':preview,'.detail-original':original,'.light':light}[selector])};
+  return {hidden:false,style:{},firstElementChild:{style:{setProperty(){}}},querySelectorAll:()=>[preview,original,light],querySelector:selector=>({'.detail-preview':preview,'.detail-original':original,'.film-ambient img':light}[selector])};
  }
  const frames=[item(),item(),item()],panel={style:{}},status={};
  const photoSources=Array.from({length:6},(_,i)=>({width:800,height:600,url:'full-'+i,thumb:'thumb-'+i}));
  const timers=new Map();let seq=0;
- const ctx=vm.createContext({frames,photoSources,panel,status,cursor:2,current:2,last81:5,Math,clamp:n=>Math.min(1,Math.max(0,n)), $:s=>s==='#detail'?panel:status,
+ const ctx=vm.createContext({holo:null,syncCollector(){},frames,photoSources,panel,status,cursor:2,current:2,last81:5,Math,clamp:n=>Math.min(1,Math.max(0,n)), $:s=>s==='#detail'?panel:status,
  setTimeout:fn=>{timers.set(++seq,fn);return seq},clearTimeout:id=>timers.delete(id)});
  const start=source.indexOf('function detailStatus()'),end=source.indexOf('function stackLayout');
  vm.runInContext(source.slice(start,end),ctx);

@@ -159,7 +159,7 @@ test('Holo action uses free top/right letterbox space and only reserves a rail f
 
 test('Holo button and its reserved space follow the floating menu; first-view photo glints do not',()=>{
  const js=fs.readFileSync('holo-card.js','utf8'),html=fs.readFileSync('index.html','utf8');
- assert.match(js,/function detailMenuOpen\(\)\{return menuVisible&&!ratingPanel\.hidden;\}/);
+ assert.match(js,/function detailMenuOpen\(\)\{return host\?host.menu\(\):menuVisible&&!ratingPanel\.hidden;\}/);
  assert.match(js,/function detailInset[\s\S]*?if\(!normal\(\)\|\|!detailMenuOpen\(\)/);
  assert.match(js,/const allowed=!!p&&photoEligible\(\)&&detailMenuOpen\(\)/);
  assert.match(js,/new MutationObserver\(sync\)\.observe\(ratingPanel,\{attributes:true,attributeFilter:\['hidden'\]\}\)/);
@@ -183,9 +183,18 @@ test('card reads cached EXIF instantly and ignores stale asynchronous metadata a
  const vm=require('node:vm'),js=fs.readFileSync('holo-card.js','utf8');
  const values=[],title={},p={key:'a'},q={key:'b'};let resolveA,resolveB;
  const core={cached:p=>({iso:p===q?200:100}),forPhoto:p=>new Promise(r=>p===q?resolveB=r:resolveA=r)};
- const ctx=vm.createContext({window:{BildraumPhotoMetadata:core},BildraumTimeline:{photoMomentTitle:p=>p===q?'Zweiter Moment':'Erster Moment'},momentHeading:title,paintCapture:data=>values.push(data.iso),AbortController,current:p,currentAlbum:'album',opened:true,captureRequest:null});
+ const ctx=vm.createContext({host:null,$:()=>({}),index:0,photos:[p,q],size(){},window:{BildraumPhotoMetadata:core},BildraumTimeline:{photoMomentTitle:p=>p===q?'Zweiter Moment':'Erster Moment'},momentHeading:title,paintCapture:data=>values.push(data.iso),AbortController,current:p,currentAlbum:'album',opened:true,captureRequest:null});
  vm.runInContext(js.slice(js.indexOf('function loadCardDetails('),js.indexOf('function size(){')),ctx);
  ctx.loadCardDetails();assert.equal(title.textContent,'Erster Moment');assert.deepEqual(values,[100]);
  ctx.current=q;ctx.loadCardDetails();assert.equal(title.textContent,'Zweiter Moment');resolveA({iso:999});await Promise.resolve();assert.deepEqual(values,[100,200]);
  resolveB({iso:400});await Promise.resolve();assert.deepEqual(values,[100,200,400]);
+});
+
+test('receiver uses the identical collector code and markup, real photo light and numbered camera details',()=>{
+ const receiver=fs.readFileSync('film/preview.js','utf8'),film=fs.readFileSync('film/preview.html','utf8'),main=fs.readFileSync('index.html','utf8');
+ assert.match(receiver,/holoCore.mount\(/);
+ assert.match(receiver,/rating:p=>votes\[Number\(p\?\.key\)\]/);
+ for(const id of ['holoStage','holoMeta','holoNumber','holoLens','holoCamera','holoAmbientImage'])for(const doc of [film,main])assert.ok(doc.includes('id="'+id+'"'));
+ assert.match(film,/href="..\/holo-card.css"/);
+ assert.match(receiver,/new File\(\[photos81\[current\]\]/);
 });

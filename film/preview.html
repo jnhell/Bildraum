@@ -299,7 +299,7 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 #filmGrid img,#feed img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #filmImageStatus{position:absolute;bottom:60px;left:8px;right:8px;text-align:center;margin:0;padding:6px;color:#ddd;background:#101014db;border-radius:8px;font-size:12px;z-index:4}
 #filmImageStatus[hidden]{display:none}
-</style>
+</style><link rel="stylesheet" href="../holo-card.css"><link rel="stylesheet" href="recipient.css">
 <main aria-label="Fototüten im Abholfach"><div id="objects" hidden>
 <section id="detail" hidden aria-label="Detailansicht">
 <div id="position"><i></i><i></i><output id="number" aria-live="polite"></output><i></i><i></i></div>
@@ -384,5 +384,13 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 <div id="drafts"></div><button id="addEvent">+ Ereignis</button>
 <p><button id="shareFilm">Filmlink erstellen</button></p><output id="report"></output>
 <div id="result" hidden><input readonly aria-label="Filmlink" id="filmURL"><button id="copyLink">Link kopieren</button> <a id="previewFilm">Vorschau</a></div>
-</dialog><script src="../ui-components.js"></script><script src="../image-focus.js"></script><script src="share.js"></script><script src="preview.js"></script>
+</dialog><button id="holoTrigger" type="button" aria-label="Holo-Karte entdecken" title="Holo-Karte entdecken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2l2.4 6.6L19 11l-6.6 2.4L10 20l-2.4-6.6L1 11l6.6-2.4L10 2zM19 3v6m-3-3h6M20 15v6m-3-3h6"/></svg></button>
+<dialog id="holoDialog" aria-labelledby="holoTitle">
+ <div class="holo-head"><h2 id="holoTitle">Holo-Karte</h2><button id="holoClose" type="button" aria-label="Holo-Karte schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+ <div id="holoStage" tabindex="0" role="group" aria-label="Foto durch Ziehen oder Pfeiltasten bewegen">
+  <span id="holoAmbient" class="shared-ambilight holo-ambient" aria-hidden="true"><img id="holoAmbientImage" alt=""></span><div class="holo-entrance"><div id="holoCard"><h3 id="holoMoment" class="holo-moment" hidden></h3><div class="holo-photo" id="holoPhotoWindow"><div id="holoImagePlane"><img id="holoImage" draggable="false" alt="Dein Fünf-Sterne-Foto"><span id="holoHighlights" aria-hidden="true"></span></div></div><div class="holo-stars" aria-label="Fünf Sterne">★★★★★</div><dl class="holo-capture" id="holoCapture" aria-label="Aufnahmedaten"><div><dt>Blende</dt><dd id="holoAperture">—</dd></div><div><dt aria-label="Belichtungszeit">Zeit</dt><dd id="holoExposure">—</dd></div><div><dt>ISO</dt><dd id="holoISO">—</dd></div><div><dt>Brennweite</dt><dd id="holoFocal">—</dd></div></dl><div id="holoMeta" class="holo-meta"><div class="holo-equipment"><span id="holoCamera"></span><span id="holoLens"></span></div><span id="holoNumber" class="holo-number"></span></div><span class="holo-reveal-shine" aria-hidden="true"></span></div></div>
+ </div>
+ <div class="holo-foot"><p id="holoHint">Neige die Karte oder ziehe das Bild.</p><button id="holoPermission" type="button" hidden>Neigung erlauben</button></div>
+</dialog>
+<span id="holoDetailFlash" hidden></span><dialog id="motionIntro" aria-labelledby="motionIntroTitle"><h2 id="motionIntroTitle">Ein Film zum Anfassen</h2><p>Neige dein Handy, um den Fotoglanz und die Holo-Karten zu entdecken. Du kannst die Neigung jederzeit in den Einstellungen ausschalten.</p><button id="motionYes" type="button">Neigung erlauben</button><button id="motionNo" type="button">Ohne Neigung</button></dialog><button id="filmDownload" type="button" aria-label="Foto speichern" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg></button><dialog id="photoDownload" aria-label="Foto speichern"><h2>Foto speichern</h2><button id="downloadJPEG">Herunterladen</button><button id="shareJPEG" hidden>Foto teilen</button><p>Als Hintergrundbild: Speichere das Foto und wähle es in den Hintergrundeinstellungen deines Geräts aus.</p><form method="dialog"><button>Fertig</button></form></dialog><script src="../photo-metadata.js"></script><script src="../holo-card.js"></script><script src="../ui-components.js"></script><script src="../image-focus.js"></script><script src="share.js"></script><script src="preview.js"></script>
 </html>

@@ -235,3 +235,21 @@ body.picking .filmStart{display:none!important}
 .film-pile-print svg{width:23px;height:23px;fill:none;stroke:#77736d;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .film-widget-card{padding:14px 18px;gap:18px;min-height:106px}
 #studio .film-order-help{margin:8px 0 12px}
+.film-widget-multi>.film-widget-card{flex:0 0 min(41%,180px);flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:12px;padding:14px 12px;min-height:174px}
+.film-widget-multi .film-photo-pile{align-self:center;flex:none}
+.film-widget-multi .film-widget-copy{width:100%;margin-top:auto}
+.film-widget-multi>.film-widget-more{justify-content:center;align-items:center;text-align:center;color:#ddd;gap:8px}
+.film-widget-more>span{font-size:23px}
+#studio .film-overview-cta{margin-top:0}
+#studio .choices button{opacity:.52;transition:opacity .2s,transform .2s,outline-color .2s;outline:2px solid transparent;outline-offset:-2px}
+#studio .choices button[aria-pressed=true]{opacity:1;outline-color:#fff;transform:scale(.97)}
+#studio .choices button[aria-pressed=true]::after{animation:film-check-in .23s cubic-bezier(.16,.76,.25,1) both}
+#studio .film-moment-toggle{border:1px solid transparent;transition:background .2s,border-color .2s}
+#studio .film-moment-toggle[aria-pressed=true]{background:#343941;border-color:#8795aa}
+#studio .film-moment-mark{display:grid;place-items:center;flex:none;width:24px;height:24px;background:#ffffff13;border-radius:50%;font-size:16px}
+#studio .film-moment-toggle[aria-pressed=true] .film-moment-mark{background:#eee;color:#121212;animation:film-check-in .24s ease-out both}
+#studio .film-moment-card{animation:film-moment-enter .24s ease-out both}
+.film-moment-count{color:#c3c4c8;font-size:12px}
+@keyframes film-check-in{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes film-moment-enter{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#studio .choices button,#studio .film-moment-toggle{transition:none}#studio .choices button[aria-pressed=true]::after,#studio .film-moment-toggle[aria-pressed=true] .film-moment-mark,#studio .film-moment-card{animation:none}}

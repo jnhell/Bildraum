@@ -34,7 +34,7 @@ test('Color cards use distinct hues, prefer unused covers and count exact filter
 });
 test('Film landing widget follows per-album feature and section preferences',()=>{
  assert.match(sender,/enabled\(\)&&albumLanding&&!atHome&&!loading&&albumSectionEnabled\('albumFilmSection'\)/);
- assert.match(sender,/const items=drafts.length\?drafts:shared/);
+ assert.match(sender,/const items=\[\.\.\.drafts,\.\.\.shared\]/);
  assert.match(html,/\['albumFilmSection','Deine Filme'\]/);
  assert.match(sender,/BildraumHistory.enter\('film-lab'/);
  assert.match(sender,/BildraumHistory.close\('film-lab'/);
@@ -77,7 +77,7 @@ test('Grid only selects; step flow and separate ordering are destinations from o
  assert.match(grid,/dataset.filmSelected/);
  assert.doesNotMatch(grid,/ondragstart|ondrop|reorderFrames|moveFrame/);
  assert.match(sender,/!draft.setupComplete\)goSetup/);
- assert.match(sender,/draft.picks=list;draft.cta=cta;save\(\)/);
+ assert.match(sender,/draft.picks=list;save\(\)/);
  assert.match(sender,/Film fertigstellen/);
  assert.match(sender,/draft.setupComplete=true/);
  const menu=read(sender,' function manageItem(',' // The album widget');
@@ -118,13 +118,18 @@ test('Actual browser-history popstate returns from a film subpage to overview, t
  api.filmSubpage(()=>view='title');history.go(-1);assert.equal(view,'overview');
  history.go(-1);assert.equal(view,'lab');assert.equal(api.history.includes('film-overview'),false);
 });
-test('Film landing page uses photo piles, not envelopes, and order editor has a CTA switch',()=>{
+test('Film landing page uses photo piles, not envelopes, and overview has a CTA switch',()=>{
  const teaser=read(sender,' function renderLanding(){',' $(\'albumFilmAll\').onclick');
  assert.match(teaser,/photoPile\(teaser,null\)/);
  assert.match(teaser,/photoPile\(card,item\)/);
  assert.doesNotMatch(teaser,/envelope\(/);
  const order=read(sender,' function orderPage(){',' function editStep(');
- assert.match(order,/setAttribute\('role','switch'\)/);
+ assert.doesNotMatch(order,/setAttribute\('role','switch'\)/);
+ const overview=read(sender,' function overview(){',' function reorderFrames(');
+ assert.match(overview,/setAttribute\('role','switch'\)/);
+ assert.doesNotMatch(overview,/envelope\(|film-order-mini|Titelbild/);
+ assert.match(teaser,/items.slice\(0,3\)/);
+ assert.match(teaser,/Alle .*Filme ansehen/);
  assert.match(order,/card.animate/);
  assert.match(order,/grid.setPointerCapture/);
 });

@@ -265,7 +265,7 @@
   section.hidden=!visible;
   if(!visible){landingSignature='';widget.replaceChildren();return;}
   const {drafts,shared,archive}=filmGroups(book().films);
-  const items=drafts.length?drafts:shared;
+  const items=[...drafts,...shared];
   const signature=JSON.stringify([currentFolderId,drafts.map(f=>[f.id,f.title,f.name,f.keys.length,stackPhotos(f).map(p=>p.url)]),shared.map(f=>[f.id,f.title,f.name,f.keys.length,f.share?.url,stackPhotos(f).map(p=>p.url)]),archive.length,items.length?null:stackPhotos(null).map(p=>p.url)]);
   if(signature===landingSignature)return;
   landingSignature=signature;widget.replaceChildren();
@@ -276,7 +276,7 @@
    make('span',copy,'Film erstellen →').className='film-widget-link';return
   }
   const rail=make('div',widget);rail.className='film-widget-rail';
-  for(const item of items.slice(0,6)){
+  for(const item of items.slice(0,3)){
    const card=button(rail,'',()=>openFilm(item));card.className='film-widget-card';
    photoPile(card,item);
    const copy=make('span',card);copy.className='film-widget-copy';
@@ -284,6 +284,8 @@
    if(item.share)make('span',copy,statusFor(item)).className='film-widget-link';
    else make('span',copy,'Film öffnen →').className='film-widget-link';
   }
+  if(items.length>1)rail.classList.add('film-widget-multi');
+  if(items.length>3){const more=button(rail,'',()=>openLab());more.className='film-widget-card film-widget-more';make('strong',more,'Alle '+items.length+' Filme ansehen');make('span',more,'→');}
  }
  $('albumFilmAll').onclick=()=>openLab();
  function manager(photo=null){
@@ -426,9 +428,9 @@
   const content=make('main',studio);content.className='film-page-content';
   if(step!==null){
    const progress=make('div',content);progress.className='film-step';
-   make('span',progress,'Schritt '+(step+1)+' von 3');
+   make('span',progress,'Schritt '+(step+1)+' von 2');
    const track=make('div',progress);track.className='film-step-track';
-   for(let i=0;i<3;i++){const part=make('i',track);part.classList.toggle('done',i<=step)}
+   for(let i=0;i<2;i++){const part=make('i',track);part.classList.toggle('done',i<=step)}
   }
   const heading=make('h1',content,title);heading.tabIndex=-1;heading.focus({preventScroll:true});
   const footer=make('footer',studio);footer.className='film-page-footer';
@@ -442,37 +444,36 @@
    if(currentFolderId===folder&&stored&&attach(stored))overview()
   });
   overview();
-  if(selected().length&&!draft.setupComplete)goSetup(Math.min(2,draft.setupStep||0))
+  if(selected().length&&!draft.setupComplete)goSetup(Math.min(1,draft.setupStep||0))
  }
  function overview(){
   const item=draftItem();if(!item)return;
   token++;
   const {content,footer}=page(item.title||'Neuer Film',()=>closeFilm());
   const hero=make('div',content);hero.className='film-overview-hero';
-  envelope(hero,item,true);
+  photoPile(hero,item);
   const meta=make('div',hero);meta.className='film-overview-meta';
   make('strong',meta,item.name?'Für '+item.name:'Deine Fototüte');
   make('span',meta,item.keys.length+' / 36 Fotos');
   if(item.share)make('span',meta,statusFor(item));
   const photos=make('section',content);photos.className='film-overview-section';make('h2',photos,'Fotos');
-  if(selected().length){
-   const mini=make('div',photos);mini.className='film-order-mini';
-   selected().slice(0,6).forEach(p=>thumb(mini,p));
-  }
   const photoActions=make('div',photos);photoActions.className='film-action-group';
   action(photoActions,'Bilder auswählen',filmIcons.photos,()=>resume(item),item.keys.length+' ausgewählt',true);
-  const order=action(photoActions,'Reihenfolge festlegen',filmIcons.order,()=>filmSubpage(orderPage),'Kontaktbogen sortieren & Filmabschluss',true);
+  const order=action(photoActions,'Reihenfolge festlegen',filmIcons.order,()=>filmSubpage(orderPage),'Kontaktbogen sortieren',true);
   order.disabled=!selected().length;
   const design=make('section',content);design.className='film-overview-section';make('h2',design,'Gestaltung');
   const edits=make('div',design);edits.className='film-action-group';
   const personal=action(edits,'Fototüte & persönliche Nachricht',filmIcons.envelope,()=>filmSubpage(()=>editStep(0,false)),item.name?'Empfänger und Filmtitel':'Noch nicht gestaltet',true);
-  const cover=action(edits,'Titelbild',filmIcons.cover,()=>filmSubpage(()=>editStep(1,false)),item.cover?'Ausgewähltes Foto ändern':'Foto auswählen',true);
-  const moments=action(edits,'Momente zusammenstellen',filmIcons.moments,()=>filmSubpage(()=>editStep(2,false)),item.events.length?item.events.length+' '+(item.events.length===1?'Moment':'Momente'):'Keine Momente',true);
-  for(const b of [personal,cover,moments])b.disabled=!draft.setupComplete||!selected().length;
+  const moments=action(edits,'Momente zusammenstellen',filmIcons.moments,()=>filmSubpage(()=>editStep(1,false)),item.events.length?item.events.length+' '+(item.events.length===1?'Moment':'Momente'):'Keine Momente',true);
+  for(const b of [personal,moments])b.disabled=!draft.setupComplete||!selected().length;
+  const delivery=make('section',content);delivery.className='film-overview-section';make('h2',delivery,'Versand');
+  const ctaLabel=make('label',delivery);ctaLabel.className='film-order-cta film-overview-cta';
+  const ctaCopy=make('span',ctaLabel);make('strong',ctaCopy,'Bildraum-Einladung mitschicken');make('small',ctaCopy,'Am Ende des Films anzeigen');
+  const toggle=make('input',ctaLabel);toggle.type='checkbox';toggle.setAttribute('role','switch');toggle.checked=draft.cta===true;toggle.onchange=()=>{draft.cta=toggle.checked;save()};
   if(item.share)make('p',content,'Änderungen betreffen deinen lokalen Entwurf, nicht den bereits freigegebenen Film.').className='film-menu-note';
   const status=make('p',content,'');status.className='film-inline-status';status.setAttribute('role','status');
   if(!draft.setupComplete){
-   button(footer,selected().length?'Film gestalten':'Bilder auswählen',()=>selected().length?goSetup(draft.setupStep||0):resume(item)).className='primary';return
+   button(footer,selected().length?'Film gestalten':'Bilder auswählen',()=>selected().length?goSetup(Math.min(1,draft.setupStep||0)):resume(item)).className='primary';return
   }
   const preview=button(footer,'Vorschau',async()=>{
    preview.disabled=send.disabled=true;
@@ -504,7 +505,7 @@
   catch{/* A missing timestamp must never be replaced with a guessed capture date. */}
  }
  function orderPage(){
-  const list=[...selected()];let activeIndex=0,cta=draft.cta===true,drag=null,sorting=false,suppressClick=false,saveButton=null;
+  const list=[...selected()];let activeIndex=0,drag=null,sorting=false,suppressClick=false,saveButton=null;
   const {content,footer}=page('Reihenfolge festlegen',returnToOverview);
   const sortRow=make('div',content);sortRow.className='film-order-sort-row';
   const sort=button(sortRow,'',async()=>{
@@ -528,9 +529,6 @@
   const next=button(controls,'',()=>moveFrame(activeIndex,activeIndex+1));next.innerHTML=icon('m9 6 6 6-6 6');next.setAttribute('aria-label','Foto nach hinten verschieben');
   const help=make('p',content,'Ziehe am kleinen Griff. Die Fotos rücken direkt an ihren neuen Platz.');help.className='film-order-help';
   const grid=make('div',content);grid.className='film-order-grid';
-  const ctaLabel=make('label',content);ctaLabel.className='film-order-cta';
-  const copy=make('span',ctaLabel);make('strong',copy,'Bildraum-Einladung mitschicken');make('small',copy,'Am Ende des Films anzeigen');
-  const toggle=make('input',ctaLabel);toggle.type='checkbox';toggle.setAttribute('role','switch');toggle.checked=cta;toggle.onchange=()=>{cta=toggle.checked};
   const cards=new Map(),animations=new Map();
   function refresh(){
    position.textContent='Foto '+(activeIndex+1)+' von '+list.length;
@@ -618,12 +616,12 @@
   cancelFilmDrag=()=>finishDrag(false);
   syncCards();
   button(footer,'Abbrechen',returnToOverview);
-  saveButton=button(footer,'Speichern',()=>{if(drag||sorting)return;draft.picks=list;draft.cta=cta;save();returnToOverview()});saveButton.className='primary'
+  saveButton=button(footer,'Speichern',()=>{if(drag||sorting)return;draft.picks=list;save();returnToOverview()});saveButton.className='primary'
  }
  function editStep(step,first){
   if(first&&draft.setupComplete)return overview();
   const item=draftItem();if(!item||!selected().length)return overview();
-  const titles=['Fototüte & Nachricht','Titelbild wählen','Momente auswählen'];
+  const titles=['Fototüte & Nachricht','Momente auswählen'];
   const edit={name:draft.name,title:draft.title,message:draft.message,cover:draft.cover||selected()[0].key,
    events:draft.events.map(e=>({...e,keys:new Set(e.keys)}))};
   const back=()=>{if(first&&step>0){commit(false);draft.setupStep=step-1;save();backFilmPage(()=>editStep(step-1,true))}else returnToOverview()};
@@ -635,28 +633,27 @@
    name=field(personal,'Empfänger',edit,'name',26);name.placeholder='Für wen ist der Film?';
    title=field(personal,'Filmtitel (optional)',edit,'title',70);title.placeholder='Ein Titel für deine Erinnerungen';
    field(personal,'Persönliche Nachricht (optional)',edit,'message',600,true).placeholder='Was möchtest du mitgeben?'
-  }else if(step===1){
-   make('p',content,'Dieses Foto erscheint auf deiner Fototüte.');
-   const coverPreview=make('div',content);coverPreview.className='film-cover-preview';
-   function preview(){coverPreview.replaceChildren();const p=selected().find(p=>p.key===edit.cover);if(p)thumb(coverPreview,p)}
-   preview();choices(content,k=>edit.cover===k,k=>{edit.cover=k;preview()}).classList.add('film-cover-choices')
   }else{
    const offered=BildraumTimeline.filmMoments(selected());
    make('p',content,'Fasse Fotos aus deinem Film zu gemeinsamen Erinnerungen zusammen. Dieser Schritt ist optional.');
    const suggestions=make('div',content);suggestions.className='film-moment-suggestions';
    const cards=make('div',content);cards.className='film-moment-cards';
+   const boxes=new Map();
+   function remove(event){edit.events.splice(edit.events.indexOf(event),1);boxes.get(event)?.remove();boxes.delete(event);suggest()}
    function card(event){
-    const box=make('fieldset',cards);box.className='film-moment-card';
+    const box=make('fieldset',cards);box.className='film-moment-card';boxes.set(event,box);
     field(box,'Titel',event,'title',70);field(box,'Beschreibung (optional)',event,'description',1000,true);
-    choices(box,k=>event.keys.has(k),k=>event.keys.has(k)?event.keys.delete(k):event.keys.add(k));
-    button(box,'Moment entfernen',()=>{edit.events.splice(edit.events.indexOf(event),1);box.remove();suggest()}).className='film-subtle-action'
+    const count=make('small',box,event.keys.size+' Fotos ausgewählt');count.className='film-moment-count';
+    choices(box,k=>event.keys.has(k),k=>{if(event.keys.has(k))event.keys.delete(k);else event.keys.add(k);count.textContent=event.keys.size+' Fotos ausgewählt'});
+    button(box,'Moment entfernen',()=>remove(event)).className='film-subtle-action'
    }
    function suggest(){
     suggestions.replaceChildren();
-    const available=offered.filter(e=>!edit.events.some(x=>x.id===e.id));
-    if(available.length)make('h2',suggestions,'Aus deiner Zeitleiste');
-    for(const e of available){
-     action(suggestions,e.title,filmIcons.moments,()=>{const event={...e,keys:new Set(e.keys)};edit.events.push(event);card(event);suggest()},e.keys.length+' Fotos',true)
+    if(offered.length)make('h2',suggestions,'Aus deiner Zeitleiste');
+    for(const e of offered){
+     const existing=edit.events.find(x=>x.id===e.id);
+     const row=action(suggestions,e.title,filmIcons.moments,()=>{if(existing)remove(existing);else{const event={...e,keys:new Set(e.keys)};edit.events.push(event);card(event);suggest()}},(existing?'Aktiv · ':'')+e.keys.length+' Fotos',false);
+     row.classList.add('film-moment-toggle');row.setAttribute('aria-pressed',String(!!existing));make('span',row,existing?'✓':'+').className='film-moment-mark';
     }
    }
    suggest();edit.events.forEach(card);
@@ -667,8 +664,7 @@
    if(step===0){
     if(validate&&!edit.name.trim()){status.textContent='Bitte den Namen des Empfängers eintragen.';name.focus();return false}
     Object.assign(draft,{name:edit.name.trim(),title:edit.title.trim()||(edit.name.trim()?'Für '+edit.name.trim():''),message:edit.message})
-   }else if(step===1)draft.cover=edit.cover;
-   else{
+   }else{
     if(validate&&edit.events.some(e=>!e.title.trim()||!e.keys.size)){status.textContent='Jeder Moment braucht einen Titel und mindestens ein Foto.';return false}
     draft.events=edit.events
    }
@@ -676,9 +672,9 @@
   }
   if(first&&step>0)button(footer,'Zurück',back);
   else if(!first)button(footer,'Abbrechen',returnToOverview);
-  button(footer,first?(step===2?'Film fertigstellen':'Weiter'):'Speichern',()=>{
+  button(footer,first?(step===1?'Film fertigstellen':'Weiter'):'Speichern',()=>{
    if(!commit())return;
-   if(first&&step<2){draft.setupStep=step+1;save();BildraumHistory.enter('film-page',()=>replaySetup(step));editStep(step+1,true)}
+   if(first&&step<1){draft.setupStep=step+1;save();BildraumHistory.enter('film-page',()=>replaySetup(step));editStep(step+1,true)}
    else{if(first){draft.setupComplete=true;draft.setupStep=0;save()}returnToOverview()}
   }).className='primary'
  }
@@ -694,7 +690,7 @@
   const focus=pics.map(p=>{const f=window.BildraumFocus?.pointFor(p);return f?{x:f.x,y:f.y}:null});
   return {...(focus.some(Boolean)?{focus}:{}),recipient:source.name.trim(),title:source.title.trim(),message:source.message.trim(),cover:Math.max(0,pics.findIndex(p=>p.key===source.cover)),cta:cta===true,events:source.events.map(e=>({title:e.title,description:e.description,frames:pics.flatMap((p,i)=>(e.keys instanceof Set?e.keys.has(p.key):e.keys.includes(p.key))?[i]:[])})).filter(e=>e.title.trim()&&e.frames.length)}
  }
- async function collectPhotos(pics,status,cancelled,forShare=false){
+ async function collectPhotos(pics,status,cancelled,forShare=false,capture=[]){
   const images=[];
   for(const [i,p] of pics.entries()){
    if(cancelled())return;
@@ -712,16 +708,19 @@
    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));
    image.removeAttribute('src');c.width=0;
    if(!blob)throw Error('Vorschau konnte nicht erstellt werden.');
-   images.push(blob)
+   images.push(blob);
+   const meta=await window.BildraumPhotoMetadata?.forPhoto(p,{remote:true,signal:AbortSignal.timeout(6000)}).catch(()=>null);
+   capture.push(BildraumFilmShare.captureDetails(meta));
   }
   return cancelled()?null:images
  }
  async function showPreview(status,pics=[...selected()],data=filmData(pics,draft.cta)){
   const request=++token,epoch=selectionEpoch;
   const cancelled=()=>request!==token||!studio.open||epoch!==selectionEpoch;
-  const images=await collectPhotos(pics,status,cancelled);
+  const capture=[];const images=await collectPhotos(pics,status,cancelled,false,capture);
   if(!images||cancelled())return;
   if(cancelled())return;
+  if(capture.some(Boolean))data.capture=capture;
   status.textContent='Lokale Vorschau · '+pics.length+(pics.length===1?' Bild':' Bilder');
   const frame=make('iframe',screen);frame.title='Empfängervorschau';
   frame.src='./film/preview.html';
@@ -749,7 +748,7 @@
   if(!pics){status.textContent='Einige Fotos fehlen. Öffne das vollständige Album.';return}
   const cancelled=()=>request!==token||epoch!==selectionEpoch||!studio.open;
   try{
-   const images=await collectPhotos(pics,status,cancelled);if(!images||cancelled())return;
+   const capture=[];const images=await collectPhotos(pics,status,cancelled,false,capture);if(!images||cancelled())return;
    const cols=Math.ceil(Math.sqrt(images.length)),rows=Math.ceil(images.length/cols),canvas=document.createElement('canvas');
    canvas.width=1800;canvas.height=1200;
    const ctx=canvas.getContext('2d');ctx.fillStyle='#faf9f7';ctx.fillRect(0,0,1800,1200);ctx.fillStyle='#252525';ctx.font='36px sans-serif';ctx.fillText('BILDRAUM · '+item.title,32,55,1720);
@@ -800,7 +799,7 @@
   const check=make('label',studio);check.className='filmCheck';
   const cta=make('input',check);cta.type='checkbox';cta.checked=draft.cta===true;
   make('span',check,'Bildraum-Einladung (CTA) am Ende mitschicken');
-  make('p',studio,'Nur diese Fotos und die Texte des Films werden verschlüsselt in deinem Google Drive abgelegt. Jede Person mit dem vollständigen Link kann den Film öffnen. Du kannst die Freigabe später beenden.');
+  make('p',studio,'Nur diese Fotos, fotografische Aufnahmedaten (ohne Standort) und die Texte des Films werden verschlüsselt in deinem Google Drive abgelegt. Jede Person mit dem vollständigen Link kann den Film öffnen. Du kannst die Freigabe später beenden.');
   const setup=make('details',studio);setup.open=!readApiKey();make('summary',setup,'Einmalige Google-Drive-Einrichtung');
   make('p',setup,'Für den Empfang ohne Google-Anmeldung brauchst du einen öffentlichen, auf Bildraum und die Drive API eingeschränkten Browser-API-Schlüssel. Kein OAuth-Client-Secret.');
   const instructions=make('a',setup,'API-Schlüssel in Google Cloud verwalten');instructions.href='https://console.cloud.google.com/apis/credentials';instructions.target='_blank';instructions.rel='noopener noreferrer';
@@ -821,7 +820,8 @@
    try{
     await drive.authorizeFilm();
     if(request!==token||epoch!==selectionEpoch||currentFolderId!==folder||!studio.open)throw Error('Filmversand abgebrochen.');
-    const images=await collectPhotos(pics,status,()=>request!==token||!studio.open||epoch!==selectionEpoch,true);
+    const capture=[];const images=await collectPhotos(pics,status,()=>request!==token||!studio.open||epoch!==selectionEpoch,true,capture);
+    if(capture.some(Boolean))data.capture=capture;
     if(!images)throw Error('Filmversand abgebrochen.');
     status.textContent='Film wird verschlüsselt …';
     const sealed=await BildraumFilmShare.seal(data,images);
