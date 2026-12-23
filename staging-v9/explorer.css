@@ -112,3 +112,6 @@ html:not(.stage-ready) body>*:not(#stageBootstrapStatus):not(script){visibility:
  #empty .explorer-icon:hover,#empty .explorer-pin:hover{background:#ffffff0e}
 }
 @media(prefers-reduced-motion:reduce){#empty #homeLibraryNav button,#empty .explorer-pin svg,#empty .explorer-icon svg,.explorer-row,#empty #recentList .recent-row{transition:none}.explorer-skeleton,#explorerRefresh.is-loading svg{animation:none}}
+/* Keep the secondary import action legible and the staging/version control one line. */
+#empty #homeLower #entryActions #createAlbum{color:#e8e8ed}
+header#navigation #homeVersion{flex:0 0 auto;width:auto;white-space:nowrap;min-width:max-content;padding-inline:12px}
