@@ -76,7 +76,7 @@
  const eligible=(stars,enabled,normal)=>stars===5&&enabled!==false&&normal===true;
  if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta,findHighlights,sparkleStrength,rimShadow,recessOffsets,collectorNumber,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM};return;}
  const tiltKey='bildraum.holo.tilt.v1',ambientKey='bildraum.holo.ambient.v1';
- let localAmbient=false;
+ let localAmbient=true;
  function ambientChoice(){try{const saved=localStorage.getItem(ambientKey);return saved===null?localAmbient:saved==='true'}catch{return localAmbient}}
  function setAmbientChoice(on){localAmbient=!!on;try{localStorage.setItem(ambientKey,String(localAmbient))}catch{}}
 
