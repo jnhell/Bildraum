@@ -106,3 +106,17 @@ JPEG preview otherwise. License and build/source references are under
 from two solid colors; the browser smoke page is `staging-v9-heic-check.html`.
 No external image converter, no change to Google permissions, and no live
 promotion. Other unsupported HEIF sequence variants may still fail.
+
+## 9.0 RC4 — preview-first loading
+
+Drive grid/album previews use local cache, a simple thumbnail GET, an authenticated
+thumbnail GET if needed, or a display-only native Google thumbnail. Native
+previews are not persisted, used for pixel analysis, or sent to external services.
+The allowed thumbnail hosts are limited to Google. Large (over 4 MiB) or unknown
+size originals without available previews are deferred; smaller visible files may
+generate a thumbnail from one original at a time. Automatic original downloads
+for the home screen, grid enhancement, and detail neighbor preloading are off.
+The open photo receives screen quality; explicit zoom/download remains available.
+Settings → storage offers opt-in preparation of missing local previews (potentially
+large downloads). Offline pinning is still explicit. A diagnostic reports local
+versus direct previews and deferred originals. Production is unchanged.

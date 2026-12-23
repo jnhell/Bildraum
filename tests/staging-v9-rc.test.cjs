@@ -76,6 +76,6 @@ test('RC grid never races a pending Drive thumbnail or a slow connection with au
  entry.p.thumb={};good=false;ctx.loadGridOriginal(tile,entry);assert.equal(ctx.gridOriginalPending.size,0);
  good=true;ctx.loadGridOriginal(tile,entry);assert.equal(ctx.gridOriginalPending.size,1);assert.deepEqual(scheduled,['start']);
  assert.match(d,/async function preview\(c,p,phase='both'\)[\s\S]*?cachePreview\(c,p\)[\s\S]*?smallPreview\(c,p\)/);
- assert.match(d,/c.stageFilled\|\|0\)>=16/);
- assert.match(d,/function canUpgradeGrid\(\)\{return !!\(online\(ctx\)&&!slowConnection\(\)&&!queue.size&&jobs===0/);
+ assert.match(d,/if\(!offline&&!c.manualFill&&!c.localPreviewFill\)return/);
+ assert.match(d,/function canUpgradeGrid\(\)\{return false;/);
 });
