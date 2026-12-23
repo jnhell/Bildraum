@@ -65,3 +65,22 @@ test('Readable Google thumbnail first uses simple CORS GET without bearer, only 
  assert.equal(calls.length,1);assert.equal(calls[0][1].headers.Authorization,undefined);assert.equal(calls[0][1].credentials,'omit');assert.equal(calls[0][1].redirect,'error');
  assert.equal(await env.remoteThumb(c,{...p,thumbnailLink:'https://example.com/fake'}),null);assert.equal(calls.length,1);
 });
+
+test('hero screen downloads are serialized, skip stale shuffle selections, and do not enable full grid upgrades',async()=>{
+ const a={id:'a'},b={id:'b'},latest={id:'latest'},calls=[],release=new Map();
+ const ctx={};const env=vm.createContext({ctx,albumLanding:true,active:false,atHome:false,albumHero:a,allPhotos:[a,b,latest],belongs:c=>c===ctx,online:()=>true,pump:()=>{},scheduleFill:()=>{},note:()=>{},resolveScreen:p=>{calls.push(p.id);return new Promise(r=>release.set(p.id,r))}});
+ vm.runInContext(d.slice(d.indexOf('async function heroScreen('),d.indexOf('let offlineUIRun')),env);
+ const first=env.heroScreen(a);await flush();
+ env.albumHero=b;const second=env.heroScreen(b);
+ env.albumHero=latest;const third=env.heroScreen(latest);
+ await flush();assert.deepEqual(calls,['a']);
+ release.get('a')('blob:a');assert.equal(await first,'blob:a');assert.equal(await second,'');
+ await flush();assert.deepEqual(calls,['a','latest']);release.get('latest')('blob:latest');assert.equal(await third,'blob:latest');assert.equal(ctx.heroScreenJob,null);
+ assert.match(d,/function canUpgradeGrid\(\)\{return false;/);
+});
+test('foreground hero screen request keeps small thumbnails moving and defers other original downloads',async()=>{
+ const c=scheduler();c.ctx.heroScreenJob=Promise.resolve('blob:hero');c.allPhotos=[{id:'large',driveSize:100},{id:'small',fast:true}];
+ c.prioritizePreviews(c.allPhotos);await flush();
+ assert.ok(c.allPhotos[1].thumb);assert.equal(c.fallbackJobs,0);assert.equal(c.fallbackQueue.size,1);
+ c.ctx.heroScreenJob=null;c.pump();await flush();assert.equal(c.fallbackJobs,1);c.releases.get('large')();await flush();assert.equal(c.fallbackJobs,0);
+});

@@ -131,3 +131,15 @@ device-folder imports and creation of a Bildraum organization folder are
 separate actions. Version and test-storage information sit in the footer.
 The same storage, Drive access, album identity and RC4 photo loading remain
 unchanged.
+
+## 9.0 RC6 — sticky navigation and album hero
+
+The library tab header fades against its scroll viewport and uses an exactly
+opaque background when pinned, so album rows never show through it.
+The album landing hero receives screen quality independently of the grid
+upgrade policy: its small preview can load concurrently, cached screen copies
+are reused, only one automatic hero request runs at a time, and rapid shuffles
+coalesce. On cache misses, the displayed hero may require one original
+download; other originals remain subject to RC4's limits. A compact breadcrumb
+uses the actual Favorites or Drive entry route and supports returning to Drive
+ancestors through the app's normal history. Production remains unchanged.

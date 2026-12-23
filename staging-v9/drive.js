@@ -181,7 +181,7 @@ function canUpgradeGrid(){return false;}
 function pump(){const c=ctx;if(!online(c)||active||document.hidden)return;
  // A stalled original must never occupy a small-thumbnail slot.
  while(jobs<(slowConnection()?2:4)&&queue.size){const p=queue.values().next().value;queue.delete(p);if(!pendingPhoto(p)||p.previewJob)continue;jobs++;void preview(c,p,'small').finally(()=>{jobs--;if(online(c)&&wanted.has(p)&&pendingPhoto(p)&&p.stageNeedsOriginal)fallbackQueue.add(p);progress(c);pump();stageDrainGridUpgrades();scheduleFill(c);});}
- while(fallbackJobs<1&&fallbackQueue.size){const p=[...fallbackQueue].sort((a,b)=>Number(a.driveSize||Infinity)-Number(b.driveSize||Infinity))[0];fallbackQueue.delete(p);if(!pendingPhoto(p)||p.previewJob)continue;if(!affordableOriginal(p)){deferLarge(p);continue;}fallbackJobs++;void preview(c,p,'original').finally(()=>{fallbackJobs--;progress(c);pump();stageDrainGridUpgrades();scheduleFill(c);});}
+ while(fallbackJobs<1&&!c.heroScreenJob&&fallbackQueue.size){const p=[...fallbackQueue].sort((a,b)=>Number(a.driveSize||Infinity)-Number(b.driveSize||Infinity))[0];fallbackQueue.delete(p);if(!pendingPhoto(p)||p.previewJob)continue;if(c.heroScreenPhoto===p||p.screenJob||p.screenUrl||p.thumbJob)continue;if(!affordableOriginal(p)){deferLarge(p);continue;}fallbackJobs++;void preview(c,p,'original').finally(()=>{fallbackJobs--;progress(c);pump();stageDrainGridUpgrades();scheduleFill(c);});}
  progress(c);
 }
 function media(c,p){
@@ -447,7 +447,7 @@ function scheduleFill(c){
 }
 async function fillNext(c){
  if(!online(c)||!c.synced||document.hidden)return;
- if(c.busy||c.cloudLoading||active||queue.size||fallbackQueue.size||gridOriginalRunning||albumHeroRequest||jobs||fallbackJobs){scheduleFill(c);return;}
+ if(c.busy||c.cloudLoading||active||queue.size||fallbackQueue.size||gridOriginalRunning||albumHeroRequest||c.heroScreenJob||jobs||fallbackJobs){scheduleFill(c);return;}
  const pin=window.BildraumMedia?.pinned(c.record.id)&&!c.offlineBlocked;
  if(!pin&&!c.manualFill&&!c.localPreviewFill)return;
  const p=allPhotos.find(p=>backgroundPreview(p,c)&&!p.thumb&&!p.previewFailed&&!p.previewJob);
@@ -484,6 +484,28 @@ async function screen(p){
  if(!p.screenUrl){p.screenUrl=URL.createObjectURL(blob);fullURLPhotos.add(p);}return p.screenUrl;
  }catch{return '';}})();
  p.screenJob=task;try{return await task;}finally{delete p.screenJob;}
+}
+// One automatic screen-quality request for the currently displayed landing hero.
+ // The thumbnail queue remains independent. Rapid shuffles coalesce; only the
+ // latest selected hero may start after an existing transfer finishes.
+async function heroScreen(p){
+ const c=ctx;
+ const valid=()=>belongs(c)&&albumLanding&&!active&&!atHome&&albumHero===p&&allPhotos.includes(p);
+ if(!valid())return '';
+ if(c.heroScreenJob){
+  if(c.heroScreenPhoto===p)return c.heroScreenJob;
+  await c.heroScreenJob.catch(()=>{});
+  if(!valid())return '';
+  if(c.heroScreenJob)return heroScreen(p);
+ }
+ c.heroScreenPhoto=p;
+ const job=Promise.resolve().then(()=>valid()?resolveScreen(p):'');
+ c.heroScreenJob=job;
+ note(c,'Titelbild Bildschirmqualität');
+ try{return await job;}finally{
+  if(c.heroScreenJob===job){c.heroScreenJob=null;c.heroScreenPhoto=null;}
+  if(online(c)){pump();scheduleFill(c);}
+ }
 }
 let offlineUIRun=0,offlineUITimer=0;
 $('stagePrepareThumbs').onclick=()=>{
@@ -751,5 +773,5 @@ async function warmCatalog(rec,signal,budget=8*1024*1024){
  if(valid()){artworkSignature='';queueHomeArtwork()}
  return used;
 }
-window.BildraumDrive={hasPreview,previewSource,paintPreview,connectMetadata,canUpgradeGrid,detailPreview,peekCatalog,explorerCanWarm:()=>navigator.onLine&&!slowConnection(),inspectCatalog,registerCatalog,openCatalog,connectExplorer,warmCatalog,explorerConnected:connected,explorerOwner:()=>connected()?account:null,xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
+window.BildraumDrive={heroScreen,hasPreview,previewSource,paintPreview,connectMetadata,canUpgradeGrid,detailPreview,peekCatalog,explorerCanWarm:()=>navigator.onLine&&!slowConnection(),inspectCatalog,registerCatalog,openCatalog,connectExplorer,warmCatalog,explorerConnected:connected,explorerOwner:()=>connected()?account:null,xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
 })();

@@ -9,7 +9,7 @@
  const backIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>';
  const rootEntry={id:'root',name:'Meine Ablage'},favKey='bildraum.explorer.favorites.v1',wide=matchMedia('(min-width:768px)');
  let pins=null,tab='favorites',path=[rootEntry],current=null,controller=null,request=0,waiting=false,error='',failedTarget=null,ready=false;
- let warmTimer=0,warmAbort=null,warmed=new Set(),warmBudget=12*1024*1024,albumReturn=null,restoreFrame=0;
+ let warmTimer=0,warmAbort=null,warmed=new Set(),warmBudget=12*1024*1024,albumReturn=null,albumCrumbTarget=null,restoreFrame=0;
  const scrolls=new Map(),routeParents=new Map();
  function button(cls,text,onClick,icon=''){
   const b=document.createElement('button');b.type='button';b.className=cls;
@@ -26,13 +26,21 @@
   const el=scroller(),key=C.scrollKey(s.tab,s.path,wide.matches);
   restoreFrame=requestAnimationFrame(()=>{if(atHome&&!loading&&screen(s)===screen()){el.scrollTop=scrolls.get(key)??fallback}})
  }
+ // Fade to a fully opaque sticky header based on its distance from the scroll viewport.
+ function headerOpacity(distance,scrollTop){
+  if(!(scrollTop>0))return 0;
+  if(distance<=1)return 1;
+  const range=Math.min(72,Math.max(1,distance+scrollTop));
+  return Math.max(0,Math.min(1,1-distance/range));
+ }
  let headerFrame=0;
  function fitLibraryHeader(){
   cancelAnimationFrame(headerFrame);
   headerFrame=requestAnimationFrame(()=>{
    const header=$('homeLibraryHeader'),container=scroller(),bounds=header.getBoundingClientRect?.(),viewport=container.getBoundingClientRect?.();
-   const stuck=!!(!header.hidden&&bounds&&viewport&&container.scrollTop>0&&bounds.top<=viewport.top+1);
-   header.classList.toggle('is-pinned',stuck);
+   const opacity=!header.hidden&&bounds&&viewport?headerOpacity(bounds.top-viewport.top,container.scrollTop):0;
+   header.style.setProperty?.('--library-header-opacity',String(opacity));
+   header.classList.toggle('is-pinned',opacity===1);
   });
  }
  $('empty').addEventListener('scroll',fitLibraryHeader,{passive:true});
@@ -205,13 +213,36 @@
   void openTarget({id:r.driveId,name:r.name},[rootEntry,{id:r.driveId,name:r.name}])
  }
  function resetRoot(){
-  abortRequest();abortWarm();tab='favorites';path=[rootEntry];current=null;error='';albumReturn=null;
+  abortRequest();abortWarm();tab='favorites';path=[rootEntry];current=null;error='';albumReturn=null;albumCrumbTarget=null;
   render();restoreScroll()
  }
  function beforeAlbum(){if(!albumReturn){saveScroll();albumReturn=snapshot()}abortWarm();abortRequest()}
+ function albumCrumbs(){
+  const origin=albumReturn||snapshot();
+  if(origin.tab!=='drive')return [{label:'Favoriten',key:'favorites',index:-1}];
+  const crumbs=[{label:'Google Drive',key:'root',index:0},...origin.path.slice(1).map((f,i)=>({label:f.name,key:f.id,index:i+1}))];
+  // Long Drive paths leave room for the photo and shuffle control. Keep the root
+  // and immediate parent navigable, without inventing a hierarchy for Favorites.
+  return crumbs.length>3?[crumbs[0],{label:'…',key:'ellipsis',index:null},crumbs.at(-1)]:crumbs;
+ }
+ function openAlbumCrumb(index){
+  if(atHome||loading)return;
+  const origin=albumReturn||snapshot();
+  if(origin.tab==='drive'&&Number.isInteger(index)&&index>=0&&index<origin.path.length){
+   albumCrumbTarget={tab:'drive',path:origin.path.slice(0,index+1)};
+  }else if(origin.tab==='favorites'&&index===-1)albumCrumbTarget=null;
+  else return;
+  goHome();
+ }
  function onHome(){
   if(!ready)return;
-  const next=albumReturn||snapshot();albumReturn=null;
+  const next=albumReturn||snapshot(),destination=albumCrumbTarget;albumReturn=null;albumCrumbTarget=null;
+  if(destination&&screen(destination)!==screen(next)){
+   // First return through the album history step, then jump to a real ancestor.
+   if(BildraumHistory.backTo(screen(destination),()=>void show(destination)))return;
+   // A favorite branch may have been entered directly, with no ancestor step.
+   tab=next.tab;path=next.path.slice();push(destination);return;
+  }
   void show(next)
  }
  function queueWarm(){
@@ -240,6 +271,6 @@
  window.addEventListener('online',()=>{if(atHome&&!loading){if(tab==='drive')void show(snapshot(),{fresh:true});else queueWarm()}});
  navigator.connection?.addEventListener?.('change',()=>{if(!drive.explorerCanWarm())abortWarm();else queueWarm()});
  window.addEventListener('offline',()=>{abortWarm();abortRequest();error='Offline · zuletzt geladener Stand';render()});
- window.BildraumExplorer={adoptCloudFavorites,isFavorite,toggleRecord,connected,disconnected,onHome,albumOpening,beforeAlbum,openFavorite,resetRoot,render,syncVisibility,isDriveView:()=>tab==='drive',returnScreen:()=>albumReturn?screen(albumReturn):screen()};
+ window.BildraumExplorer={adoptCloudFavorites,isFavorite,toggleRecord,connected,disconnected,onHome,albumOpening,beforeAlbum,openFavorite,resetRoot,render,syncVisibility,albumCrumbs,openAlbumCrumb,isDriveView:()=>tab==='drive',returnScreen:()=>albumReturn?screen(albumReturn):screen()};
  void recentReady.then(()=>{initPins();ready=true;artworkSignature='';renderRecents();render();if(drive.explorerConnected())connected()});
 })();

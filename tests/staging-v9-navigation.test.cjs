@@ -83,3 +83,29 @@ test('add action opens a native modal; folder organization is not confused with 
  assert.match(css,/#empty #albumSource\.add-library-sheet\[open\]/);
  assert.match(css,/min-height:48px/);
 });
+
+test('sticky header opacity increases with proximity; pinned background is absolutely opaque',()=>{
+ const js=fs.readFileSync('staging-v9/explorer.js','utf8'),css=fs.readFileSync('staging-v9/explorer.css','utf8'),env=vm.createContext({});
+ vm.runInContext(js.slice(js.indexOf('function headerOpacity('),js.indexOf('let headerFrame=')),env);
+ assert.equal(env.headerOpacity(20,0),0);
+ assert.equal(env.headerOpacity(120,50),0);
+ assert.ok(env.headerOpacity(20,100)>env.headerOpacity(60,60));
+ assert.equal(env.headerOpacity(0,200),1);
+ assert.equal(env.headerOpacity(1,1),1);
+ assert.match(css,/#empty #homeLibraryHeader\.is-pinned\{\s*background-color:#16171b;/);
+});
+test('album breadcrumbs return to the real Drive parent or root without leaving the app',async()=>{
+ const h=harness();await tick();
+ vm.runInContext("function goHome(){if(BildraumHistory.backTo(BildraumExplorer.returnScreen(),goHome))return;atHome=true;loading=false;BildraumExplorer.onHome()}",h.ctx);
+ assert.deepEqual(Array.from(h.ctx.BildraumExplorer.albumCrumbs(),c=>c.label),['Favoriten']);
+ h.$('homeDriveTab').onclick();await tick();
+ h.$('explorerFolders').children[0].children[0].onclick();await tick();
+ h.$('explorerFolders').children[0].children[0].onclick();await tick();
+ h.$('explorerFolders').children[0].children[0].onclick();await tick();
+ assert.equal(h.opened().id,'leaf');
+ assert.deepEqual(Array.from(h.ctx.BildraumExplorer.albumCrumbs(),c=>c.label),['Google Drive','2026','Winter']);
+ h.ctx.BildraumExplorer.openAlbumCrumb(0);await tick();await tick();
+ assert.equal(h.ctx.atHome,true);assert.equal(h.$('explorerTitle').textContent,'Meine Ablage');
+ assert.equal(h.ctx.BildraumExplorer.returnScreen(),'drive-explorer:root');
+ h.back();await tick();assert.equal(h.$('driveExplorer').hidden,true);
+});

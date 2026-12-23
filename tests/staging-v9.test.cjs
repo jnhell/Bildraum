@@ -71,7 +71,7 @@ test('beta routes and per-layout scroll keys distinguish Drive folders and favor
 });
 test('beta uses the same account/album identity, bounded listing memory and safe separate stage settings',()=>{
  const html=fs.readFileSync('staging-v9.html','utf8'),drive=fs.readFileSync('staging-v9/drive.js','utf8'),script=fs.readFileSync('staging-v9/explorer.js','utf8');
- assert.match(html,/9\.0 RC5 · Staging/);
+ assert.match(html,/9\.0 RC6 · Staging/);
  assert.match(html,/id="homeFavoritesTab"/);assert.match(html,/id="homeDriveTab"/);
  assert.match(html,/BildraumExplorer\?\.returnScreen\(\)/);
  assert.match(drive,/folderKey\(account,folder\.id\)/);

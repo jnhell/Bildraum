@@ -116,12 +116,11 @@ header#navigation button#driveCacheProgress[hidden]{display:none!important}
  display:flex;align-items:center;justify-content:space-between;gap:12px;
  position:sticky;top:0;z-index:5;min-width:0;min-height:56px;
  margin:0 -4px 14px;padding:0 4px;
- background:transparent;border-bottom:1px solid #ffffff13;
- transition:background 160ms ease,box-shadow 160ms ease;
+ background-color:rgba(22,23,27,var(--library-header-opacity,0));border-bottom:1px solid #ffffff13;
+ transition:box-shadow 160ms ease;
 }
 #empty #homeLibraryHeader.is-pinned{
- background:rgba(22,23,27,.94);
- backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+ background-color:#16171b;
  box-shadow:0 5px 15px #0002;
 }
 #empty #homeLibraryHeader[hidden]{display:none!important}
@@ -233,3 +232,36 @@ header#navigation button#driveCacheProgress[hidden]{display:none!important}
  #empty #homeLibraryHeader,#empty #homeLibraryNav button,#empty #homeLibraryNav button::after,#empty #homeLibraryHeader #createAlbum,#empty #homeLibraryHeader #createAlbum::before,#empty #albumSource .library-options button{transition:none}
  #empty #albumSource.add-library-sheet[open]{animation:none}
 }
+
+
+/* RC6: a compact, contextual breadcrumb inside the existing hero controls. */
+#albumLanding .album-hero-nav{gap:6px;align-items:flex-start}
+#albumLanding .album-hero-nav::before{
+ content:'';position:absolute;z-index:-1;pointer-events:none;
+ inset:calc(-1 * max(8px,env(safe-area-inset-top))) calc(-1 * max(12px,env(safe-area-inset-right))) auto calc(-1 * max(12px,env(safe-area-inset-left)));
+ height:112px;background:linear-gradient(180deg,#0009,rgba(0,0,0,.24) 56%,transparent);
+}
+#albumLanding #albumBreadcrumb{
+ display:flex;align-items:center;min-width:0;flex:1;gap:2px;pointer-events:auto;
+}
+#albumLanding #albumBreadcrumbTrail{
+ display:flex;align-items:center;min-width:0;max-width:100%;gap:3px;overflow:hidden;
+}
+#albumLanding #albumBreadcrumb #albumHome,#albumLanding #albumHeroShuffle{flex:0 0 44px}
+#albumLanding #albumBreadcrumbTrail button{
+ display:block;width:auto;min-width:0;max-width:clamp(100px,32vw,240px);height:44px;
+ padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ color:#f6f6f7;font-size:13px;font-weight:500;line-height:1.2;text-shadow:0 1px 5px #000b;
+}
+#albumLanding #albumBreadcrumbTrail button:first-of-type{flex-shrink:0}
+#albumLanding #albumBreadcrumbTrail button:last-of-type{flex:0 1 auto}
+#albumLanding #albumBreadcrumbTrail .album-crumb-sep{
+ color:#eeeeefb0;font-size:15px;line-height:1;flex:none;pointer-events:none;
+}
+#albumLanding #albumBreadcrumbTrail .album-crumb-ellipsis{color:#eeeeefb0;font-size:13px;flex:none}
+@media(min-width:768px){#albumLanding #albumBreadcrumbTrail{gap:6px}#albumLanding #albumBreadcrumbTrail button{font-size:14px}}
+@media(max-width:480px){#albumLanding #albumBreadcrumbTrail button.album-crumb-middle,#albumLanding #albumBreadcrumbTrail .album-crumb-middle-sep{display:none}}
+@media(max-width:340px){#albumLanding #albumBreadcrumbTrail{gap:1px}#albumLanding #albumBreadcrumbTrail button{font-size:12px;padding:0 2px}}
+#albumLanding #albumHeroImage.hero-quality-ready{animation:album-hero-quality-in 240ms ease-out both}
+@keyframes album-hero-quality-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#albumLanding #albumHeroImage.hero-quality-ready{animation:none}}
