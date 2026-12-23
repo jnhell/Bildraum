@@ -32,3 +32,18 @@ eight thumbnail previews per participating favorite, six albums per
 batch, and a 12 MiB session budget for downloads. Preview errors and
 slow networks don't block navigation. Originals/offline copies are
 separate. Refreshing or opening albums reuses a short-lived catalog list.
+
+## 9.0 Beta
+The same staging URL and storage namespaces are retained. The Favorites and
+Drive views now have distinct history routes and per-layout scroll restoration;
+albums use their original stable Drive IDs. The wide library rail is aligned
+with the settings drawer; phones switch to a dedicated folder view. Branches
+expose direct photo access separately from subfolders. Listings are memoized
+in memory (24 recent listings, 45-second fresh window, maximum 10-minute
+stale window; bounded row count except a single large listing). Refresh keeps
+the last listing visible and navigation cancels obsolete requests. No catalog
+data is written to Google. Favorite prewarming pauses on metered/slow
+connections, has a session album cap, and limits thumbnail attempts. Cached
+home thumbnails are visible before a larger copy is available. The Beta
+does not yet implement cloud metadata synchronization, global search, or
+shared-drive/shortcut traversal.

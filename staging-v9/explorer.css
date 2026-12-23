@@ -38,3 +38,77 @@ html:not(.stage-ready) body>*:not(#stageBootstrapStatus):not(script){visibility:
 #stageDataNote{font-size:11px;line-height:1.4;color:#aaa9af;margin:10px 0 0}
 #stageDataNote a{color:inherit;text-decoration:underline}
 @media(min-width:768px){#homeLower #driveExplorer{margin-top:18px;padding-top:16px}#homeLower #entryActions #createAlbum{justify-content:center}#homeLower #recentList .recent-open{font-size:14px}}
+
+/* 9.0 beta: a single library surface, independent views and a calm photo rail. */
+#empty #homeLibraryNav{display:flex;align-items:center;gap:4px;padding:4px;margin:9px 0 16px;border:1px solid #ffffff19;border-radius:13px;background:#141518;flex:none}
+#empty #homeLibraryNav[hidden],#empty #entryActions[hidden],#empty #recentSection[hidden],#empty #explorerRetry[hidden]{display:none!important}
+#empty #homeLibraryNav button{flex:1 1 0;min-width:0;width:auto;min-height:44px;border:0;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 6px;font-size:14px;font-weight:500;line-height:1.15;color:#a6a7ad;transition:background .2s,color .2s,transform .15s}
+#empty #homeLibraryNav button[aria-current]{background:#353539;color:#fff;box-shadow:0 2px 6px #0002}
+#empty #homeLibraryNav svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#empty #homeLibraryNav button:active{transform:scale(.97)}
+#homeLower #entryActions{order:0}
+#homeLower #recentSection{margin-top:0}
+#homeLower #recentSection h2{display:none}
+#homeLower #entryActions #createAlbum{font-size:13px;background:#ffffff0b}
+#homeLower #entryActions{margin:0 0 12px}
+#homeLower #entryActions #createLibraryFolder{min-height:44px;height:44px;width:44px}
+#empty #recentList .recent-row{border-radius:11px;transition:background .15s}
+#empty #recentList .recent-cover-button{background:#ffffff0c!important;border-radius:9px;overflow:hidden}
+#empty #recentList .recent-cover-button img:not(.ready){opacity:0}
+#empty #recentList .recent-count{font-size:12px;color:#b9b9be;text-shadow:none}
+#empty #recentList .recent-name{font-size:15px;line-height:1.3}
+#empty #recentList .recent-remove{color:#999da5}
+#driveExplorer{padding:0 0 12px;margin:0;border:0;gap:10px}
+.explorer-head{gap:4px;min-height:48px}
+.explorer-head h2{font-size:21px;line-height:1.2;font-weight:500;letter-spacing:-.3px}
+#empty #explorerBack{margin-left:-8px}
+#explorerCrumbs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:7px;padding:0 0 2px}
+#empty .explorer-crumb,#explorerCrumbs span{width:auto;flex:none;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#empty .explorer-crumb{min-height:36px;font-size:13px;color:#b5b7bf;text-decoration:underline;text-underline-offset:3px}
+#explorerCrumbs span[aria-current]{color:#eee}
+#explorerFolders{gap:3px}
+.explorer-row{border:0;border-radius:10px;background:#ffffff06;transition:background .15s}
+#empty .explorer-open{min-height:53px;padding:8px 7px 8px 12px;gap:12px;font-size:15px}
+#empty .explorer-open svg:first-child{width:22px;height:22px;color:#b6b9c3}
+#empty .explorer-open svg:last-child{width:14px;height:14px;color:#747780}
+#empty .explorer-pin{color:#8e929c;margin-right:2px}
+#empty .explorer-pin.is-favorite,#empty .explorer-icon.is-favorite{color:#dcc079}
+#empty .explorer-pin svg,#empty .explorer-icon svg{transition:fill .2s,stroke .2s,transform .15s}
+#empty .explorer-pin:active svg,#empty .explorer-icon:active svg{transform:scale(.78)}
+#empty .explorer-shared{margin-top:7px;border-top:1px solid #ffffff1a;border-radius:0 0 10px 10px}
+#empty .explorer-photo-entry{display:flex;align-items:center;gap:12px;min-height:70px;text-align:left;width:100%;margin:1px 0 9px;padding:12px 13px;border:1px solid #ffffff21;background:#ffffff10;border-radius:12px;box-shadow:none}
+#empty .explorer-photo-entry span{flex:1;min-width:0}
+#empty .explorer-photo-entry strong{font-size:15px;line-height:1.3}
+#empty .explorer-photo-entry small{font-weight:400;font-size:12px}
+#empty .explorer-photo-entry svg:last-child{width:16px;height:16px}
+#empty #explorerRetry{min-height:44px;font-size:14px;background:#ffffff10;border:1px solid #ffffff22}
+#explorerStatus{margin:3px 0;font-size:13px}
+#explorerRefresh.is-loading svg{animation:explorer-spin 1.1s linear infinite}
+.explorer-skeleton{min-height:53px;border-radius:10px;display:flex;align-items:center;gap:12px;padding:12px;background:#ffffff08;animation:explorer-pulse 1.2s ease-in-out infinite alternate}
+.explorer-skeleton i{width:22px;height:19px;border-radius:4px;background:#ffffff16}
+.explorer-skeleton b{width:55%;height:12px;border-radius:4px;background:#ffffff13}
+.explorer-skeleton:nth-child(2n) b{width:34%}
+.explorer-skeleton:nth-child(3n) b{width:72%}
+@keyframes explorer-pulse{to{opacity:.42}}
+@keyframes explorer-spin{to{transform:rotate(360deg)}}
+#stageDataNote{margin-top:17px}
+@media(min-width:768px){
+ body.home #homeLower{padding:clamp(16px,2.4vw,25px) max(16px,env(safe-area-inset-right)) 22px 18px;background:linear-gradient(145deg,rgba(37,39,45,.85),rgba(17,18,22,.95) 74%);border-left:1px solid #ffffff18;border-radius:20px 0 0 0;box-shadow:-14px 0 50px #0003;backdrop-filter:blur(24px) saturate(.8);-webkit-backdrop-filter:blur(24px) saturate(.8)}
+ #homeLower #driveExplorer{margin:0;padding:0 0 12px}
+ #empty #homeLibraryNav{position:sticky;top:0;z-index:3;box-shadow:0 4px 12px #0003}
+ #homeLower #stageBadge{margin:0}
+}
+@media(max-width:767px){
+ body.home #empty{padding-inline:20px}
+ body.home #homeSpace{min-height:clamp(130px,32svh,260px)}
+ body.home #empty.stage-drive-view #homeSpace{min-height:0;flex:0 0 0}
+ body.home #empty.stage-drive-view #homeIdentity{position:relative;min-height:48px}
+ body.home #empty.stage-drive-view #homeLower{min-height:calc(100svh - 120px)}
+ body.home #empty.stage-drive-view #homeLower::before{inset:-70px -20px -100px;background:#101116eb;backdrop-filter:blur(20px);mask-image:linear-gradient(to bottom,transparent,#000 70px)}
+ #homeLower #driveExplorer{min-width:0}
+}
+@media(hover:hover){
+ #empty .explorer-row:hover,#empty #recentList .recent-row:hover{background:#ffffff0e}
+ #empty .explorer-icon:hover,#empty .explorer-pin:hover{background:#ffffff0e}
+}
+@media(prefers-reduced-motion:reduce){#empty #homeLibraryNav button,#empty .explorer-pin svg,#empty .explorer-icon svg,.explorer-row,#empty #recentList .recent-row{transition:none}.explorer-skeleton,#explorerRefresh.is-loading svg{animation:none}}

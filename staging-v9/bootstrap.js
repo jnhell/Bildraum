@@ -65,7 +65,7 @@
   const local=scopedStorage(native,prefix), tab=scopedStorage(session,prefix);
   Object.defineProperties(root,{localStorage:{value:local,configurable:true},sessionStorage:{value:tab,configurable:true},indexedDB:{value:db.api,configurable:true}});
   if(root.localStorage!==local||root.indexedDB!==db.api)throw Error('Der Test-Speicher konnte nicht isoliert werden.');
-  root.BildraumStaging=Object.freeze({version:'9.0-alpha',readOnly:true});
+  root.BildraumStaging=Object.freeze({version:'9.0-beta',readOnly:true});
   if(root.parent===root)await initialCopy(native,local,db.openSource);
   // Preserve the original script order, including the classic global bindings.
   let bootError=null;const capture=e=>{if(e.error)bootError=e.error};root.addEventListener('error',capture);
