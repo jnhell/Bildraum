@@ -285,3 +285,51 @@ header#navigation button#driveCacheProgress[hidden]{display:none!important}
 #albumRenameDialog label{font-size:13px;color:#c5c6cb}
 #albumRenameDialog input{width:100%;min-width:0;min-height:48px;color:#fff;background:#141518;border:1px solid #ffffff29;border-radius:9px;padding:12px;font:inherit}
 #albumRenameDialog form button{min-height:46px;background:#ededee;color:#171719;border:0;border-radius:9px;font:inherit}
+
+/* 9.0.1 — Fotodock: photo first, an opaque library surface, existing folder routes. */
+body.home #homeLower{background:#16171b;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+body.home #homeLower::before{display:none!important}
+body.home #homeLower #recentList .recent-name,body.home #homeLower #recentList .recent-count{text-shadow:none}
+body.home header#navigation{background:#16171b;backdrop-filter:none;-webkit-backdrop-filter:none}
+#empty #homeDockToggle{display:none}
+#empty #recentList .recent-browse{display:grid;place-items:center;flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:0;border:0;background:transparent;color:#b9bbc2;box-shadow:none;border-radius:8px}
+#empty #recentList .recent-browse svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+#empty #recentList .recent-cover-button:has(img.ready)>svg{display:none}
+#empty #recentList .recent-cover-button>svg{grid-area:1/1;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#empty #recentList .recent-cover-button img{grid-area:1/1}
+#empty #recentList .recent-browse:active{background:#ffffff17}
+@media(max-width:767px){
+ body.home #empty{max-width:none;padding-inline:0;padding-bottom:var(--header-height,56px)}
+ body.home #homeIdentity{position:relative;min-height:48px;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+ body.home #homeLower{width:100%;padding:0 max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));flex-shrink:0;min-width:0}
+ body.home #empty:not(.stage-drive-view):not(.dock-expanded) #homeSpace{flex:1 1 80px;min-height:0}
+ #empty #homeLibraryHeader{margin:0 0 9px;padding:0;gap:8px;min-height:52px}
+ #empty #homeLibraryNav,#empty #homeLibraryNav button{min-height:52px}
+ #empty #explorerSticky{margin-inline:calc(-1 * max(16px,env(safe-area-inset-left))) calc(-1 * max(16px,env(safe-area-inset-right)));padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right));background:#16171b}
+ body.home #empty.stage-drive-view #homeLower,body.home #empty.dock-expanded #homeLower{flex:1 0 auto;min-height:calc(100svh - var(--header-height,56px) - 48px)}
+ body.home #empty.dock-expanded #homeSpace{min-height:0;flex:0 0 0}
+ #empty #recentSection:not([hidden]){display:flex;flex-direction:column;min-width:0}
+ #empty #homeDockToggle:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;margin:3px 0 0;padding:0 2px;background:transparent;color:#d8d9dd;border:0;border-radius:8px;box-shadow:none;font-size:13px;font-weight:500;touch-action:manipulation}
+ #empty #homeDockToggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+ #empty.dock-expanded #homeDockToggle{order:-1;margin:0 0 8px;justify-content:flex-start}
+ #empty.dock-expanded #homeDockToggle svg{order:-1;transform:rotate(180deg)}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList{--dock-card-width:clamp(112px,31vw,142px);display:flex;align-items:flex-start;gap:12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x;scroll-snap-type:x proximity;padding:3px 2px 6px;margin-inline:-2px;min-width:0}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList::-webkit-scrollbar{display:none}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.recent-row,
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.library-group{position:relative;flex:0 0 var(--dock-card-width);width:var(--dock-card-width);min-width:0;padding:0;scroll-snap-align:start}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.recent-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:calc(var(--dock-card-width) * .87) auto;gap:0;align-items:start}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.recent-row .recent-cover-button{grid-row:1;grid-column:1/-1;width:100%;height:100%;min-width:0;min-height:0;margin:0;border-radius:10px;background:#282a2e!important;overflow:hidden}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.recent-row .recent-cover{width:100%;height:100%;object-fit:cover;border-radius:10px}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.recent-row .recent-open{grid-row:2;grid-column:1/-1;align-self:start;min-width:0;min-height:53px;padding:5px 0 0;line-height:1.25;align-items:flex-start;text-align:left}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.recent-row .recent-name{font-size:14px;line-height:1.2;-webkit-line-clamp:2}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.recent-row .recent-count{font-size:11px;line-height:1.2}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.recent-row .recent-remove{display:none}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.recent-row .recent-browse{position:absolute;top:3px;right:3px;z-index:2;background:#16171b;color:#f0f1f3;border-radius:10px}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.library-group .library-reveal{display:none}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.library-group .library-group-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:calc(var(--dock-card-width) * .87) auto;align-items:start}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.library-group .library-group-toggle{grid-row:1/3;grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:calc(var(--dock-card-width) * .87) auto;gap:0;align-items:start;min-width:0;padding:0;margin:0;min-height:0;max-width:none;width:100%;text-align:left}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.library-group .library-group-toggle svg:first-child{display:none}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.library-group .library-group-toggle svg:nth-child(2){grid-row:1;grid-column:1/-1;box-sizing:border-box;width:100%;height:100%;padding:clamp(26px,8vw,40px);background:#282a2e;border-radius:10px;fill:none;stroke:#c5c6cb;stroke-width:1.3}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.library-group .library-group-toggle span{grid-row:2;grid-column:1/-1;min-width:0;padding:7px 0 0;white-space:normal;overflow-wrap:anywhere;line-height:1.2;font-size:14px}
+ #empty:not(.stage-drive-view):not(.dock-expanded) #recentList>.library-group .recent-remove{display:none}
+}

@@ -192,7 +192,14 @@
   if(r.count>0)return openRecent(r);
   void openTarget({id:r.driveId,name:r.name},[rootEntry,{id:r.driveId,name:r.name}])
  }
+ // Open a pinned Drive folder as a browsable catalog, even when it also contains photos.
+ function openFavoriteFolder(r){
+  if(loading||!atHome||!r?.driveId||albumHidden(r.id))return;
+  if(!drive.explorerConnected()||r.driveAccount!==drive.explorerOwner()){navNotice('Verbinde das Google-Konto dieses Ordners, um seine Unterordner zu öffnen.');return}
+  push({tab:'drive',path:[rootEntry,{id:r.driveId,name:r.name}]});
+ }
  function resetRoot(){
+  setHomeDockExpanded(false);
   abortRequest();abortWarm();tab='favorites';path=[rootEntry];current=null;error='';albumReturn=null;albumCrumbTarget=null;
   render();restoreScroll()
  }
@@ -251,6 +258,6 @@
  window.addEventListener('online',()=>{if(atHome&&!loading){if(tab==='drive')void show(snapshot(),{fresh:true});else queueWarm()}});
  navigator.connection?.addEventListener?.('change',()=>{if(!drive.explorerCanWarm())abortWarm();else queueWarm()});
  window.addEventListener('offline',()=>{abortWarm();abortRequest();error='Offline · zuletzt geladener Stand';render()});
- window.BildraumExplorer={adoptCloudFavorites,isFavorite,toggleRecord,connected,disconnected,onHome,albumOpening,beforeAlbum,openFavorite,resetRoot,render,syncVisibility,albumCrumbs,openAlbumCrumb,isDriveView:()=>tab==='drive',returnScreen:()=>albumReturn?screen(albumReturn):screen()};
+ window.BildraumExplorer={adoptCloudFavorites,isFavorite,toggleRecord,connected,disconnected,onHome,albumOpening,beforeAlbum,openFavorite,openFavoriteFolder,resetRoot,render,syncVisibility,albumCrumbs,openAlbumCrumb,isDriveView:()=>tab==='drive',returnScreen:()=>albumReturn?screen(albumReturn):screen()};
  void recentReady.then(()=>{initPins();ready=true;artworkSignature='';renderRecents();render();if(drive.explorerConnected())connected()});
 })();
