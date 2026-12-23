@@ -164,3 +164,10 @@ test('grid long press opens photo actions for single photos and stack covers wit
   assert.equal(taps,2);
  }
 });
+
+test('Bildaktionen use opaque surfaces and a non-glassy heading matching other overlays',()=>{
+ assert.match(css,/#photoStacksDialog\{[^}]*background:var\(--chrome-panel,#121314\)[^}]*backdrop-filter:none/);
+ assert.match(css,/#photoStacksDialog \.stack-menu-group,#photoStacksDialog \.stack-menu-standalone\{background:var\(--chrome-surface,#202123\)/);
+ assert.match(css,/\.stack-dialog-heading\{[^}]*background:var\(--chrome-panel,#121314\)[^}]*backdrop-filter:none/);
+ assert.doesNotMatch(css,/#photoStacksDialog(?: \.stack-dialog-heading)?\{background:rgba/);
+});

@@ -1193,7 +1193,7 @@ holo=holoCore.mount({
  source:()=>photoSources[current]?.url||'',detailImage:()=>activeFrame()?.querySelector('.detail-original.loaded')||activeFrame()?.querySelector('.detail-preview'),
  detailBase:()=>activeFrame()?.firstElementChild,ambient:()=>$('#ambient').checked,
  moment:p=>film.events.find(e=>e.frames.includes(Number(p.key)))?.title||'',metadata:p=>film.capture?.[Number(p.key)]||null,
- collection:()=>photoSources
+ collection:()=>photoSources,adjacent:delta=>photoSources[current+delta],navigate:turnPrint
 });
 Promise.all([image('../film-labor/auftrag.jpg'),image('../film-labor/indexprint.jpg'),document.fonts.load('102px Hand').catch(()=>{})]).then(async([img,print])=>{
  receipt(img);await buildPrint(img,print);art=img;fronts=names.map((_,i)=>front(img,i));back=reverse(img,print);flaps=[lid(img,false),lid(img,true)];
