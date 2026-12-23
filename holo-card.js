@@ -92,7 +92,7 @@
  let motionGranted=false,localChoice=null;
  function choice(){return motionChoice()??localChoice}
  function setChoice(value){localChoice=value;try{localStorage.setItem(tiltKey,String(value))}catch{}}
- async function allowMotion(){try{motionGranted=typeof window.DeviceOrientationEvent?.requestPermission!=='function'||await window.DeviceOrientationEvent.requestPermission()==='granted'}catch{motionGranted=false}setChoice(motionGranted);return motionGranted}
+ async function allowMotion(){try{motionGranted=motionGranted||typeof window.DeviceOrientationEvent?.requestPermission!=='function'||await window.DeviceOrientationEvent.requestPermission()==='granted'}catch{motionGranted=false}setChoice(motionGranted);return motionGranted}
  function mount(host=null){
  const $=id=>document.getElementById(id);
  const trigger=$('holoTrigger'),dialog=$('holoDialog'),stage=$('holoStage'),card=$('holoCard'),image=$('holoImage'),photoWindow=$('holoPhotoWindow'),plane=$('holoImagePlane'),glints=$('holoHighlights'),permission=$('holoPermission'),hint=$('holoHint'),setting=$('holoEnabled');
@@ -427,6 +427,6 @@
  const api={sync,updateSource,photoShown,hide,isOpen:()=>opened};
  sync();return api;
  }
- window.BildraumHoloCore={mount,choice,setChoice,allowMotion};
+ window.BildraumHoloCore={mount,choice,setChoice,allowMotion,motionAuthorized:()=>motionGranted};
  if(document.getElementById('holoEnabled'))window.BildraumHolo=mount();
 })();

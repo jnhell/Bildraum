@@ -31,3 +31,20 @@ body.film-negative #rail .film-photo-frame .negative{border-image:linear-gradien
 
 
 #number.is-negative::before{content:"NEG · ";font-size:10px;color:#edb480} #number:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+/* Progressive transport: small, unobtrusive loading states and a retry path. */
+#filmNetwork{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 116px);left:50%;transform:translateX(-50%);z-index:108;font-size:13px;text-align:center;max-width:90vw;width:max-content;color:#eee;pointer-events:none;background:#111d;padding:5px 10px;border-radius:20px}
+#filmRetry{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 160px);left:50%;transform:translateX(-50%);z-index:109}
+#filmNetwork[hidden],#filmRetry[hidden],#coverLoading[hidden],#coverRetry[hidden],#filmFullscreen[hidden],#filmFullscreenHint[hidden]{display:none}
+body.stack #filmNetwork:not([hidden]),body.stack #filmRetry:not([hidden]){position:fixed;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:110}
+body.stack #filmNetwork:not([hidden]){bottom:calc(env(safe-area-inset-bottom) + 56px);background:#111d;padding:5px 10px;border-radius:20px;left:50%;transform:translateX(-50%);width:max-content}
+body.stack #filmRetry{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 6px)}
+.film-loading:before{content:"";display:inline-block;width:12px;height:12px;border:1.5px solid #fff4;border-top-color:#fff;border-radius:50%;animation:film-spin .8s linear infinite;margin-right:7px;vertical-align:-2px}
+@keyframes film-spin{to{transform:rotate(360deg)}}
+#coverLoading,#coverRetry{position:absolute;top:max(56px,calc(env(safe-area-inset-top) + 40px));left:50%;transform:translateX(-50%);z-index:3;font-size:13px;background:#151515c9;padding:7px 12px;border-radius:22px;white-space:nowrap}
+#titlePhoto img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
+#titlePhoto .cover-original{opacity:0;transition:opacity .22s ease}
+#titlePhoto .cover-original.loaded{opacity:1}
+body.stack #filmNetwork.film-loading{display:none}
+#filmFullscreenHint{font-size:13px;color:#b8b8bf;line-height:1.4;margin:0}
+@media(prefers-reduced-motion:reduce){.film-loading:before{animation:none}}

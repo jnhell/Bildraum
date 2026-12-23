@@ -205,7 +205,7 @@ test('receiver uses the identical collector code and markup, real photo light an
  assert.match(receiver,/rating:p=>votes\[Number\(p\?\.key\)\]/);
  for(const id of ['holoStage','holoMeta','holoNumber','holoLens','holoCamera','holoAmbientImage'])for(const doc of [film,main])assert.ok(doc.includes('id="'+id+'"'));
  assert.match(film,/href="..\/holo-card.css"/);
- assert.match(receiver,/new File\(\[photos81\[current\]\]/);
+ assert.match(receiver,/new File\(\[delivery\?\.full\[current\]\|\|photos81\[current\]\]/);
 });
 
 test('missing EXIF is omitted, partial metadata has no empty placeholder boxes',()=>{
