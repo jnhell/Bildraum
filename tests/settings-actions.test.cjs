@@ -38,7 +38,7 @@ test('settings use solid surfaces, remove gap preview, reserve right column for 
 });
 test('file preparation accepts original blobs and labels offline previews',async()=>{
  const code=stacks.slice(stacks.indexOf(' async function fileFor('),stacks.indexOf(' async function asPng('));
- const ctx=vm.createContext({Blob,File,BildraumRaw:require('../raw-photo.js'),resolveScreen:async()=>'',resolveOriginal:async()=>'',fetch:async()=>({ok:true,blob:async()=>new Blob(['screen'],{type:'image/jpeg'})})});
+ const ctx=vm.createContext({Blob,File,window:{},BildraumRaw:require('../raw-photo.js'),resolveScreen:async()=>'',resolveOriginal:async()=>'',fetch:async()=>({ok:true,blob:async()=>new Blob(['screen'],{type:'image/jpeg'})})});
  const fileFor=vm.runInContext(code+'\nfileFor',ctx);
  const original=await fileFor({name:'original.png',file:new Blob(['original'],{type:'image/png'})});
  assert.equal(original.name,'original.png');assert.equal(await original.text(),'original');
@@ -67,7 +67,7 @@ test('refresh is accessible only in settings and landing hero has explicit home 
  assert.match(html,/id="albumHome"/);assert.match(html,/id="albumHeroShuffle"/);
  assert.match(html,/albumVisit\.heroPrevious=new Set\(albumHero/);
  assert.match(html,/albumVisit\.heroSeed=makeRandomSeed\(\)/);
- assert.match(html,/albumHome'\)\.onclick=\(\)=>goHome\(\)/);
+ assert.match(html,/albumHome'\)\.onclick=\(\)=>\{window\.BildraumExplorer\?\.resetRoot\(\);goHome\(\)\}/);
 });
 test('Bildfokus is an independent App settings route, not a control in the advanced route wrapper',()=>{
  const settings=html.slice(html.indexOf('id="settingsScroll"'),html.indexOf('id="advancedSettings"'));

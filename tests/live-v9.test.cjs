@@ -1,0 +1,43 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const read=f=>fs.readFileSync(f,'utf8');
+test('live entry uses production metadata, grants, film modules and complete versioned PWA precache',()=>{
+ const html=read('index.html'),sw=read('sw.js'),drive=read('drive.js');
+ assert.match(html,/content="9\.0\.0"/);assert.match(sw,/VERSION='9\.0\.0'/);
+ assert.match(html,/rel="manifest"/);assert.match(html,/src="\.\/pwa.js" defer/);
+ assert.doesNotMatch(html,/stageBootstrapStatus|data-stage-script|staging-v9\/bootstrap.js|stageMetadataAuth/);
+ assert.match(html,/indexedDB\.open\('bildraum-folders',1\)/);
+ assert.match(html,/if\(handle&&!ctx\.blocked\)/);
+ assert.doesNotMatch(drive,/throw Error\('Staging:/);
+ assert.match(drive,/scope:scope\+' '\+appScope/);
+ assert.match(drive,/oauth2\.revoke\(old/);
+ assert.match(drive,/fetch\(u,\{\.\.\.options,headers:\{Authorization:'Bearer '\+grant.token/);
+ assert.match(html,/src="\.\/film\/film.js" defer/);
+ assert.match(html,/src="\.\/sync.js" defer/);
+ const files=vm.runInNewContext(sw.match(/const files=(\[[^\n]*\]);/)[1]);
+ for(const match of html.matchAll(/<(?:script src|link rel="stylesheet" href)="\.\/([^"]+)"/g))assert.ok(files.includes(match[1]),match[1]);
+ for(const f of files)assert.ok(fs.existsSync(f),f);
+ assert.match(html,/img-src 'self' blob: data: https:\/\/lh3\.googleusercontent\.com/);
+ assert.match(read('heic-worker.js'),/\.\/staging-v9\/vendor\/libheif\//);
+ for(const x of ['staging-v9/vendor/libheif/libheif.js','staging-v9/vendor/libheif/libheif.wasm'])assert.ok(files.includes(x));
+});
+test('Drive context, not tabs, is sticky, opaque and flush; controls and breadcrumb share one header',()=>{
+ const html=read('index.html'),css=read('explorer.css');
+ const header=html.slice(html.indexOf('id="explorerSticky"'),html.indexOf('id="explorerRoot"'));
+ for(const id of ['explorerBack','explorerTitle','explorerFavorite','explorerRefresh','explorerCrumbs'])assert.ok(header.includes('id="'+id+'"'));
+ assert.match(css,/#empty #homeLibraryHeader\{position:relative;top:auto/);
+ assert.match(css,/#empty #explorerSticky\{position:sticky;top:0;[^}]*background:#16171b/);
+});
+test('unpinning keeps the independent album alias, and re-favoriting restores it',async()=>{
+ const code=read('explorer.js'),record={id:'drive:owner:folder',driveId:'folder',name:'Original'};
+ let stored;
+ const ctx=vm.createContext({pins:new Set([record.id]),albumHidden:()=>false,navNotice(){},warmed:new Set(),artworkSignature:'',renderRecents(){},render(){},queueWarm(){},localStorage:{setItem:(k,v)=>stored=JSON.parse(v)},favKey:'test',library:{albums:{[record.id]:{name:'Mein Sommer'}}}});
+ vm.runInContext(code.slice(code.indexOf(' function savePins(){'),code.indexOf(' function adoptCloudFavorites('))+'\n'+code.slice(code.indexOf(' async function toggleRecord('),code.indexOf(' async function toggleFolder(')),ctx);
+ await ctx.toggleRecord(record);assert.deepEqual(stored,[]);assert.equal(ctx.library.albums[record.id].name,'Mein Sommer');
+ await ctx.toggleRecord(record);assert.deepEqual(stored,[record.id]);assert.equal(ctx.library.albums[record.id].name,'Mein Sommer');
+ const html=read('index.html');assert.match(html,/record\.driveId&&!stageFavorite\(record\)\?record\.name:albumName\(record\)/);
+ assert.match(html,/library\.albums\[r\.id\]=\{\.\.\.old,name,group:albumGroup\(r\)\}/);
+ assert.match(html,/await saveLibrary\(true\)/);
+});

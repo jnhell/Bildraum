@@ -308,6 +308,14 @@
    const ext=blob.type.split('/')[1]?.replace('jpeg','jpg')||'jpg';return new File([blob],name.replace(/\.[^.]+$/,'')+'-Vorschau.'+ext,{type:blob.type});
   }
   if(photo.file instanceof Blob)return photo.file instanceof File?photo.file:new File([photo.file],name,{type:photo.file.type});
+  if(window.BildraumHeic?.isHeic(name)){
+   // The display URL contains a JPEG conversion, never label it as an HEIC original.
+   try{const stored=await window.BildraumPrivate?.get(currentFolderId,photo);const original=stored||await window.BildraumDrive?.privateOriginal(photo);if(original instanceof Blob&&original.size)return new File([original],name,{type:original.type||'image/heic'});}catch{}
+   const src=await resolveScreen(photo).catch(()=>null)||photo.url;let blob;
+   try{if(src){const r=await fetch(src);if(r.ok)blob=await r.blob();}}catch{}
+   if(!blob?.size)blob=photo.thumb;if(!blob?.size||!blob.type.startsWith('image/')||blob.type==='image/svg+xml')throw Error('HEIC-Vorschau fehlt');
+   const ext=blob.type.split('/')[1]?.replace('jpeg','jpg')||'jpg';return new File([blob],name.replace(/\.[^.]+$/,'')+'-Vorschau.'+ext,{type:blob.type});
+  }
   let blob=null;
   try {
    const url=await resolveOriginal(photo);
@@ -328,6 +336,7 @@
 
  async function asPng(blob) {
   if (blob.type === 'image/png') return blob;
+  if(window.BildraumHeic?.isHeic(blob.name,blob))blob=await window.BildraumHeic.display(blob,blob.name,4096);
   const bitmap = await createImageBitmap(blob);
   try {
    const canvas = document.createElement('canvas');

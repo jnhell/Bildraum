@@ -51,7 +51,7 @@ test('staging loads no app or service-worker scripts before the isolation bootst
  assert.equal(scripts.filter(s=>!s.includes('type="text/plain"')).length,1);
  assert.ok(scripts.at(-1).includes('staging-v9/bootstrap.js'));
  assert.doesNotMatch(html,/rel="manifest"|data-src="\.\/pwa.js"/);
- assert.match(prod,/content="8\.11\.4"/);assert.doesNotMatch(prod,/staging-v9\/bootstrap.js/);
+ assert.match(prod,/content="9\.0\.0"/);assert.doesNotMatch(prod,/staging-v9\/bootstrap.js/);
  assert.match(drive,/options\.method&&options\.method\.toUpperCase\(\)!=='GET'/);
  assert.match(drive,/scope:wantsAppData\?scope\+' '\+appScope:scope,include_granted_scopes:false/);
  assert.doesNotMatch(drive,/oauth2\.revoke\(/);

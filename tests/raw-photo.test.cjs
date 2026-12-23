@@ -30,7 +30,7 @@ test('RAW + JPEG uses the JPEG identity; separate folders and ambiguous stems st
 test('RAW support is wired into import, caching, original download, display and metadata',()=>{
  const html=fs.readFileSync('index.html','utf8'),drive=fs.readFileSync('drive.js','utf8'),loader=fs.readFileSync('image-loader.js','utf8'),stack=fs.readFileSync('stacks.js','utf8'),priv=fs.readFileSync('private-album.js','utf8'),sw=fs.readFileSync('sw.js','utf8');
  assert.match(html,/accept="image\/\*,\.rw2"/);assert.match(html,/BildraumRaw\.expandPairs\(valid\)/);assert.match(html,/BildraumRaw\.pairEntries\(\[\.\.\.jpegFiles,\.\.\.rawPending\]\)/);
- assert.match(loader,/const jpeg=await BildraumRaw\.preview\(file\)/);
+ assert.match(loader,/await BildraumRaw\.preview\(file\)/);
  assert.match(drive,/requirePartial:true/);assert.match(drive,/async function rawOriginal\(p\)/);
  assert.match(stack,/RAW-Original herunterladen/);assert.match(priv,/await write\(dir,i\+'\.raw',raw\)/);assert.match(sw,/'raw-photo.js'/);
 });
@@ -40,7 +40,7 @@ test('Drive RAW reads the embedded JPEG instead of Google thumbnail, and falls b
  bytes.set(new Uint8Array(header));bytes.set(jpeg,offset);
  const p={name:'P1.RW2',driveId:'raw-id',driveSize:String(bytes.length),thumbnailLink:'https://lh3.googleusercontent.com/bad'},c={abort:new AbortController()};
  const ranges=[];let full=0,partialFails=false;
- const context=vm.createContext({Blob,BildraumRaw:R,BildraumPhotoMetadata:{remember:async()=>{}},online:()=>true,belongs:()=>true,validId:()=>true,allPhotos:[p],thumbCorsFailed:false,
+ const context=vm.createContext({Blob,AbortController,setTimeout,clearTimeout,slowConnection:()=>false,note:()=>{},window:{},BildraumRaw:R,BildraumPhotoMetadata:{remember:async()=>{}},online:()=>true,belongs:()=>true,validId:()=>true,allPhotos:[p],thumbCorsFailed:false,
    request:async(path,params,signal,asBlob,options)=>{const [start,end]=options.headers.Range.match(/\d+/g).map(Number);ranges.push([start,end]);if(partialFails&&start>0)throw Error('Range rejected');return new Blob([bytes.slice(start,end+1)]);},
    media:async()=>{full++;return new Blob([bytes]);},fetch:()=>{throw Error('Google RAW thumbnail must never be fetched');}});
  vm.runInContext(source.slice(source.indexOf('async function rawPreview('),source.indexOf('async function rawOriginal('))+'\n'+source.slice(source.indexOf('async function remoteThumb('),source.indexOf('async function makeThumb(')),context);

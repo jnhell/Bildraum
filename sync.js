@@ -106,7 +106,7 @@ function apply(owner,registers){
   const old=folderTags[metadataFolder(id)],r=cleanTagRecord(old),tagMap=new Map(r.tags.map(t=>[t.id,t.name])),groupMap=new Map(r.tagGroups.map((g,order)=>[g.id,{name:g.name,order}])),groupOf={...r.tagGroupOf},assign=map();
   for(const [k,ts] of Object.entries(r.images))assign[k]=new Set(ts);
   let rec=recentFolders.find(x=>x.id===id),folderChange=rows.find(x=>x[0]==='folder');
-  if(folderChange){const v=folderChange[3];if(v===null){if(id!==currentFolderId)recentFolders=recentFolders.filter(x=>x.id!==id);}else if(!rec){rec={id,name:v.name,driveId:v.driveId,driveAccount:owner,handle:null,prefs:null,count:null};recentFolders.push(rec);}else rec.name=v.name;}
+  if(folderChange){const v=folderChange[3];if(v===null){if(id!==currentFolderId)recentFolders=recentFolders.filter(x=>x.id!==id);}else if(!rec){rec={id,name:v.name,driveId:v.driveId,driveAccount:owner,handle:null,prefs:null,count:null};recentFolders.push(rec);globalThis.BildraumExplorer?.adoptCloudFavorites([rec]);}else rec.name=v.name;}
   for(const [kind,a,b,v] of rows){
    if(kind==='prefs'&&rec&&v){const p={};if(['newest','oldest','nameAsc','nameDesc','random'].includes(v.sort))p.sort=v.sort;if(Number.isInteger(v.randomSeed))p.randomSeed=v.randomSeed;if(['all','eq','min','max'].includes(v.filter))p.filter=v.filter;if(/^[0-5]$/.test(String(v.threshold)))p.threshold=String(v.threshold);if(['all','portrait','landscape'].includes(v.orientation))p.orientation=v.orientation;if(typeof v.dates==='boolean')p.dates=v.dates;if(typeof v.single==='boolean')p.single=v.single;if(Number.isFinite(v.gap))p.gap=Math.max(0,Math.min(48,v.gap));rec.prefs={...rec.prefs,...p};}
    if(kind==='tag'){if(v===null)tagMap.delete(a);else tagMap.set(a,v);}
