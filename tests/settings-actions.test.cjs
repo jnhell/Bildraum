@@ -119,3 +119,14 @@ test('settings panel covers phone, stays narrow and right-aligned on tablet/desk
  assert.match(css,/@media\(min-width:768px\)\{\s*#filterPanel\{width:min\(var\(--side-panel-width\),100%\)/);
  assert.match(css,/#filterPanel\[hidden\]\.settings-closing\{display:flex!important;pointer-events:none\}/);
 });
+
+test('credit fills the remaining settings space, advanced group stays rounded and file actions stay closed',()=>{
+ assert.match(css,/settings-scroll>.settings-credit\{flex:0 0 auto;margin: auto/);
+ assert.match(css,/settings-group:has\(\+\.settings-credit\).*border-radius:0 0 14px 14px/);
+ assert.match(stacks,/files.section.open=false/);
+ assert.doesNotMatch(stacks,/files.section.open=true|Bildfokus ändern|Bildfokus setzen/);
+ assert.match(css,/stack-menu-options\{gap:12px\}/);
+ const reset=html.match(/className='grid-filter-icon grid-filter-reset'[\s\S]*?<path d="([^"]+)"/)[1];
+ assert.ok(html.includes('id="spectrumBack"'));
+ assert.equal(html.match(/id="spectrumBack"[^>]*><svg[^>]*><path d="([^"]+)"/)[1],reset);
+});

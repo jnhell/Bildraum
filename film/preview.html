@@ -369,9 +369,9 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 <button id="prefs" aria-label="Einstellungen"></button></nav>
 <dialog id="preferences" aria-label="Einstellungen"><form method="dialog"><h2>Darstellung</h2>
 <label for="photoGap">Bildabstand <output id="gapValue" for="photoGap"></output></label>
-<input type="range" min="0" max="48" step="1" value="3" id="photoGap">
+<input type="range" min="0" max="48" step="1" value="24" id="photoGap">
 <label>Bewertungen auf Fotos anzeigen<input id="showRatings" type="checkbox" checked></label>
-<label>Ambilight<input id="ambient" type="checkbox" checked></label>
+<label>Ambilight<input id="ambient" type="checkbox" checked></label><label>Ambilight der Sammelkarte<input id="holoAmbientEnabled" type="checkbox"></label>
 <label>Fotoglanz<input id="reflection" type="checkbox" checked></label>
 <label>Neigung<input id="tiltEnabled" type="checkbox" checked></label>
 <button type="button" id="allowMotion" hidden>Neigung erlauben</button>
@@ -388,7 +388,7 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 <dialog id="holoDialog" aria-labelledby="holoTitle">
  <div class="holo-head"><h2 id="holoTitle">Holo-Karte</h2><button id="holoClose" type="button" aria-label="Holo-Karte schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
  <div id="holoStage" tabindex="0" role="group" aria-label="Foto durch Ziehen oder Pfeiltasten bewegen">
-  <span id="holoAmbient" class="shared-ambilight holo-ambient" aria-hidden="true"><img id="holoAmbientImage" alt=""></span><div class="holo-entrance"><div id="holoCard"><h3 id="holoMoment" class="holo-moment" hidden></h3><div class="holo-photo" id="holoPhotoWindow"><div id="holoImagePlane"><img id="holoImage" draggable="false" alt="Dein Fünf-Sterne-Foto"><span id="holoHighlights" aria-hidden="true"></span></div></div><div class="holo-stars" aria-label="Fünf Sterne">★★★★★</div><dl class="holo-capture" id="holoCapture" aria-label="Aufnahmedaten"><div><dt>Blende</dt><dd id="holoAperture">—</dd></div><div><dt aria-label="Belichtungszeit">Zeit</dt><dd id="holoExposure">—</dd></div><div><dt>ISO</dt><dd id="holoISO">—</dd></div><div><dt>Brennweite</dt><dd id="holoFocal">—</dd></div></dl><div id="holoMeta" class="holo-meta"><div class="holo-equipment"><span id="holoCamera"></span><span id="holoLens"></span></div><span id="holoNumber" class="holo-number"></span></div><span class="holo-reveal-shine" aria-hidden="true"></span></div></div>
+  <span id="holoAmbient" class="shared-ambilight holo-ambient" aria-hidden="true"><img id="holoAmbientImage" alt=""></span><div class="holo-entrance"><div id="holoCard"><h3 id="holoMoment" class="holo-moment" hidden></h3><div class="holo-photo" id="holoPhotoWindow"><div id="holoImagePlane"><img id="holoImage" draggable="false" alt="Dein Fünf-Sterne-Foto"><span id="holoHighlights" aria-hidden="true"></span></div></div><div class="holo-stars" aria-label="Fünf Sterne">★★★★★</div><dl class="holo-capture" id="holoCapture" aria-label="Aufnahmedaten" hidden><div><dt>Blende</dt><dd id="holoAperture">—</dd></div><div><dt aria-label="Belichtungszeit">Zeit</dt><dd id="holoExposure">—</dd></div><div><dt>ISO</dt><dd id="holoISO">—</dd></div><div><dt>Brennweite</dt><dd id="holoFocal">—</dd></div></dl><div id="holoMeta" class="holo-meta"><div class="holo-equipment"><span id="holoCamera"></span><span id="holoLens"></span></div><span id="holoNumber" class="holo-number"></span></div><span class="holo-reveal-shine" aria-hidden="true"></span></div></div>
  </div>
  <div class="holo-foot"><p id="holoHint">Neige die Karte oder ziehe das Bild.</p><button id="holoPermission" type="button" hidden>Neigung erlauben</button></div>
 </dialog>

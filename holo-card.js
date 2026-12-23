@@ -29,7 +29,9 @@
  }
  // Pick only bright local peaks, not broad bright areas. Downsampled pixels stay on-device.
  function findHighlights(rgba,w,h,max=10){
-  const limit=clamp(Math.floor(max)||0,0,10);
+  // The opening detail flash remains restrained; the interactive card can find up to 36 peaks.
+  const limit=clamp(Math.floor(max)||0,0,36);
+  const expanded=limit>10;
   if(!limit||w<9||h<9||rgba.length<w*h*4)return [];
   const light=new Float32Array(w*h),sum=new Float64Array((w+1)*(h+1)),stride=w+1;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -43,16 +45,16 @@
   }
   const candidates=[],radius=Math.max(3,Math.round(Math.min(w,h)*.035));
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
-   const v=light[y*w+x];if(v<.81)continue;
+   const v=light[y*w+x];if(v<(expanded ? .73 : .81))continue;
    if(light[y*w+x-1]>v||light[y*w+x+1]>v||light[(y-1)*w+x]>v||light[(y+1)*w+x]>v)continue;
    const near=average(x,y,1),surround=average(x,y,radius),contrast=v-surround;
-   if(contrast<.13||near-surround<.035)continue;
+   if(contrast<(expanded ? .09 : .13)||near-surround<(expanded ? .025 : .035))continue;
    const flanks=[[x-radius,y],[x+radius,y],[x,y-radius],[x,y+radius]];
    if(flanks.filter(([a,b])=>v-average(clamp(a,0,w-1),clamp(b,0,h-1),0)>.09).length<3)continue;
    candidates.push({x:(x+.5)/w,y:(y+.5)/h,score:contrast*.72+v*.28});
   }
   candidates.sort((a,b)=>b.score-a.score);
-  const selected=[],gap=Math.max(4,Math.min(w,h)*.105);
+  const selected=[],gap=Math.max(4,Math.min(w,h)*(expanded ? .064 : .105));
   for(const p of candidates){
    if(selected.some(q=>Math.hypot((q.x-p.x)*w,(q.y-p.y)*h)<gap))continue;
    selected.push(p);if(selected.length>=limit)break;
@@ -61,19 +63,23 @@
  }
  function sparkleStrength(x,y,phase,motion){
   const angle=x*Math.cos(phase)+y*Math.sin(phase);
-  const alignment=Math.max(0,1-Math.abs(angle-.33)/.28);
+  const alignment=Math.max(0,1-Math.abs(angle-.33)/.38);
   return alignment*clamp(motion,0,1);
  }
- // Reuse the natural letterbox above or alongside the photo; reserve a rail only on collision.
- function detailRail(w,h,ratio,top=8,right=8,size=44){
-  if(!(w>0&&h>0&&ratio>0))return 0;
-  const height=Math.min(h,w/ratio),width=height*ratio;
-  const clearance=top+size+4;
-  return (h-height)/2>=clearance||(w-width)/2>=right+size+4?0:Math.min(clearance,Math.max(0,h-1));
+ // Number cards from the entire collection, independent of filters or current traversal.
+ function collectorNumber(collection,photo,rating){
+  if(!photo)return '';
+  const cards=collection.filter(p=>rating(p)===5);
+  const position=cards.findIndex(p=>p===photo||p.key===photo.key);
+  return position<0?'':(position+1)+' / '+cards.length;
  }
  const eligible=(stars,enabled,normal)=>stars===5&&enabled!==false&&normal===true;
- if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta,findHighlights,sparkleStrength,rimShadow,recessOffsets,detailRail,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM};return;}
- const tiltKey='bildraum.holo.tilt.v1';
+ if(typeof module!=='undefined'&&module.exports){module.exports={tilt,crop,eligible,angleDelta,findHighlights,sparkleStrength,rimShadow,recessOffsets,collectorNumber,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM};return;}
+ const tiltKey='bildraum.holo.tilt.v1',ambientKey='bildraum.holo.ambient.v1';
+ let localAmbient=false;
+ function ambientChoice(){try{const saved=localStorage.getItem(ambientKey);return saved===null?localAmbient:saved==='true'}catch{return localAmbient}}
+ function setAmbientChoice(on){localAmbient=!!on;try{localStorage.setItem(ambientKey,String(localAmbient))}catch{}}
+
  function motionChoice(){try{const v=localStorage.getItem(tiltKey);return v===null?null:v==='true'}catch{return null}}
  let motionGranted=false,localChoice=null;
  function choice(){return motionChoice()??localChoice}
@@ -84,19 +90,14 @@
  const trigger=$('holoTrigger'),dialog=$('holoDialog'),stage=$('holoStage'),card=$('holoCard'),image=$('holoImage'),photoWindow=$('holoPhotoWindow'),plane=$('holoImagePlane'),glints=$('holoHighlights'),permission=$('holoPermission'),hint=$('holoHint'),setting=$('holoEnabled');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)'),seen=new Set(),detailSeen=new Set();
  const detailFlash=$('holoDetailFlash');let detailPending=null,detailFrame=0,detailTimer=0;
- const momentHeading=$('holoMoment'),capturePanel=$('holoCapture');let captureRequest=null;
+ const momentHeading=$('holoMoment'),capturePanel=$('holoCapture'),ambientOption=$('holoAmbientEnabled');let captureRequest=null;
+ if(ambientOption){ambientOption.checked=ambientChoice();ambientOption.onchange=()=>{setAmbientChoice(ambientOption.checked);$('holoAmbient').hidden=!ambientChoice()};}
  let current=null,currentAlbum=null,src='',opened=false,baseline=null,frame=0,tiltTarget={x:0,y:0},pos={x:0,y:0},pointer=null,manualUntil=0,permissionGranted=false,sensorSeen=false,travel=null,peaks=[],motion=0,highlightJob=0,rimWidth=0;
  const activePhoto=()=>host?host.photo():photos[index],activeAlbum=()=>host?host.album():currentFolderId,rate=p=>host?host.rating(p):ratingOf(p);
  function enabled(){if(host)return host.enabled();return !!currentFolderId&&library.albums[currentFolderId]?.holoEnabled!==false;}
  function normal(){if(host)return host.normal();return !!(active&&!atHome&&!tagMode&&!detailReview&&!slidePlaying&&!window.BildraumPro?.isOpen()&&$('filterPanel').hidden);}
  function photoEligible(){return eligible(rate(activePhoto()),enabled(),normal());}
  function detailMenuOpen(){return host?host.menu():menuVisible&&!ratingPanel.hidden;}
- function detailInset(p,w,h,ratio){
-  if(host)return 0;
-  if(!normal()||!detailMenuOpen()||zoom>1.001||fillToggle.checked||!p||!enabled()||ratingOf(p)!==5)return 0;
-  const style=getComputedStyle(trigger);
-  return detailRail(w,h,ratio,parseFloat(style.top)||8,parseFloat(style.right)||8,parseFloat(style.width)||44);
- }
  function visualSource(){
   if(host)return host.source();
   if(large.classList.contains('is-sharp')&&large.naturalWidth&&large.getAttribute('src'))return large.getAttribute('src');
@@ -104,8 +105,10 @@
   return !preview.hidden&&preview.getAttribute('src')?preview.getAttribute('src'):'';
  }
  function sync(){
+  if(ambientOption)ambientOption.checked=ambientChoice();
   if(host){
-   const p=activePhoto(),allowed=!!p&&photoEligible()&&detailMenuOpen()&&host.ready();
+   const p=activePhoto(),allowed=!!p&&photoEligible()&&host.ready();
+   trigger.classList.toggle('holo-icon-only',!detailMenuOpen());
    trigger.hidden=!allowed;
    if(opened&&(!p||p!==current||!enabled()||!normal()))hide();
    if(!p||!photoEligible()||opened)clearDetailFlash();else queueDetailFlash();
@@ -116,9 +119,9 @@
   setting.checked=!!album&&enabled();
   const tiltOption=$('holoTiltEnabled');if(tiltOption)tiltOption.checked=choice()!==false;
   const p=photos[index];
-  // Refitting on preference/rating changes also keeps the button out of the picture.
-  if(active&&p){const inset=detailInset(p,viewer.clientWidth,viewer.clientHeight,p.ratio||1);if((parseFloat($('base').style.getPropertyValue('--holo-top-inset'))||0)!==inset)fitImage(large,p.ratio);}
-  const allowed=!!p&&photoEligible()&&detailMenuOpen()&&!settling&&target<0&&zoom<=1.001&&!fillToggle.checked;
+  // The icon overlays the photo if necessary; the image never refits on rating or menu changes.
+  trigger.classList.toggle('holo-icon-only',!detailMenuOpen());
+  const allowed=!!p&&photoEligible()&&!settling&&target<0;
   trigger.hidden=!allowed;
   if(allowed){
    const key=JSON.stringify([album,p.key]);
@@ -147,7 +150,7 @@
   photoWindow.style.setProperty('--rim-shadow-x',rim.x.toFixed(2)+'px');
   photoWindow.style.setProperty('--rim-shadow-y',rim.y.toFixed(2)+'px');
  }
- function readHighlights(img){
+ function readHighlights(img,max=10){
   if(!img.naturalWidth||!img.naturalHeight)return [];
   try{
    const scale=Math.min(1,192/Math.max(img.naturalWidth,img.naturalHeight));
@@ -156,7 +159,7 @@
    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
    const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return [];
    context.drawImage(img,0,0,canvas.width,canvas.height);
-   return findHighlights(context.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
+   return findHighlights(context.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height,max);
   }catch{return [];} // Cross-origin pixels: no fabricated highlights.
  }
  function peakElement(point,i){
@@ -170,7 +173,7 @@
   const job=++highlightJob;
   setTimeout(()=>{
    if(!opened||job!==highlightJob)return;
-   peaks=readHighlights(image).map((point,i)=>({el:peakElement(point,i),phase:i*2.399963}));
+   peaks=readHighlights(image,36).map((point,i)=>({el:peakElement(point,i),phase:i*2.399963}));
    glints.replaceChildren(...peaks.map(p=>p.el));
   },180);
  }
@@ -270,22 +273,23 @@
   if(e.key==='Home')recenter();else move(tiltTarget.x+(e.key==='ArrowRight'?.2:e.key==='ArrowLeft'?-.2:0),tiltTarget.y+(e.key==='ArrowDown'?.2:e.key==='ArrowUp'?-.2:0));
  });
  function paintCapture(data){
-  const camera=[data?.make,data?.model].filter(Boolean).join(' ');
-  const model=data?.model||'';
-  const cameraLabel=model.toLowerCase().startsWith((data?.make||'').toLowerCase())?model:camera;
+  const make=typeof data?.make==='string'?data.make.trim():'',model=typeof data?.model==='string'?data.model.trim():'';
+  const cameraLabel=model&&model.toLowerCase().startsWith(make.toLowerCase())?model:[make,model].filter(Boolean).join(' ');
   $('holoCamera').textContent=cameraLabel;$('holoCamera').hidden=!cameraLabel;
   $('holoLens').textContent=data?.lens||'';$('holoLens').hidden=!data?.lens;
   const values=window.BildraumPhotoMetadata?.formatExposureValues(data)||{};
+  let count=0;
   for(const [id,key] of [['holoAperture','aperture'],['holoExposure','exposure'],['holoISO','iso'],['holoFocal','focal']]){
-   const value=values[key]||'—',el=$(id);el.textContent=value;el.title=value;
+   const value=values[key]||'',el=$(id),available=!!value&&value!=='—';el.textContent=available?value:'';el.title=available?value:'';el.parentElement.hidden=!available;if(available)count++;
   }
+  capturePanel.hidden=count===0;capturePanel.style.setProperty('--capture-columns',String(Math.max(1,count)));capturePanel.style.setProperty('--capture-compact-columns',String(Math.max(1,Math.min(2,count))));
  }
  function loadCardDetails(){
   captureRequest?.abort();
   const p=current,album=currentAlbum,core=window.BildraumPhotoMetadata;
   const title=host?host.moment(p):BildraumTimeline.photoMomentTitle(p);
   momentHeading.textContent=title;momentHeading.title=title;momentHeading.hidden=!title;
-  $('holoNumber').textContent=host?host.number():((index+1)+' / '+photos.length);
+  $('holoNumber').textContent=collectorNumber(host?host.collection():allPhotos,p,rate);
   paintCapture(host?host.metadata(p):core?.cached(p));
   if(host||!core)return;
   const request=captureRequest=new AbortController();
@@ -325,7 +329,7 @@
   const opt=choice();
   hint.textContent=opt===null?'Neige die Karte. In den Einstellungen kannst du die Neigung ausschalten.':opt?'Neige die Karte oder ziehe das Bild.':'Ziehe die Karte, um sie zu bewegen.';
   permission.hidden=reduce.matches||opt===false||opt===true&&(motionGranted||typeof window.DeviceOrientationEvent?.requestPermission!=='function');
-  $('holoAmbient').hidden=host?!host.ambient():document.body.classList.contains('no-ambient');
+  $('holoAmbient').hidden=!ambientChoice();
   dialog.showModal();updateSource();size();move(0,0);
   window.addEventListener('deviceorientation',orient,{passive:true});window.addEventListener('resize',resize);
   screen.orientation?.addEventListener?.('change',recenter);
@@ -362,7 +366,7 @@
  new MutationObserver(sync).observe(ratingPanel,{attributes:true,attributeFilter:['hidden']});
  const tiltSetting=$('holoTiltEnabled');if(tiltSetting){tiltSetting.checked=choice()!==false;tiltSetting.onchange=async()=>{if(tiltSetting.checked)tiltSetting.checked=await allowMotion();else setChoice(false)};}
  }
- const api={sync,detailInset,updateSource,photoShown,hide,isOpen:()=>opened};
+ const api={sync,updateSource,photoShown,hide,isOpen:()=>opened};
  sync();return api;
  }
  window.BildraumHoloCore={mount,choice,setChoice,allowMotion};

@@ -228,7 +228,8 @@
     const row=make('article',content);row.className='film-lab-row';
     const main=button(row,'',()=>openFilm(item));main.className='film-lab-main';
     envelope(main,item);const copy=make('span',main);copy.className='film-lab-copy';
-    make('strong',copy,item.title||filmName(item));
+    if(item.name)make('span',copy,item.name).className='film-widget-recipient';
+   make('strong',copy,item.title||'Neuer Film');
     if(item.share){make('span',copy,item.keys.length+' Aufnahmen');make('span',copy,statusFor(item)).className='film-lab-status'}
     else progress(copy,item);
     if(item.archived)make('span',copy,'Archiviert').className='film-lab-meta';
@@ -280,7 +281,8 @@
    const card=button(rail,'',()=>openFilm(item));card.className='film-widget-card';
    photoPile(card,item);
    const copy=make('span',card);copy.className='film-widget-copy';
-   make('strong',copy,item.title||filmName(item));
+   if(item.name)make('span',copy,item.name).className='film-widget-recipient';
+   make('strong',copy,item.title||'Neuer Film');
    if(item.share)make('span',copy,statusFor(item)).className='film-widget-link';
    else make('span',copy,'Film öffnen →').className='film-widget-link';
   }

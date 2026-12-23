@@ -1245,3 +1245,13 @@ body.settings-open #settingsBackdrop{opacity:1;visibility:visible;pointer-events
 }
 @media(prefers-reduced-motion:reduce){#settingsBackdrop{transition:none}}
 .settings-credit{color:#8f9196;font-size:11px;text-align:center;line-height:1.5;margin:28px 12px 12px}
+
+/* Credits stay at the bottom of short menus, and scroll naturally below longer menus. */
+#filterPanel .settings-scroll>.settings-credit{flex:0 0 auto;margin: auto 12px 0;padding-top:28px;padding-bottom:4px}
+#filterPanel .settings-scroll>.settings-group:has(+.settings-credit):not(.settings-route-open){border-radius:0 0 14px 14px;overflow:hidden}
+#photoStacksBody{gap:12px}
+#photoStacksDialog .stack-menu-options{gap:12px}
+#photoStacksDialog .stack-menu-standalone,#photoStacksDialog .stack-menu-group>summary{min-height:54px;padding:12px 14px;gap:12px;font-size:15px;font-weight:500;line-height:1.35}
+#photoStacksDialog .stack-menu-group .settings-content{padding:8px;gap:4px}
+#photoStacksDialog .stack-menu-group .stack-action{min-height:46px;padding:10px 12px;gap:12px;line-height:1.35}
+#photoStacksDialog .stack-menu-standalone svg,#photoStacksDialog .stack-menu-group>summary svg:not(.chevron){width:22px;height:22px;flex:none}

@@ -253,3 +253,5 @@ body.picking .filmStart{display:none!important}
 @keyframes film-check-in{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes film-moment-enter{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#studio .choices button,#studio .film-moment-toggle{transition:none}#studio .choices button[aria-pressed=true]::after,#studio .film-moment-toggle[aria-pressed=true] .film-moment-mark,#studio .film-moment-card{animation:none}}
+
+.film-widget-copy>.film-widget-recipient{font-size:11px;color:var(--chrome-muted,#b0b0b5);line-height:1.25;overflow-wrap:anywhere;margin-bottom:-2px}

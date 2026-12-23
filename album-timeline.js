@@ -281,7 +281,7 @@ const BildraumTimeline=(()=>{
   const settings=library.albums[currentFolderId],ranges=normalizeTimeCollections(settings?.timeCollections);
   const moments=events(allPhotos,ranges,settings?.timeNotes||[],settings?.deletedTimeEvents||[]);
   const featured=featuredTeasers(moments);
-  const cards=featured.map(item=>teaserCard(item));
+  const cards=featured.map(item=>teaserCard(item,()=>openLandingMoment(item.event),albumCardImages,'grid'));
   if(cards.length){
    gallery.style.setProperty('--timeline-teaser-ratio',String(averageTeaserRatio(featured.map(({photo})=>photo))));
    const shown=new Set(featured.map(({event})=>event));
@@ -301,6 +301,16 @@ const BildraumTimeline=(()=>{
   // For a broader date filter, continue only after the end of the selected period.
   const next=exact?moments.slice(current+1):range?moments.filter(event=>event.start>range.end):[];
   return next.filter(event=>event.id!==id&&event.photos.length).slice(0,teaserLimit);
+ }
+ // Direct path from the album teaser. Browser Back returns to the album, not the timeline.
+ function openLandingMoment(event){
+  if(!albumLanding||atHome||active||loading||isOpen())return;
+  const range=gridMomentRange(event);
+  BildraumHistory.enter('album-grid',()=>openAlbumOverview(),()=>openLandingMoment(event));
+  openAlbumGrid(null,event.id,false,false,false);
+  gridTimeRange=range;gridTimeSort=true;gridFilterPanel='time';
+  applyFilter(true);
+  $('gridTimeSelect').focus({preventScroll:true});
  }
  function gridMomentRange(event){return {id:event.id,title:eventTitle(event)||clockLabel(event),start:event.start,end:event.end};}
  function momentForRange(moments,range){

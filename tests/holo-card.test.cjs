@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {eligible,tilt,crop,angleDelta,findHighlights,sparkleStrength,rimShadow,recessOffsets,detailRail,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM}=require('../holo-card.js');
+const {eligible,tilt,crop,angleDelta,findHighlights,sparkleStrength,rimShadow,recessOffsets,collectorNumber,foilPattern,FOILS,flashDelay,FLASH_DURATION,FLASH_SPARK,ZOOM}=require('../holo-card.js');
 test('only five-star photographs in normal detail qualify; album opt-out wins',()=>{
  for(const stars of [0,1,2,3,4,6,undefined])assert.equal(eligible(stars,true,true),false);
  assert.equal(eligible(5,true,true),true);
@@ -136,36 +136,45 @@ test('photo parallax and rim shadow both reverse relative to the card tilt, with
  assert.match(fs.readFileSync('holo-card.js','utf8'),/recessOffsets\(travel,rimWidth,pos.x,pos.y\)/);
 });
 
-test('Holo action uses free top/right letterbox space and only reserves a rail for overlapping photos',()=>{
- const size=44,top=8,right=8,edge=top+size+4;
- assert.equal(detailRail(390,844,1.5),0); // landscape on phone: top space
- assert.equal(detailRail(1366,1024,.75),0); // portrait on tablet: right space
- assert.equal(detailRail(390,844,390/844),edge); // phone-shaped photo: needs rail
- assert.equal(detailRail(1366,1024,1366/1024),edge);
- assert.equal(detailRail(390,844,390/844,47,8),95); // notch/safe area
- for(const [w,h] of [[320,740],[390,844],[768,1024],[1366,1024],[1920,1080]])for(const ratio of [.35,.5,.75,1,1.33,1.5,2,3]){
-  const inset=detailRail(w,h,ratio),height=Math.min(h-inset,w/ratio),width=height*ratio;
-  const photoTop=inset+(h-inset-height)/2,photoRight=(w+width)/2;
-  assert.ok(photoTop>=top+size||photoRight<=w-right-size,`${w}x${h} ${ratio}`);
- }
+test('Holo action is fixed over the full-sized image, without reserving any space',()=>{
  const css=fs.readFileSync('holo-card.css','utf8'),js=fs.readFileSync('holo-card.js','utf8'),html=fs.readFileSync('index.html','utf8');
  assert.match(css,/#holoTrigger\{[^}]*top:max\(8px,env\(safe-area-inset-top\)\)/);
- assert.match(css,/padding-top:var\(--holo-top-inset,0px\)/);
- assert.match(js,/target<0&&zoom<=1\.001&&!fillToggle\.checked/);
- assert.doesNotMatch(js,/\btarget=\{x:/,'card tilt must not shadow the detail swipe index');
- assert.match(js,/tiltTarget=\{x:/);
- assert.match(html,/BildraumHolo\?\.detailInset\(p,w,availableHeight,r\)/);
+ assert.match(css,/#holoTrigger\.holo-icon-only\{background:transparent;border-color:transparent/);
+ assert.doesNotMatch(css+js+html,/holo-top-inset|detailInset|detailRail/);
+ assert.match(js,/const allowed=!!p&&photoEligible\(\)&&!settling&&target<0/);
+ assert.match(html,/const h=availableHeight;/);
 });
-
-test('Holo button and its reserved space follow the floating menu; first-view photo glints do not',()=>{
+test('Holo button stays available without chrome; only its background follows the menu',()=>{
  const js=fs.readFileSync('holo-card.js','utf8'),html=fs.readFileSync('index.html','utf8');
- assert.match(js,/function detailMenuOpen\(\)\{return host\?host.menu\(\):menuVisible&&!ratingPanel\.hidden;\}/);
- assert.match(js,/function detailInset[\s\S]*?if\(!normal\(\)\|\|!detailMenuOpen\(\)/);
- assert.match(js,/const allowed=!!p&&photoEligible\(\)&&detailMenuOpen\(\)/);
+ assert.match(js,/trigger.classList.toggle\('holo-icon-only',!detailMenuOpen\(\)\)/);
+ assert.doesNotMatch(js,/allowed=!!p&&photoEligible\(\)&&detailMenuOpen\(\)/);
  assert.match(js,/new MutationObserver\(sync\)\.observe\(ratingPanel,\{attributes:true,attributeFilter:\['hidden'\]\}\)/);
  assert.match(html,/function setMenu\(visible\)[^\n]*menuVisible=visible;[^\n]*BildraumHolo\?\.sync\(\)/);
  const flash=js.slice(js.indexOf('function photoShown('),js.indexOf('function render(){'));
  assert.doesNotMatch(flash,/detailMenuOpen|menuVisible|ratingPanel/);
+});
+test('collection numbering includes five-star photos only, independent of the visible selection',()=>{
+ const list=[1,5,4,0,5,5,2].map((stars,i)=>({key:String(i),stars}));
+ const rank=p=>p.stars;
+ assert.equal(collectorNumber(list,list[1],rank),'1 / 3');
+ assert.equal(collectorNumber(list,list[4],rank),'2 / 3');
+ assert.equal(collectorNumber(list,list[5],rank),'3 / 3');
+ assert.equal(collectorNumber(list,list[2],rank),'');
+ list[0].stars=5;
+ assert.equal(collectorNumber(list,list[5],rank),'4 / 4');
+ assert.equal(collectorNumber(list,{key:'5'},rank),'4 / 4');
+ const js=fs.readFileSync('holo-card.js','utf8'),film=fs.readFileSync('film/preview.js','utf8');
+ assert.match(js,/collectorNumber\(host\?host.collection\(\):allPhotos,p,rate\)/);
+ assert.match(film,/collection:\(\)=>photoSources/);
+});
+test('moving cards reserve more true highlights without increasing the brief detail wave',()=>{
+ const w=192,h=192,p=picture(w,h);
+ for(let y=10;y<h-5;y+=25)for(let x=10;x<w-5;x+=25)patch(p,w,h,x,y,1,255);
+ assert.equal(findHighlights(p,w,h).length,10);
+ assert.equal(findHighlights(p,w,h,36).length,36);
+ assert.deepEqual(findHighlights(picture(w,h,255),w,h,36),[]);
+ const js=fs.readFileSync('holo-card.js','utf8');
+ assert.match(js,/readHighlights\(image,36\)/);assert.match(js,/const points=readHighlights\(img\)/);
 });
 
 test('moment title belongs above the photo and EXIF plaque follows the stars, within the card sizing calculation',()=>{
@@ -176,14 +185,14 @@ test('moment title belongs above the photo and EXIF plaque follows the stars, wi
  for(const field of ['Aperture','Exposure','ISO','Focal'])assert.ok(card.includes('id="holo'+field+'"'));
  assert.match(js,/momentHeading\.hidden=!title/);
  assert.match(js,/momentHeading\.offsetHeight\+card\.querySelector\('\.holo-stars'\)\.offsetHeight\+capturePanel\.offsetHeight/);
- assert.match(css,/#holoCard\.holo-compact \.holo-capture\{grid-template-columns:repeat\(2,/);
+ assert.match(css,/#holoCard\.holo-compact \.holo-capture\{grid-template-columns:repeat\(var\(--capture-compact-columns,2\),/);
  assert.match(js,/captureRequest\?\.abort\(\);captureRequest=null/);
 });
 test('card reads cached EXIF instantly and ignores stale asynchronous metadata after opening another photo',async()=>{
  const vm=require('node:vm'),js=fs.readFileSync('holo-card.js','utf8');
  const values=[],title={},p={key:'a'},q={key:'b'};let resolveA,resolveB;
  const core={cached:p=>({iso:p===q?200:100}),forPhoto:p=>new Promise(r=>p===q?resolveB=r:resolveA=r)};
- const ctx=vm.createContext({host:null,$:()=>({}),index:0,photos:[p,q],size(){},window:{BildraumPhotoMetadata:core},BildraumTimeline:{photoMomentTitle:p=>p===q?'Zweiter Moment':'Erster Moment'},momentHeading:title,paintCapture:data=>values.push(data.iso),AbortController,current:p,currentAlbum:'album',opened:true,captureRequest:null});
+ const ctx=vm.createContext({host:null,$:()=>({}),collectorNumber,allPhotos:[p,q],rate:()=>5,size(){},window:{BildraumPhotoMetadata:core},BildraumTimeline:{photoMomentTitle:p=>p===q?'Zweiter Moment':'Erster Moment'},momentHeading:title,paintCapture:data=>values.push(data.iso),AbortController,current:p,currentAlbum:'album',opened:true,captureRequest:null});
  vm.runInContext(js.slice(js.indexOf('function loadCardDetails('),js.indexOf('function size(){')),ctx);
  ctx.loadCardDetails();assert.equal(title.textContent,'Erster Moment');assert.deepEqual(values,[100]);
  ctx.current=q;ctx.loadCardDetails();assert.equal(title.textContent,'Zweiter Moment');resolveA({iso:999});await Promise.resolve();assert.deepEqual(values,[100,200]);
@@ -197,4 +206,18 @@ test('receiver uses the identical collector code and markup, real photo light an
  for(const id of ['holoStage','holoMeta','holoNumber','holoLens','holoCamera','holoAmbientImage'])for(const doc of [film,main])assert.ok(doc.includes('id="'+id+'"'));
  assert.match(film,/href="..\/holo-card.css"/);
  assert.match(receiver,/new File\(\[photos81\[current\]\]/);
+});
+
+test('missing EXIF is omitted, partial metadata has no empty placeholder boxes',()=>{
+ const vm=require('node:vm'),js=fs.readFileSync('holo-card.js','utf8'),formatExposureValues=require('../photo-metadata.js').formatExposureValues;
+ const nodes=Object.fromEntries(['holoCamera','holoLens','holoAperture','holoExposure','holoISO','holoFocal'].map(id=>[id,{parentElement:{}}]));
+ const styles={},capturePanel={style:{setProperty:(name,value)=>styles[name]=value}};
+ const ctx=vm.createContext({$:id=>nodes[id],window:{BildraumPhotoMetadata:{formatExposureValues}},capturePanel});
+ vm.runInContext(js.slice(js.indexOf('function paintCapture('),js.indexOf('function loadCardDetails(')),ctx);
+ ctx.paintCapture(null);assert.equal(capturePanel.hidden,true);assert.equal(nodes.holoISO.parentElement.hidden,true);
+ ctx.paintCapture({make:'Panasonic',iso:200});assert.equal(capturePanel.hidden,false);assert.equal(nodes.holoCamera.textContent,'Panasonic');
+ assert.equal(nodes.holoISO.parentElement.hidden,false);assert.equal(nodes.holoISO.textContent,'200');assert.equal(nodes.holoAperture.parentElement.hidden,true);assert.equal(styles['--capture-columns'],'1');
+ ctx.paintCapture({model:'Panasonic G9',make:'Panasonic',lens:'25mm',iso:100,focal:25,aperture:2.8,exposure:1/250});
+ assert.equal(nodes.holoCamera.textContent,'Panasonic G9');assert.equal(styles['--capture-columns'],'4');assert.equal(nodes.holoLens.hidden,false);
+ ctx.paintCapture(null);assert.equal(capturePanel.hidden,true);assert.equal(nodes.holoCamera.hidden,true);assert.equal(nodes.holoLens.hidden,true);
 });

@@ -2,7 +2,9 @@
 [hidden]{display:none!important}
 #rail .film-ambient{width:calc(100% + 200px);height:calc(100% + 200px)}
 #rail .film-ambient img{inset:auto;position:relative;object-fit:cover}
-body.noLight .film-ambient{display:none}
+body.noLight .film-ambient-frame,body.film-negative .film-ambient-frame{display:none!important}
+#rail .film-ambient-frame{z-index:0;pointer-events:none}
+#rail .film-photo-frame{z-index:1}
 #rail .negative{isolation:isolate}
 #rail .detail-preview,#rail .detail-original{z-index:1}
 #filmGrid{margin-inline:max(calc(var(--photo-gap) / 3),env(safe-area-inset-left,0px)) max(calc(var(--photo-gap) / 3),env(safe-area-inset-right,0px))}
@@ -21,8 +23,11 @@ body.stack #filmPrefs{visibility:hidden}
 #motionIntro button,#photoDownload button{width:100%;margin:5px 0}
 #motionYes,#downloadJPEG{background:#eee;color:#171719}
 #number{cursor:pointer;pointer-events:auto}
-body.film-negative #rail .negative{border:10px solid #211711;border-block-width:17px}
-body.film-negative #rail .negative::after{content:'';position:absolute;inset:-15px -7px;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 8px,#b9916e 8px 17px,transparent 17px 26px) top/100% 7px no-repeat,repeating-linear-gradient(90deg,transparent 0 8px,#b9916e 8px 17px,transparent 17px 26px) bottom/100% 7px no-repeat;z-index:4}
-body.film-negative #rail :is(.detail-original,.detail-preview){filter:invert(1) hue-rotate(180deg) sepia(.24)}
+body.film-negative #rail .film-photo-frame .negative{--film-edge:clamp(25px,5cqh,38px);border:10px solid #84502b;border-block-width:var(--film-edge);background:#9e6135;box-shadow:0 12px 36px #000b}
+body.film-negative #rail .film-photo-frame .negative::before{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:#d6a168;mix-blend-mode:multiply;opacity:.5}
+body.film-negative #rail .film-photo-frame .negative::after{content:'';position:absolute;inset:calc(-1 * var(--film-edge) + 7px) -5px;pointer-events:none;z-index:4;background:repeating-linear-gradient(90deg,transparent 0 11px,#171416 11px 22px,transparent 22px 33px) top/100% 12px no-repeat,repeating-linear-gradient(90deg,transparent 0 11px,#171416 11px 22px,transparent 22px 33px) bottom/100% 12px no-repeat}
+body.film-negative #rail :is(.detail-original,.detail-preview){filter:invert(1) sepia(.34) saturate(.88)}
+body.film-negative #rail .film-photo-frame .negative{border-image:linear-gradient(90deg,#744322,#b17a42 22%,#8d562b 50%,#b07b47 80%,#764524) 1}
+
 
 #number.is-negative::before{content:"NEG · ";font-size:10px;color:#edb480} #number:focus-visible{outline:2px solid #fff;outline-offset:3px}
