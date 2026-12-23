@@ -4,12 +4,15 @@
 <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src https://www.googleapis.com; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#09090b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex">
 <title>Film-Labor · Bildraum</title>
 <style>
 @font-face{font-family:Hand;src:url(../film-labor/name.ttf)}
 @font-face{font-family:Barlow;src:url(../fonts/barlow-Regular.woff2)}
 *{box-sizing:border-box}
+html,body{overscroll-behavior:none}
 body{margin:0;background:#09090b;color:#fafafa;font:16px Barlow,sans-serif;overflow:hidden}
 main{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 46%,#292020 0,transparent 65%);user-select:none;touch-action:none;cursor:grab;perspective:1400px}
 main:active{cursor:grabbing}
@@ -306,14 +309,14 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 <div id="rail"></div><p id="filmImageStatus" role="status" hidden></p><div id="stars" role="group" aria-label="Foto bewerten"></div>
 </section><div id="pile" role="img" aria-label="Fotoabzüge"></div><div id="print" role="img" aria-label="Kontaktbogen"></div></div></main>
 <div id="receipt" role="img" aria-label="Abholausweis 6086 66"></div><div id="sensor" role="status" hidden></div><header><span>FILM-LABOR</span><button id="filmPrefs" aria-label="Einstellungen" title="Einstellungen"></button></header>
-<nav id="dock" hidden aria-label="Film">
+<div id="filmNetwork" role="status" hidden></div><button id="filmRetry" type="button" hidden>Erneut versuchen</button><nav id="dock" hidden aria-label="Film">
 
 <button id="contact" aria-label="Zum Kontaktbogen" title="Zum Kontaktbogen"></button>
 </nav><footer><div id="hint" role="status">Fototüten werden vorbereitet …</div>
 <button id="prev" aria-label="Zurück" disabled>←</button><button id="action" disabled>Abholung</button><button id="zoom" hidden>Zoom</button><button id="next" aria-label="Nächste Tüte" disabled>→</button></footer>
 <dialog id="overview" aria-label="Filmübersicht">
 <div id="landing" hidden>
-<div class="cover"><button id="titlePhoto" aria-label="Titelbild öffnen"></button><h1 id="filmTitle"></h1><button id="allPhotos">Alle Bilder ansehen</button></div>
+<div class="cover"><button id="titlePhoto" aria-label="Titelbild öffnen"></button><span id="coverLoading" class="film-loading" role="status" hidden>Bild wird geschärft …</span><button id="coverRetry" type="button" hidden>Fotos erneut laden</button><h1 id="filmTitle"></h1><button id="allPhotos">Alle Bilder ansehen</button></div>
 <p id="message81" hidden></p><section id="moments" class="album-section"><div class="album-section-head"><h2>Momente aus dem Album</h2></div><div class="album-rail" id="events"></div></section>  <section id="albumRatedSection" class="album-section" aria-labelledby="albumRatedTitle">
     <div class="album-section-head"><h2 id="albumRatedTitle">Bewertete Fotos</h2></div>
     <div id="albumRated" class="album-rail"></div>
@@ -375,6 +378,7 @@ body.focusPhoto #detail{bottom:env(safe-area-inset-bottom,0px)}
 <label>Fotoglanz<input id="reflection" type="checkbox" checked></label>
 <label>Neigung<input id="tiltEnabled" type="checkbox" checked></label>
 <button type="button" id="allowMotion" hidden>Neigung erlauben</button>
+<button type="button" id="filmFullscreen" hidden>Vollbild öffnen</button><p id="filmFullscreenHint" hidden>Auf dem iPhone blendet Safari den Browserrahmen automatisch beim Scrollen aus. Ein erzwungenes Vollbild ist dort nicht möglich.</p>
 <button>Fertig</button></form></dialog>
 <dialog id="sender" aria-label="Film gestalten">
 <h2>Dein 36er-Film</h2>

@@ -53,7 +53,7 @@ test('sender only changes created film files; receiver has separate settings and
  assert.match(drive,/allowFileDiscovery:false/);
  assert.match(drive,/await checkFilmFile\(file\);/);
  assert.match(sender,/cta.checked=draft.cta===true/);
- assert.match(sender,/unseal\(await BildraumFilmShare.download/);
+ assert.match(sender,/await BildraumFilmShare.streamProgressive\(details/);
  assert.match(receiver,/gloss=true,tiltEnabled=holoCore.choice\(\)===true/);
  assert.match(receiver,/\.invite'\).hidden=film.cta!==true/);
  for(const id of ['motion','gloss','reflect'])assert.ok(!html.includes('id="'+id+'"'));
@@ -68,4 +68,50 @@ test('capture data is opt-in to the encrypted film format and sensitive fields a
  const result=await share.unseal(sealed.blob,sealed.key);
  assert.deepEqual(result.data.capture,[expected,null]);
  await assert.rejects(share.seal({...data,capture:[source]},images));
+});
+
+test('progressive films reveal the authenticated thumbnails before full photos; only two sender favorites transfer',async()=>{
+ const originals=[...images,new Blob(['third'],{type:'image/jpeg'})];
+ const thumbs=originals.map((_,i)=>new Blob(['small-'+i],{type:'image/jpeg'}));
+ const sealed=await share.sealProgressive({...data,featured:[1,1,2,0,99]},originals,thumbs);
+ const bytes=new Uint8Array(await sealed.blob.arrayBuffer());
+ const first=4+new DataView(bytes.buffer).getUint32(0);
+ let controller,previewed=false,photoOrder=[];
+ const saved=globalThis.fetch;
+ try{
+  globalThis.fetch=async()=>new Response(new ReadableStream({start(c){controller=c;c.enqueue(bytes.slice(0,first))}}));
+  const resultPromise=share.streamProgressive({id:'drive_file',api,secret:sealed.key},undefined,{
+   preview:async(meta,pics)=>{assert.deepEqual(meta.featured,[1,2]);assert.equal(await pics[2].text(),'small-2');previewed=true;controller.enqueue(bytes.slice(first));controller.close()},
+   photo:i=>{assert.equal(previewed,true);photoOrder.push(i)}
+  });
+  const result=await resultPromise;
+  assert.equal(await result.images[2].text(),'third');
+  assert.deepEqual(photoOrder,[0,1,2]);
+  const url=share.link('https://jnhell.github.io/Bildraum/film/preview.html',{id:'drive_file',api,secret:sealed.key,version:2});
+  assert.equal(share.parse(new URL(url).hash).version,2);
+  const tampered=bytes.slice();tampered[first+20]^=1;
+  await assert.rejects(share.unsealProgressive(new Blob([tampered]),sealed.key),/entschlüsselt/);
+  await assert.rejects(share.unsealProgressive(new Blob([bytes.slice(0,-2)]),sealed.key),/unterbrochen/);
+ }finally{globalThis.fetch=saved}
+});
+test('a broken progressive transfer resumes at the last authenticated record with HTTP Range and does not repeat photos',async()=>{
+ const thumbs=images.map(()=>new Blob(['thumb'],{type:'image/jpeg'}));
+ const sealed=await share.sealProgressive(data,images,thumbs),bytes=new Uint8Array(await sealed.blob.arrayBuffer());
+ const first=4+new DataView(bytes.buffer).getUint32(0);
+ const boundary=first+4+new DataView(bytes.buffer,first,4).getUint32(0);
+ const checkpoint={},events=[],saved=globalThis.fetch;
+ try{
+  let calls=0;
+  globalThis.fetch=async(url,opts)=>{
+   if(++calls===1)return new Response(bytes.slice(0,boundary+5));
+   assert.equal(opts.headers.Range,'bytes='+boundary+'-');
+   return new Response(bytes.slice(boundary),{status:206,headers:{'Content-Range':'bytes '+boundary+'-'+(bytes.length-1)+'/'+bytes.length}});
+  };
+  const details={id:'drive_file',api,secret:sealed.key},callbacks={preview:()=>events.push('preview'),photo:i=>events.push(i)};
+  await assert.rejects(share.streamProgressive(details,undefined,callbacks,checkpoint),/unterbrochen/);
+  assert.deepEqual(events,['preview',0]);
+  assert.equal(checkpoint.offset,boundary);
+  const finish=await share.streamProgressive(details,undefined,callbacks,checkpoint);
+  assert.deepEqual(events,['preview',0,1]);assert.equal(await finish.images[1].text(),'another');
+ }finally{globalThis.fetch=saved}
 });

@@ -679,9 +679,10 @@
  studio.onclose=()=>{if(!studio.open){cancelFilmDrag?.();cancelFilmDrag=null;token++}if(contactURL){URL.revokeObjectURL(contactURL);contactURL=''}};
  function filmData(pics,cta,source=draft){
   const focus=pics.map(p=>{const f=window.BildraumFocus?.pointFor(p);return f?{x:f.x,y:f.y}:null});
-  return {...(focus.some(Boolean)?{focus}:{}),recipient:source.name.trim(),title:source.title.trim(),message:source.message.trim(),cover:Math.max(0,pics.findIndex(p=>p.key===source.cover)),cta:cta===true,events:source.events.map(e=>({title:e.title,description:e.description,frames:pics.flatMap((p,i)=>(e.keys instanceof Set?e.keys.has(p.key):e.keys.includes(p.key))?[i]:[])})).filter(e=>e.title.trim()&&e.frames.length)}
+  const featured=pics.flatMap((p,i)=>ratingOf(p)===5?[i]:[]).slice(0,2);
+  return {...(featured.length?{featured}:{}),...(focus.some(Boolean)?{focus}:{}),recipient:source.name.trim(),title:source.title.trim(),message:source.message.trim(),cover:Math.max(0,pics.findIndex(p=>p.key===source.cover)),cta:cta===true,events:source.events.map(e=>({title:e.title,description:e.description,frames:pics.flatMap((p,i)=>(e.keys instanceof Set?e.keys.has(p.key):e.keys.includes(p.key))?[i]:[])})).filter(e=>e.title.trim()&&e.frames.length)}
  }
- async function collectPhotos(pics,status,cancelled,forShare=false,capture=[]){
+ async function collectPhotos(pics,status,cancelled,forShare=false,capture=[],previews=[],portraits=[]){
   const images=[];
   for(const [i,p] of pics.entries()){
    if(cancelled())return;
@@ -697,7 +698,15 @@
    c.width=Math.max(1,Math.round(image.naturalWidth*scale));c.height=Math.max(1,Math.round(image.naturalHeight*scale));
    c.getContext('2d').drawImage(image,0,0,c.width,c.height);
    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));
-   image.removeAttribute('src');c.width=0;
+   if(forShare){
+    if(c.height>c.width)portraits.push(i);
+    const thumb=document.createElement('canvas'),s=Math.min(1,320/Math.max(c.width,c.height));
+    thumb.width=Math.max(1,Math.round(c.width*s));thumb.height=Math.max(1,Math.round(c.height*s));
+    thumb.getContext('2d').drawImage(c,0,0,thumb.width,thumb.height);
+    const small=await new Promise(r=>thumb.toBlob(r,'image/jpeg',.58));thumb.width=thumb.height=0;
+    if(!small)throw Error('Filmvorschau konnte nicht erstellt werden.');previews.push(small);
+   }
+   image.removeAttribute('src');c.width=c.height=0;
    if(!blob)throw Error('Vorschau konnte nicht erstellt werden.');
    images.push(blob);
    const meta=await window.BildraumPhotoMetadata?.forPhoto(p,{remote:true,signal:AbortSignal.timeout(6000)}).catch(()=>null);
@@ -811,17 +820,18 @@
    try{
     await drive.authorizeFilm();
     if(request!==token||epoch!==selectionEpoch||currentFolderId!==folder||!studio.open)throw Error('Filmversand abgebrochen.');
-    const capture=[];const images=await collectPhotos(pics,status,()=>request!==token||!studio.open||epoch!==selectionEpoch,true,capture);
+    const capture=[],previews=[],portraits=[];const images=await collectPhotos(pics,status,()=>request!==token||!studio.open||epoch!==selectionEpoch,true,capture,previews,portraits);
+    const covers=portraits.length?portraits:pics.map((_,i)=>i);data.cover=covers[Math.floor(Math.random()*covers.length)];
     if(capture.some(Boolean))data.capture=capture;
     if(!images)throw Error('Filmversand abgebrochen.');
     status.textContent='Film wird verschlüsselt …';
-    const sealed=await BildraumFilmShare.seal(data,images);
+    const sealed=await BildraumFilmShare.sealProgressive(data,images,previews);
     file=await drive.createFilmFile();item.share={...file};if(!write(folder))throw Error('Freigabe kann nicht sicher auf diesem Gerät gespeichert werden.');
     status.textContent='Verschlüsselte Filmdatei wird hochgeladen …';
     const uploaded=await drive.publishFilmFile(file,sealed.blob);
-    const details={...uploaded,secret:sealed.key,api};
+    const details={...uploaded,secret:sealed.key,api,version:2};
     status.textContent='Empfänger-Link wird geprüft …';
-    await BildraumFilmShare.unseal(await BildraumFilmShare.download(details,AbortSignal.timeout(60000)),sealed.key);
+    await BildraumFilmShare.streamProgressive(details,AbortSignal.timeout(180000));
     item.share={...file,url:BildraumFilmShare.link(new URL('./film/preview.html',location.href),details)};item.updatedAt=Date.now();
     if(!write(folder))throw Error('Freigabe kann nicht sicher gespeichert werden.');
     try{localStorage.setItem(apiKeyStorage,api)}catch{}
