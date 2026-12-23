@@ -73,3 +73,19 @@ publishing remains disabled. No two-way sync of stage edits, favorites,
 or film data is enabled. Film drafts and sharing metadata remain in the
 existing isolated storage. Real account authorization and device/network
 tests are still required before a live promotion.
+
+## 9.0 RC2 — Drive loading investigation
+Small thumbnail/cache lookups and original downloads use independent bounded
+queues. A stalled original no longer consumes a thumbnail slot. Only
+visible/requested original fallbacks are queued; idle work yields to both
+queues. Download activity resets an inactivity deadline; both RAW range
+reads and original transfers have bounded deadlines. Screen-cache lookup
+is bounded and unnecessary concurrent full-size decodes are reduced.
+Tap the preview counter or use the album's offline-storage settings to
+copy the local loading report. It contains aggregate counts, transferred
+bytes and allowlisted error categories (not file names, IDs, links,
+account information, pixels or authentication tokens). No telemetry is
+uploaded. Production files, OAuth grants and storage namespaces remain
+unchanged. This does not guarantee that Google provides CORS-readable
+thumbnails: new albums may still require original downloads. Test the
+actual account and inspect the report before considering live promotion.

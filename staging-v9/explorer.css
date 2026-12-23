@@ -121,3 +121,7 @@ header#navigation #homeVersion{flex:0 0 auto;width:auto;white-space:nowrap;min-w
 #stageMetadataExplanation{padding:10px 0;line-height:1.45}
 #stageMetadataAuth[hidden],#stageMetadataExplanation[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#grid .tile:has(>img[src^="data:image/svg+xml,%3Csvg xmlns"])::before{animation:none}}
+
+/* RC2: tapping the existing load counter copies a privacy-safe diagnostic. */
+header#navigation button#driveCacheProgress{width:auto;height:auto;min-width:0;min-height:0;padding:2px 6px;border:0;border-radius:4px;background:transparent;line-height:1.35;font-size:10px;font-weight:400;color:#d1d3d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block;}
+header#navigation button#driveCacheProgress[hidden]{display:none!important}
