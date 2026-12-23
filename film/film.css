@@ -61,13 +61,6 @@ body:has(#studio[open]),body:has(#screen81[open]){overflow:hidden}
 .film-widget-card{display:flex;align-items:center;gap:14px;width:100%;min-width:0;padding:14px;text-align:left;background:var(--chrome-surface,#202123);border-radius:16px;scroll-snap-align:start}
 .film-widget-rail>.film-widget-card{flex:0 0 min(100%,360px)}
 .film-widget-rail:has(>.film-widget-card:only-child)>.film-widget-card{flex-basis:100%}
-.film-envelope{flex:0 0 90px;width:90px;display:grid;align-content:start;gap:4px;padding:5px;background:#e6ded1;color:#322b23;border-radius:2px;box-shadow:0 2px 6px #0005;text-align:left;overflow:hidden;transform:rotate(-2deg);line-height:1.15}
-.film-envelope-band{display:block;color:white;padding:5px 3px;font-size:9px;font-weight:700;letter-spacing:.06em}
-.film-envelope small{font-size:8px;line-height:1.2;letter-spacing:.02em}
-.film-envelope-name{color:#283b61;font-size:13px;font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-.film-envelope img,.film-envelope-placeholder{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;display:block}
-.film-envelope-placeholder{display:grid;place-items:center;background:#bfb5a4;color:#50483c}
-.film-envelope-placeholder svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5}
 .film-widget-copy,.film-lab-copy{display:grid;gap:7px;min-width:0;flex:1}
 .film-widget-copy>strong,.film-lab-copy>strong{font-size:17px;font-weight:600;overflow-wrap:anywhere;line-height:1.2}
 .film-widget-copy>span,.film-lab-meta,.film-lab-copy>span{font-size:13px;color:#c5c6ca;line-height:1.3}
@@ -88,7 +81,6 @@ body:has(#filmLab[open]){overflow:hidden}
 .film-lab-content h2:first-child{margin-top:0}
 .film-lab-row{display:flex;align-items:center;gap:4px;padding:10px 6px 10px 12px;background:var(--chrome-surface,#202123);border-radius:12px;margin:0 0 8px}
 .film-lab-main{flex:1;display:flex;align-items:center;gap:14px;padding:0;min-width:0;text-align:left}
-.film-lab-main .film-envelope{flex-basis:72px;width:72px}
 .film-lab-content .film-lab-status{color:#a7d6b2}
 .film-lab-create{width:100%;margin:16px 0 0;background:#eee;color:#121314;font-weight:600;border-radius:12px;min-height:48px}
 .film-lab-content p{color:#b9b9be;line-height:1.5}
@@ -160,7 +152,6 @@ body:has(#filmLab[open]){overflow:hidden}
 #studio .film-danger,#studio .film-danger .film-action-icon{color:#ffaaa2}
 #studio .film-menu-note{font-size:12px;line-height:1.4;color:#aaaab1;margin:10px 0 0;padding-inline:4px}
 #studio .film-overview-hero{display:flex;align-items:center;gap:20px;padding:18px;margin:0 0 28px;background:var(--chrome-surface,#202123);border-radius:14px}
-#studio .film-overview-hero .film-envelope{flex-basis:104px;width:104px}
 #studio .film-overview-meta{min-width:0;display:grid;gap:7px;overflow-wrap:anywhere}
 #studio .film-overview-meta strong{font-size:19px;font-weight:500}
 #studio .film-overview-meta span{font-size:13px;color:#bfc0c5}
@@ -183,13 +174,7 @@ body:has(#filmLab[open]){overflow:hidden}
 @media(max-width:370px){#studio .film-page-content{padding-inline:16px}#studio .film-page-footer{padding-inline:16px}#studio .film-order-handle{width:34px;height:34px}}
 
 /* Quiet, tangible paper object; the photo and one action do the work. */
-.film-envelope.film-envelope-simple{position:relative;display:grid;gap:6px;padding:7px 7px 10px;background:linear-gradient(145deg,#f3eee6,#dfd5c6);border-radius:2px 2px 4px 4px;box-shadow:0 3px 7px #0004;transform:rotate(-2deg)}
-.film-envelope-simple .film-envelope-band{font-size:8px;letter-spacing:.11em;padding:3px 5px}
-.film-envelope-simple .film-envelope-name{font-size:11px;line-height:1.2;color:#39332c}
-.film-envelope-simple img,.film-envelope-simple .film-envelope-placeholder{aspect-ratio:3/2;height:auto;border-radius:1px}
-#studio .film-envelope-simple img{height:auto;aspect-ratio:3/2}
 .film-widget-card{padding:16px 18px;gap:19px;background:var(--chrome-surface,#202123);border-radius:14px;min-height:120px}
-.film-widget-card .film-envelope-simple{flex-basis:82px;width:82px}
 .film-widget-copy{gap:5px}
 .film-widget-copy>strong{font-size:17px;font-weight:500}
 .film-widget-copy .film-widget-link{font-size:13px;font-weight:400;color:#babcc2;margin:0}
@@ -225,7 +210,7 @@ body.picking .filmStart{display:none!important}
 #studio .film-order-cta input:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){#studio .film-order-cta input,#studio .film-order-cta input::after{transition:none}}
 
-/* Quiet overlapping prints rather than an envelope in the landing-page teaser. */
+/* Shared overlapping prints in the landing page, film overview and Fotolabor. */
 .film-photo-pile{flex:0 0 94px;width:94px;height:82px;position:relative;display:block;isolation:isolate;pointer-events:none;margin:0 1px}
 .film-pile-print{position:absolute;left:10px;top:8px;width:74px;height:64px;border:3px solid #e8e4de;border-bottom-width:5px;border-radius:2px;box-shadow:0 2px 5px #0007;background:#d8d2c8;display:grid;place-items:center;overflow:hidden}
 .film-pile-print img{display:block;width:100%;height:100%;object-fit:cover;min-height:0}

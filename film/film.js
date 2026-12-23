@@ -173,17 +173,6 @@
   return {drafts:ordered.filter(f=>!f.archived&&!f.share),shared:ordered.filter(f=>!f.archived&&f.share),archive:ordered.filter(f=>f.archived)}
  }
  function coverFor(item){return allPhotos.find(p=>p.key===(item.cover||item.keys[0]))||allPhotos.find(p=>item.keys.includes(p.key))}
- function envelope(parent,item,simple=false){
-  const card=make('div',parent);card.className='film-envelope'+(simple?' film-envelope-simple':'');
-  const band=make('span',card,'BILDRAUM');band.className='film-envelope-band';
-  band.style.background=['#a9332c','#375d60','#496382','#8a6336'][[...item.id].reduce((n,c)=>n+c.charCodeAt(0),0)%4];
-  if(!simple)make('small',card,'FOTOENTWICKLUNG');
-  const name=make('strong',card,item.name||'Deine Momente');name.className='film-envelope-name';
-  const image=coverFor(item);
-  if(image?.url){const art=thumb(card,image);art.loading='lazy'}else{const art=make('span',card);art.className='film-envelope-placeholder';art.innerHTML=filmIcon}
-  if(!simple)make('small',card,item.keys.length+' Aufnahmen');
-  return card
- }
  function stackPhotos(item){
   const lookup=new Map(allPhotos.map(p=>[p.key,p]));
   const photos=item?[coverFor(item),...item.keys.map(k=>lookup.get(k))]:allPhotos;
@@ -227,7 +216,7 @@
    for(const item of items){
     const row=make('article',content);row.className='film-lab-row';
     const main=button(row,'',()=>openFilm(item));main.className='film-lab-main';
-    envelope(main,item);const copy=make('span',main);copy.className='film-lab-copy';
+    photoPile(main,item);const copy=make('span',main);copy.className='film-lab-copy';
     if(item.name)make('span',copy,item.name).className='film-widget-recipient';
    make('strong',copy,item.title||'Neuer Film');
     if(item.share){make('span',copy,item.keys.length+' Aufnahmen');make('span',copy,statusFor(item)).className='film-lab-status'}

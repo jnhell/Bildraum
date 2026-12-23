@@ -129,7 +129,7 @@
   tile.oncontextmenu = event => {
    event.preventDefault();
    const alreadyOpened = suppressClick && dialog.open;
-   if (hold.pending()) suppressReleaseClick=true;
+   if (hold.pending() || event.pointerType==='touch' || gridTilePointer) suppressReleaseClick=true;
    hold.cancel();
    suppressClick = true;
    if (!selecting && !alreadyOpened && !dialog.open && !active) open();
@@ -147,7 +147,7 @@
     suppressClick = false;
     return;
    }
-   tap?.(event);
+   if (!dialog.open) tap?.(event);
   };
  }
 
@@ -218,14 +218,13 @@
 
  function tileControl(tile, photo, group) {
   const selectionMode=configureSelection(tile,photo,group);
-  if (!selectionMode) tile.setAttribute('aria-keyshortcuts','Shift+F10');
-  if (!group) {
-   if (!selectionMode) {
-    tile.setAttribute('aria-description','Lange drücken oder Umschalt+F10 für weitere Aktionen.');
-    bindHold(tile, () => openMenu(photo,tile));
-   }
-   return tile;
+  if (!selectionMode) {
+   tile.setAttribute('aria-keyshortcuts','Shift+F10');
+   tile.setAttribute('aria-description','Lange drücken oder Umschalt+F10 für Bildaktionen.');
+   // Both individual photos and stack covers stay in the grid on a long press.
+   bindHold(tile, () => openMenu(photo,tile));
   }
+  if (!group) return tile;
 
   const wrapper = document.createElement('div');
   wrapper.className = 'stack-tile-wrap stack-tile-group';
@@ -247,15 +246,6 @@
   wrapper.append(tile);
   tile.dataset.baseLabel = `Titelbild eines Stapels mit ${group.members.length} Bildern öffnen`;
   tile.setAttribute('aria-label', tile.dataset.baseLabel);
-  if (!selectionMode) {
-   const open=tile.onclick;
-   tile.setAttribute('aria-description','Lange drücken oder Umschalt+F10, um den Stapel mit Miniaturen zu öffnen.');
-   tile.onclick=open;
-   bindHold(tile, () => {
-    open();
-    if (active && ratingPanel.hidden) toggleRating();
-   });
-  }
   return wrapper;
  }
 

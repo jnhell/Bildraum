@@ -130,3 +130,37 @@ test('credit fills the remaining settings space, advanced group stays rounded an
  assert.ok(html.includes('id="spectrumBack"'));
  assert.equal(html.match(/id="spectrumBack"[^>]*><svg[^>]*><path d="([^"]+)"/)[1],reset);
 });
+
+test('grid long press opens photo actions for single photos and stack covers without opening detail',()=>{
+ const gestures=fs.readFileSync('gestures.js','utf8');
+ const read=(start,end)=>stacks.slice(stacks.indexOf(start),stacks.indexOf(end,stacks.indexOf(start)));
+ function element(){
+  return {isConnected:true,children:[],dataset:{},style:{},setAttribute(){},append(node){this.children.push(node)}};
+ }
+ const photo={key:'cover',name:'cover.jpg',url:'blob:cover'},member={key:'other',thumb:new Blob(['preview']),url:'blob:other'};
+ const group={stack:{id:'s'},members:[photo,member]};
+ for(const stack of [null,group]){
+  let opens=0,taps=0;const tasks=new Map(),dialog={open:false};
+  const context=vm.createContext({window:{addEventListener(){}},document:{hidden:false,addEventListener(){},createElement:element},
+   setTimeout:(fn,delay)=>{tasks.set(delay,fn);return delay},clearTimeout:id=>tasks.delete(id),
+   grid:{inert:false},active:false,selecting:false,dialog,gridTilePointer:true,suppressReleaseClick:false,
+   configureSelection:()=>false,image:()=>element(),layerImages:new WeakMap(),Blob,
+   openMenu:(p,t)=>{assert.equal(p,photo);assert.ok(t.isConnected);opens++;dialog.open=true;}});
+  vm.runInContext(gestures+read(' function bindHold(',' // Detail uses')+read(' function tileControl(',' function showDialog('),context);
+  const tile=element();tile.onclick=()=>taps++;
+  context.tileControl(tile,photo,stack);
+  const pointer={pointerId:1,isPrimary:true,button:0,clientX:50,clientY:100},click={detail:1};
+  tile.onpointerdown(pointer);tile.onpointerup(pointer);tile.onclick(click);
+  assert.equal(taps,1);assert.equal(opens,0);
+  tile.onpointerdown(pointer);tasks.get(450)();tile.onpointerup(pointer);tile.onclick(click);
+  assert.equal(taps,1);assert.equal(opens,1);
+  // A modal opened on hold cannot be bypassed by an additional synthetic click.
+  tile.onclick({detail:0});assert.equal(taps,1);
+  dialog.open=false;tile.onpointerdown(pointer);tile.oncontextmenu({pointerType:'touch',preventDefault(){}});
+  tile.onpointerup(pointer);tile.onclick(click);assert.equal(opens,2);assert.equal(taps,1);
+  dialog.open=false;tile.onkeydown({key:'F10',shiftKey:true,preventDefault(){}});
+  assert.equal(opens,3);assert.equal(taps,1);
+  dialog.open=false;tile.onpointerdown(pointer);tile.onpointerup(pointer);tile.onclick(click);
+  assert.equal(taps,2);
+ }
+});
