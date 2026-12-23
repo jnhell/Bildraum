@@ -40,6 +40,13 @@
  }
  function isFavorite(r){return pins===null||C.isFavorite(r,pins)}
  function savePins(){try{localStorage.setItem(favKey,JSON.stringify([...pins]));return true}catch{navNotice('Favorit konnte nicht gespeichert werden.');return false}}
+ function adoptCloudFavorites(records){
+  if(!pins)return;
+  const previous=new Set(pins);
+  for(const r of records)if(r?.driveId&&!albumHidden(r.id))pins.add(r.id);
+  if(!savePins())pins=previous;
+  artworkSignature='';renderRecents();render();
+ }
  function initPins(){
   let existing=null;try{existing=JSON.parse(localStorage.getItem(favKey))}catch{}
   pins=C.initialFavorites(recentFolders,existing);
@@ -195,9 +202,9 @@
  }
  function queueWarm(){
   clearTimeout(warmTimer);
-  if(!ready||!atHome||loading||waiting||document.hidden||!drive.explorerConnected()||!navigator.onLine||warmBudget<=0||warmed.size>=18||warmAbort||!drive.explorerCanWarm())return;
+  if(!ready||!atHome||loading||waiting||document.hidden||!drive.explorerConnected()||!navigator.onLine||warmBudget<=0||warmed.size>=18||warmAbort||!drive.explorerCanWarm()||window.BildraumSync?.busy())return;
   warmTimer=setTimeout(async()=>{
-   if(!atHome||loading||waiting||document.hidden||!drive.explorerConnected()||!drive.explorerCanWarm())return;
+   if(!atHome||loading||waiting||document.hidden||!drive.explorerConnected()||!drive.explorerCanWarm()||window.BildraumSync?.busy())return;
    const owner=drive.explorerOwner(),eligible=recentFolders.filter(r=>r.driveId&&r.driveAccount===owner&&isFavorite(r)&&!albumExcluded(r.id)&&!warmed.has(r.id)).slice(0,Math.min(6,18-warmed.size));
    if(!eligible.length)return;
    const ctrl=new AbortController();warmAbort=ctrl;
@@ -219,6 +226,6 @@
  window.addEventListener('online',()=>{if(atHome&&!loading){if(tab==='drive')void show(snapshot(),{fresh:true});else queueWarm()}});
  navigator.connection?.addEventListener?.('change',()=>{if(!drive.explorerCanWarm())abortWarm();else queueWarm()});
  window.addEventListener('offline',()=>{abortWarm();abortRequest();error='Offline · zuletzt geladener Stand';render()});
- window.BildraumExplorer={isFavorite,toggleRecord,connected,disconnected,onHome,albumOpening,beforeAlbum,openFavorite,resetRoot,render,syncVisibility,isDriveView:()=>tab==='drive',returnScreen:()=>albumReturn?screen(albumReturn):screen()};
+ window.BildraumExplorer={adoptCloudFavorites,isFavorite,toggleRecord,connected,disconnected,onHome,albumOpening,beforeAlbum,openFavorite,resetRoot,render,syncVisibility,isDriveView:()=>tab==='drive',returnScreen:()=>albumReturn?screen(albumReturn):screen()};
  void recentReady.then(()=>{initPins();ready=true;artworkSignature='';renderRecents();render();if(drive.explorerConnected())connected()});
 })();

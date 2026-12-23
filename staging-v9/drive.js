@@ -7,8 +7,8 @@ let rememberedOwner='',rememberedEmail='';
 try{rememberedOwner=localStorage.getItem(ownerKey)||'';rememberedEmail=localStorage.getItem(loginHintKey)||'';}catch{}
 const d=$('driveDialog'), input=$('driveClient'), status=$('driveStatus'), browser=$('driveBrowser'), connect=$('driveConnect'), disconnect=$('driveDisconnect'), folders=$('driveFolders');
 const placeholder='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%224%22 height=%224%22%3E%3Cpath fill=%22%23191b1e%22 d=%22M0 0h4v4H0z%22/%3E%3C/svg%3E';
-let explorerAuth=false;const catalogMemo=new Map();
-let canAppData=false, token='', expires=0, account='', gisJob=null, authBusy=false, chooseAccountNext=false, authEpoch=0, browseEpoch=0, trail=[], browseRows=[], reconnect=null, ctx=null, obs=null, queue=new Set(), jobs=0, thumbCorsFailed=false;
+let explorerAuth=false,metadataMode=false;const catalogMemo=new Map();
+let canAppData=false, token='', expires=0, account='', gisJob=null, authBusy=false, chooseAccountNext=false, authEpoch=0, browseEpoch=0, trail=[], browseRows=[], reconnect=null, ctx=null, obs=null, queue=new Set(), jobs=0, thumbRetryAt=0;
 const validId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,200}$/.test(s);
 const connected=()=>!!token&&Date.now()<expires&&!!account;
 const say=s=>{status.textContent=s;};
@@ -16,13 +16,13 @@ const cacheOn=$('driveCacheOn'),cacheAuto=$('driveCacheAuto'),cacheInfo=$('drive
 cacheOn.checked=cacheAuto.checked=false;cacheOn.disabled=cacheAuto.disabled=true;
 function cacheSay(s){cacheInfo.textContent=s;}
 function progress(c){if(!belongs(c))return;const eligible=allPhotos.filter(p=>backgroundPreview(p,c)),n=eligible.filter(p=>p.thumb).length,total=eligible.length,failed=eligible.filter(p=>p.previewFailed&&!p.thumb).length,el=$('driveCacheProgress');if(el){el.textContent='Vorschauen: '+n+' / '+total+(failed?' · '+failed+' offen':'');el.hidden=!total||n===total;}void updateOffline(c);}
-function cacheControls(){ $('driveCacheBuild').disabled=!online(ctx)||!cacheOn.checked||!canAppData||!!ctx?.cacheBuilding||!!ctx?.cloudSaving||!!ctx?.busy||!ctx?.synced; $('driveCacheDelete').disabled=!online(ctx)||!canAppData||!!ctx?.cacheBuilding||!!ctx?.cloudSaving||!!ctx?.cloudLoading; }
+function cacheControls(){ $('driveCacheBuild').disabled=true;$('driveCacheDelete').disabled=true; }
 cacheOn.onchange=()=>{try{localStorage.setItem('bildraum.drive.cache',cacheOn.checked?'1':'0');}catch{}if(!cacheOn.checked){clearTimeout(ctx?.cloudTimer);if(ctx)ctx.cloudTimer=0;cacheSay('Drive-Cache deaktiviert. Vorhandene Dateien bleiben erhalten.');}else if(!canAppData){cacheSay('Zum Speichern bitte Google erneut verbinden und die automatische Sicherung erlauben.');}else if(online(ctx)){const c=ctx;void loadCloud(c).then(()=>{scheduleCloud(c);scheduleFill(c);});}controls();};
 cacheAuto.onchange=()=>{try{localStorage.setItem('bildraum.drive.cache.auto',cacheAuto.checked?'1':'0');}catch{}if(cacheAuto.checked&&ctx){scheduleCloud(ctx);scheduleFill(ctx);}else if(ctx){clearTimeout(ctx.cloudTimer);ctx.cloudTimer=0;}};
 try{input.value=publicClientId||localStorage.getItem(clientKey)||'';}catch{input.value=publicClientId;}
 function updateAccount(){const live=connected(),known=recentFolders.some(r=>r.driveId);$('accountSummary').textContent=live?'Verbunden':known?'Lokal verfügbar':'Nicht verbunden';$('accountDot').classList.toggle('connected',live);$('accountState').textContent=live?'Verbunden':known?'Verbindung erneuern, wenn nötig':'Nicht verbunden';$('driveSettings').textContent=live?'Verbindung ansehen':known?'Verbindung erneuern':'Mit Google verbinden';$('accountStorageNote').textContent=window.BildraumSync?.status()||'Tags und Bewertungen werden auf diesem Gerät gespeichert.';window.BildraumSync?.render?.();}
-function controls(){cacheControls();disconnect.hidden=!connected();connect.hidden=connected();connect.textContent=connected()?'Verbunden':recentFolders.some(r=>r.driveId)?'Verbindung erneuern':'Mit Google verbinden';browser.hidden=true;updateAccount();$('driveSetup').hidden=connected()||!!publicClientId;$('driveSetup').open=!input.value.trim()&&!publicClientId;}
-function openDialog(record=null){reconnect=record;trail=[];browseRows=[];folders.replaceChildren();$('drivePath').textContent='';$('driveSearch').value='';$('driveSearch').hidden=true;$('driveUseFolder').disabled=true;$('driveUp').disabled=true;controls();if(!d.open)d.showModal();if(!navigator.onLine&&!connected()){say('Keine Internetverbindung. Deine gespeicherten Bilder kannst du weiterhin öffnen.');return;}if(!connected()&&input.value.trim()&&!window.google?.accounts?.oauth2){connect.disabled=true;void loadGIS().catch(()=>{}).finally(()=>{if(!authBusy)connect.disabled=false;});}if(connected()&&!record){void browse([{id:'root',name:'Meine Ablage'}]);}else if(record){say(connected()?'Dein Google Drive ist verbunden.':'Erneuere die Verbindung. Gespeicherte Vorschauen bleiben verfügbar.');}else if(!input.value)say('Bildraum muss einmal eingerichtet werden. Öffne dazu „Einrichtung“.');else say('Verbinde dein Google-Konto, um Bilder zu öffnen.');}
+function controls(){cacheControls();disconnect.hidden=!connected();connect.hidden=connected();connect.textContent=connected()?'Verbunden':recentFolders.some(r=>r.driveId)?'Verbindung erneuern':'Mit Google verbinden';browser.hidden=true;$('stageMetadataAuth').hidden=!metadataMode;$('stageMetadataExplanation').hidden=!metadataMode;if(metadataMode){connect.hidden=true;disconnect.hidden=true;}updateAccount();$('driveSetup').hidden=connected()||!!publicClientId;$('driveSetup').open=!input.value.trim()&&!publicClientId;}
+function openDialog(record=null){reconnect=record;trail=[];browseRows=[];folders.replaceChildren();$('drivePath').textContent='';$('driveSearch').value='';$('driveSearch').hidden=true;$('driveUseFolder').disabled=true;$('driveUp').disabled=true;controls();if(!d.open)d.showModal();if(!navigator.onLine&&!connected()){say('Keine Internetverbindung. Deine gespeicherten Bilder kannst du weiterhin öffnen.');return;}if(!connected()&&input.value.trim()&&!window.google?.accounts?.oauth2){connect.disabled=true;void loadGIS().catch(()=>{}).finally(()=>{if(!authBusy)connect.disabled=false;});}if(metadataMode){say('Erlaube den Zugriff auf Bildraum-Metadaten. Staging liest sie nur und verändert keine Daten in Drive.');}else if(connected()&&!record){void browse([{id:'root',name:'Meine Ablage'}]);}else if(record){say(connected()?'Dein Google Drive ist verbunden.':'Erneuere die Verbindung. Gespeicherte Vorschauen bleiben verfügbar.');}else if(!input.value)say('Bildraum muss einmal eingerichtet werden. Öffne dazu „Einrichtung“.');else say('Verbinde dein Google-Konto, um Bilder zu öffnen.');}
 function loadGIS(){if(window.google?.accounts?.oauth2)return Promise.resolve();if(gisJob)return gisJob;gisJob=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;const fail=()=>{clearTimeout(timer);s.remove();gisJob=null;reject(Error('Google-Anmeldung konnte nicht geladen werden.'));};const timer=setTimeout(fail,15000);s.onload=()=>{clearTimeout(timer);if(window.google?.accounts?.oauth2)resolve();else fail();};s.onerror=fail;document.head.append(s);});return gisJob;}
 async function request(path,params={},signal,asBlob=false,options={}){
  if(options.method&&options.method.toUpperCase()!=='GET')throw Error('Staging: Google Drive ist schreibgeschützt.');
@@ -31,7 +31,7 @@ async function request(path,params={},signal,asBlob=false,options={}){
  Object.entries(params).forEach(([k,v])=>u.searchParams.set(k,String(v)));
  let r;const retryable=!options.method||options.method==='GET';for(let attempt=0;;attempt++){try{r=await fetch(u,{...options,headers:{Authorization:'Bearer '+current,...options.headers},cache:'no-store',credentials:'omit',signal});if(!retryable||![429,500,502,503,504].includes(r.status)||attempt>=2)break;}catch(e){if(!retryable||attempt>=2||signal?.aborted||!navigator.onLine||token!==current)throw e;}await new Promise(resolve=>setTimeout(resolve,1000*2**attempt));if(signal?.aborted||token!==current||!navigator.onLine||Date.now()>=expires)throw Error('Verbindung unterbrochen');}
  if(token!==current)throw Error('Google-Konto wurde gewechselt.');
- if(r.status===401){token='';expires=0;account='';controls();catalogMemo.clear();catalogRoots.clear();window.BildraumExplorer?.disconnected();throw Error('Google-Zugriff abgelaufen. Bitte erneut verbinden.');}
+ if(r.status===401){token='';expires=0;account='';canAppData=false;controls();catalogMemo.clear();catalogRoots.clear();window.BildraumExplorer?.disconnected();throw Error('Google-Zugriff abgelaufen. Bitte erneut verbinden.');}
  if(!r.ok)throw Error('Google Drive: HTTP '+r.status);
  if(options.requirePartial&&r.status!==206){try{await r.body?.cancel()}catch{}throw Error('Dateibereich nicht verfügbar');}
  if(asBlob&&options.maxBytes){
@@ -45,25 +45,28 @@ async function pages(q,fields,signal,spaces='drive'){let pageToken='',all=[];do{
 function renderBrowse(){const query=$('driveSearch').value.trim().toLocaleLowerCase('de');folders.replaceChildren();for(const f of browseRows){if(query&&!f.name.toLocaleLowerCase('de').includes(query))continue;const b=document.createElement('button');b.type='button';b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';b.querySelector('span').textContent=f.name;b.onclick=()=>browse([...trail,{id:f.id,name:f.name}]);folders.append(b);}if(query&&!folders.children.length){const p=document.createElement('p');p.textContent='Keine passenden Unterordner.';folders.append(p);}}
 $('driveSearch').addEventListener('input',renderBrowse);
 async function browse(next){const run=++browseEpoch;trail=next;const id=next.at(-1).id;if(!validId(id))return;folders.replaceChildren();browseRows=[];$('driveSearch').value='';$('driveSearch').hidden=true;$('drivePath').textContent=next.map(p=>p.name).join(' / ');$('driveUp').disabled=next.length<2;$('driveUseFolder').disabled=true;say('Ordner werden geladen …');try{const rows=await pages("'"+id+"' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder'","id,name");if(run!==browseEpoch||!d.open)return;browseRows=rows.filter(x=>validId(x.id)&&typeof x.name==='string'&&!x.name.startsWith('.Bildraum-Cache')).sort((a,b)=>a.name.localeCompare(b.name,'de'));$('driveSearch').hidden=browseRows.length<6;renderBrowse();$('driveUseFolder').disabled=false;say(browseRows.length?'Wähle einen Unterordner oder öffne den aktuellen Ordner.':'Keine Unterordner. Du kannst diesen Ordner öffnen.');}catch(e){if(run===browseEpoch)say(e.message);}}
-connect.onclick=()=>{
+function beginAuth(wantsAppData=false){
  if(authBusy)return;
+ const authButton=wantsAppData?$('stageMetadataAuth'):connect;
  const id=publicClientId||input.value.trim();if(!/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(id)){$('driveSetup').open=true;say('Die App-Verbindung fehlt oder ist ungültig. Bitte einmal unter Einrichtung ergänzen.');return;}
  try{localStorage.setItem(clientKey,id);}catch{}
- if(!window.google?.accounts?.oauth2){connect.disabled=true;say('Google-Anmeldung wird vorbereitet …');loadGIS().then(()=>{say('Google ist bereit. Tippe auf die Verbindungsschaltfläche.');}).catch(e=>say(e.message)).finally(()=>{connect.disabled=false;});return;}
- const run=++authEpoch;authBusy=true;connect.disabled=true;const fail=(err)=>{if(run!==authEpoch)return;authBusy=false;connect.disabled=false;const code=String(err?.type||err?.name||'unknown').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80)||'unknown';const hints={popup_failed_to_open:'Google-Anmeldefenster konnte nicht geöffnet werden. Prüfe Pop-up-Berechtigungen in Chrome.',popup_closed:'Google-Anmeldefenster wurde vor Abschluss geschlossen.',unknown:'Google-Anmeldung konnte nicht abgeschlossen werden.'};say((hints[code]||'Google-Anmeldung konnte nicht gestartet werden.')+' (Fehler: '+code+')');};
- try{const c=google.accounts.oauth2.initTokenClient({client_id:id,scope:scope,include_granted_scopes:false,error_callback:fail,callback:async r=>{
-  if(run!==authEpoch)return;if(r.error||!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,scope)){const code=String(r.error||'scope_missing').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);authBusy=false;connect.disabled=false;say('Der Lesezugriff wurde nicht erteilt. (Fehler: '+code+')');return;}
+ if(!window.google?.accounts?.oauth2){authButton.disabled=true;say('Google-Anmeldung wird vorbereitet …');loadGIS().then(()=>{say('Google ist bereit. Tippe auf die Verbindungsschaltfläche.');}).catch(e=>say(e.message)).finally(()=>{authButton.disabled=false;});return;}
+ const run=++authEpoch;authBusy=true;authButton.disabled=true;const fail=(err)=>{if(run!==authEpoch)return;authBusy=false;authButton.disabled=false;const code=String(err?.type||err?.name||'unknown').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80)||'unknown';const hints={popup_failed_to_open:'Google-Anmeldefenster konnte nicht geöffnet werden. Prüfe Pop-up-Berechtigungen in Chrome.',popup_closed:'Google-Anmeldefenster wurde vor Abschluss geschlossen.',unknown:'Google-Anmeldung konnte nicht abgeschlossen werden.'};say((hints[code]||'Google-Anmeldung konnte nicht gestartet werden.')+' (Fehler: '+code+')');};
+ try{const c=google.accounts.oauth2.initTokenClient({client_id:id,scope:wantsAppData?scope+' '+appScope:scope,include_granted_scopes:false,error_callback:fail,callback:async r=>{
+  if(run!==authEpoch)return;if(r.error||!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,scope)||wantsAppData&&!google.accounts.oauth2.hasGrantedAllScopes(r,appScope)){const code=String(r.error||'scope_missing').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);authBusy=false;authButton.disabled=false;say('Der Lesezugriff wurde nicht erteilt. (Fehler: '+code+')');return;}
   if(ctx){ctx.abort.abort();ctx.abort=new AbortController();ctx.media.clear();}stopObserving();
-  const previous={token,expires,account,canAppData};const restorePrevious=()=>{if(previous.account&&previous.token&&Date.now()<previous.expires){({token,expires,account,canAppData}=previous);}else{token='';expires=0;account='';canAppData=false;}};canAppData=false;token=r.access_token;expires=Date.now()+Math.max(0,Number(r.expires_in||3600)-15)*1000;account='';thumbCorsFailed=false;
-  try{const info=await request('about',{fields:'user(permissionId,emailAddress)'});if(run!==authEpoch)return;if(!validId(info.user?.permissionId))throw Error('Google-Konto konnte nicht identifiziert werden.');const verified=info.user.permissionId;const expected=reconnect?.driveAccount||rememberedOwner;if(expected&&verified!==expected){restorePrevious();chooseAccountNext=true;controls();say('Bitte wähle das bisher verwendete Google-Konto. Deine gespeicherten Bilder bleiben erhalten.');return;}account=verified;chooseAccountNext=false;rememberedOwner=verified;rememberedEmail=typeof info.user.emailAddress==='string'?info.user.emailAddress:'';try{localStorage.setItem(ownerKey,verified);if(rememberedEmail)localStorage.setItem(loginHintKey,rememberedEmail);else localStorage.removeItem(loginHintKey);}catch{}controls();window.BildraumSync?.schedule(0);if(reconnect){const rec=reconnect;if(rec.driveAccount!==account){say('Dieser Ordner gehört zu einem anderen Google-Konto. Bitte das richtige Konto auswählen.');return;}reconnect=null;d.close();if(ctx?.record.id===rec.id){void refresh();}else if(atHome)void openFolder(rec);}else{explorerAuth=false;d.close();window.BildraumExplorer?.connected();}}catch(e){if(run!==authEpoch)return;restorePrevious();controls();say(e.message);}finally{if(run===authEpoch){authBusy=false;connect.disabled=false;if(ctx&&online(ctx)){observe();scheduleFill(ctx);scheduleCloud(ctx);}}}
+  const previous={token,expires,account,canAppData};const restorePrevious=()=>{if(previous.account&&previous.token&&Date.now()<previous.expires){({token,expires,account,canAppData}=previous);}else{token='';expires=0;account='';canAppData=false;}};canAppData=false;token=r.access_token;expires=Date.now()+Math.max(0,Number(r.expires_in||3600)-15)*1000;account='';thumbRetryAt=0;
+  try{const info=await request('about',{fields:'user(permissionId,emailAddress)'});if(run!==authEpoch)return;if(!validId(info.user?.permissionId))throw Error('Google-Konto konnte nicht identifiziert werden.');const verified=info.user.permissionId;const expected=reconnect?.driveAccount||rememberedOwner;if(expected&&verified!==expected){restorePrevious();chooseAccountNext=true;controls();say('Bitte wähle das bisher verwendete Google-Konto. Deine gespeicherten Bilder bleiben erhalten.');return;}account=verified;canAppData=wantsAppData;chooseAccountNext=false;rememberedOwner=verified;rememberedEmail=typeof info.user.emailAddress==='string'?info.user.emailAddress:'';try{localStorage.setItem(ownerKey,verified);if(rememberedEmail)localStorage.setItem(loginHintKey,rememberedEmail);else localStorage.removeItem(loginHintKey);}catch{}controls();if(wantsAppData){metadataMode=false;reconnect=null;d.close();window.BildraumExplorer?.connected();void window.BildraumSync?.pull();}else if(reconnect){const rec=reconnect;if(rec.driveAccount!==account){say('Dieser Ordner gehört zu einem anderen Google-Konto. Bitte das richtige Konto auswählen.');return;}reconnect=null;d.close();if(ctx?.record.id===rec.id){void refresh();}else if(atHome)void openFolder(rec);}else{explorerAuth=false;d.close();window.BildraumExplorer?.connected();}}catch(e){if(run!==authEpoch)return;restorePrevious();controls();say(e.message);}finally{if(run===authEpoch){authBusy=false;authButton.disabled=false;if(ctx&&online(ctx)){observe();scheduleFill(ctx);scheduleCloud(ctx);}}}
  }});
  const chooseAccount=chooseAccountNext||!rememberedOwner&&!recentFolders.some(r=>r.driveId);
  const loginHint=!chooseAccount&&rememberedOwner&&(!reconnect||reconnect.driveAccount===rememberedOwner)?rememberedEmail:'';
  c.requestAccessToken({prompt:chooseAccount?'select_account':'',...(loginHint?{login_hint:loginHint}:{})});
  }catch(e){fail(e);}
-};
+}
+connect.onclick=()=>beginAuth(false);
+$('stageMetadataAuth').onclick=()=>beginAuth(true);
 disconnect.onclick=()=>{filmGrant=null;++authEpoch;++browseEpoch;authBusy=false;const old=token;rememberedEmail='';try{localStorage.removeItem(loginHintKey);}catch{}canAppData=false;token='';expires=0;account='';reconnect=null;connect.disabled=false;controls();stopObserving();if(ctx){ctx.abort.abort();ctx.abort=new AbortController();ctx.media.clear();folderStatus('Google Drive getrennt · gespeicherte Vorschauen bleiben verfügbar.');}catalogMemo.clear();catalogRoots.clear();window.BildraumExplorer?.disconnected();say('Verbindung getrennt. Lokal gespeicherte Bilder, Sterne und Tags bleiben erhalten.');};
-$('driveClose').onclick=()=>d.close();d.addEventListener('close',()=>{++browseEpoch;reconnect=null;explorerAuth=false;if(atHome&&!loading&&connected()&&!heroURL){artworkSignature='';queueHomeArtwork();}});
+$('driveClose').onclick=()=>d.close();d.addEventListener('close',()=>{++browseEpoch;reconnect=null;explorerAuth=false;metadataMode=false;if(atHome&&!loading&&connected()&&!heroURL){artworkSignature='';queueHomeArtwork();}});
 $('chooseDrive').onclick=()=>connectExplorer();$('driveSettings').onclick=()=>openDialog(ctx?.record||null);
 $('driveUp').onclick=()=>{if(trail.length>1)void browse(trail.slice(0,-1));};
 $('driveUseFolder').onclick=async()=>{if(!connected()||!trail.length||albumHidden('drive:'+account+':'+trail.at(-1).id))return;if(!atHome){say('Bitte erst zur Startseite zurückkehren, um einen anderen Ordner zu öffnen.');return;}const f=trail.at(-1);try{const real=f.id==='root'?await request('files/root',{fields:'id,name'}):f;if(!validId(real.id))throw Error('Ungültiger Ordner');const id='drive:'+account+':'+real.id;await recentReady;const existing=recentFolders.find(r=>r.id===id);const rec={id,name:f.name,driveId:real.id,driveAccount:account,handle:null,prefs:existing?.prefs||null,count:existing?.count??null};recentFolders=[rec,...recentFolders.filter(r=>r.id!==id)];void persistRecents();d.close();setSettings(false);void openFolder(rec);}catch(e){say(e.message);}};
@@ -87,7 +90,7 @@ function asPhoto(m,old,owner){
 }
 function restore(items,owner){return items.filter(p=>validId(p.driveId)&&p.key===JSON.stringify(['drive:'+owner+':'+p.driveId,0,0])&&typeof p.name==='string').map((p,order)=>({...p,order,ratio:Number.isFinite(p.ratio)&&p.ratio>0?p.ratio:1,thumb:p.thumb instanceof Blob&&p.thumb.size?p.thumb:null,url:p.thumb instanceof Blob&&p.thumb.size?URL.createObjectURL(p.thumb):placeholder,fullUrl:null,readable:true}));}
 function persist(c){if(!belongs(c)||c.revision!==cacheRevision||!c.ready)return;clearTimeout(c.saveTimer);c.saveTimer=0;const items=allPhotos.map(({key,name,modified,ratio,driveId,driveVersion,driveSize,sha256,takenAt,thumb,rawCompanion,rawPreviewVersion,driveMetadata})=>({key,name,modified,ratio,driveId,driveVersion,driveSize,sha256,takenAt,rawCompanion,rawPreviewVersion,driveMetadata,thumb:thumb instanceof Blob?thumb:null}));const id=c.record.id,rev=c.revision;cacheQueue=cacheQueue.catch(()=>{}).then(async()=>{await cacheReady;if(rev!==cacheRevision||!recentFolders.some(r=>r.id===id))return;try{await cacheRequest('readwrite',s=>s.put({items,bytes:items.reduce((n,p)=>n+(p.thumb?.size||0)+256+p.key.length*2,0)},id));cacheError=false;}catch{cacheError=true;}});}
-function later(c){if(!belongs(c)||c.saveTimer)return;c.saveTimer=setTimeout(()=>persist(c),900);}
+function later(c){if(!belongs(c)||c.saveTimer)return;c.saveTimer=setTimeout(()=>persist(c),3000);}
 function publish(c,items,partial=false){if(!belongs(c))return;const old=allPhotos.slice(),nextSet=new Set(items),previous=photos[index],y=window.scrollY;if(active&&(!items.includes(previous)||settling||pointers.size))return false;
  items.forEach((p,i)=>{p.order=i;});allPhotos=BildraumRaw.linkPairs(items);for(const p of allPhotos)if(p.rawPair&&!p.thumb)proxyRawThumb(p);loading=false;atHome=false;c.ready=true;applyFilter(false);refreshOpenTimeTimeline();if(!active)window.scrollTo(0,y);for(const p of old)if(!nextSet.has(p))releasePhotos([p]);if(!partial)updateFolderCount(c.record.id,items.length);updateRefresh();progress(c);if(!partial)persist(c);return true;}
 async function openFolder(rec){if(loading||!atHome)return;const attempt=selectionEpoch;loading=true;pendingFolderId=rec.id;beginProgress('Google Drive wird vorbereitet …');try{const privateItems=await window.BildraumPrivate?.restore(rec.id);const items=privateItems?.length?privateItems:await readCache(rec.id);if(attempt!==selectionEpoch)return;if(!await activateFolder(rec,null,'drive',attempt))return;const c=ctx={record:rec,epoch:selectionEpoch,revision:cacheRevision,abort:new AbortController(),saveTimer:0,ready:false,media:new Map(),busy:false,cloudTimer:0,fillTimer:0,fillRunning:false,dirty:0,savedDirty:-1,cloudLoaded:false,cloudSaving:false,cloudFiles:[],cacheBuilding:false};const cached=restore(items,rec.driveAccount);if(cached.length){publish(c,cached,true);tryOpenHero();folderStatus(online(c)?'Google Drive · Ordner wird geprüft …':'Google Drive · gespeicherte Vorschauen. Über Aktualisieren verbinden.');await paint();}
@@ -117,8 +120,12 @@ function observe(){stopObserving();const c=ctx;scheduleFill(c);if(!online(c)||ac
    if(visible.size&&!photo.rawPair&&!photo.thumb&&!photo.previewFailed)queue.add(photo);
    else queue.delete(photo);
   }
+  // Actual viewport rows precede the overscan buffer. On weak Wi-Fi, do not
+  // request thumbnails several screens away before the visible photos.
+  const ranked=[...queue].map(p=>{const rects=[...(visibleByPhoto.get(p)||[])].map(el=>el.getBoundingClientRect());const priority=rects.length?Math.min(...rects.map(r=>Math.max(0,-r.bottom,r.top-innerHeight))):0;return {p,priority}});
+  ranked.sort((a,b)=>a.priority-b.priority);queue=new Set(ranked.map(x=>x.p));
   pump();
- },{rootMargin:'320px 0px'});
+ },{rootMargin:slowConnection()?'80px 0px':'240px 0px'});
  obs=observer;
  for(const [tile,photo] of byTile)if(tile&&!photo.rawPair&&!photo.thumb&&!photo.previewFailed)observer.observe(tile);
 }
@@ -130,8 +137,20 @@ function prioritizePreviews(photos){
  queue=new Set([...pending,...queue]);
  pump();
 }
-function pump(){const c=ctx;while(online(c)&&!active&&!document.hidden&&jobs<(slowConnection()?1:2)&&queue.size){const p=queue.values().next().value;queue.delete(p);if(p.rawPair||p.thumb||p.previewFailed||p.previewJob||!allPhotos.includes(p))continue;jobs++;void preview(c,p).finally(()=>{jobs--;progress(c);pump();scheduleFill(c);});}}
-function media(c,p){if(!online(c))return Promise.reject(Error('Google Drive nicht verbunden'));let task=c.media.get(p.driveId);if(task)return task;task=request('files/'+encodeURIComponent(p.driveId),{alt:'media'},c.abort.signal,true).finally(()=>{if(c.media.get(p.driveId)===task)c.media.delete(p.driveId);});c.media.set(p.driveId,task);return task;}
+function canUpgradeGrid(){return !!(online(ctx)&&!slowConnection()&&!queue.size&&jobs===0&&!document.hidden)}
+function pump(){const c=ctx;while(online(c)&&!active&&!document.hidden&&jobs<(slowConnection()?1:2)&&queue.size){const p=queue.values().next().value;queue.delete(p);if(p.rawPair||p.thumb||p.previewFailed||p.previewJob||!allPhotos.includes(p))continue;jobs++;void preview(c,p).finally(()=>{jobs--;progress(c);pump();stageDrainGridUpgrades();scheduleFill(c);});}}
+function media(c,p){
+ if(!online(c))return Promise.reject(Error('Google Drive nicht verbunden'));
+ let task=c.media.get(p.driveId);if(task)return task;
+ const ctrl=new AbortController(),parent=c.abort.signal,abort=()=>ctrl.abort();let timedOut=false;
+ if(parent.aborted)return Promise.reject(new DOMException('Abgebrochen','AbortError'));
+ parent.addEventListener('abort',abort,{once:true});
+ const timer=setTimeout(()=>{timedOut=true;ctrl.abort()},slowConnection()?120000:60000);
+ task=request('files/'+encodeURIComponent(p.driveId),{alt:'media'},ctrl.signal,true).catch(e=>{if(timedOut)throw Error('Bilddownload hat zu lange gedauert.');throw e}).finally(()=>{
+  clearTimeout(timer);parent.removeEventListener('abort',abort);if(c.media.get(p.driveId)===task)c.media.delete(p.driveId)
+ });
+ c.media.set(p.driveId,task);return task
+}
 async function rawPreview(c,p,signal=c?.abort.signal){
  if(!online(c)||!allPhotos.includes(p)||!validId(p.driveId))return null;
  const size=Number(p.driveSize);if(!size)return null;
@@ -171,7 +190,43 @@ async function rawOriginal(p){
  if(!online(c)||!allPhotos.includes(p)||m.trashed||!m.parents?.includes(c.record.driveId)||m.name!==raw.name||String(m.version||m.modifiedTime||'')+':'+String(m.size||'')!==raw.driveVersion)throw Error('RAW-Datei wurde geändert. Ordner aktualisieren.');
  return media(c,{driveId:raw.driveId});
 }
-async function remoteThumb(c,p,maxBytes=0){if(BildraumRaw.isRaw(p.name)||thumbCorsFailed||!p.thumbnailLink)return null;try{const u=new URL(p.thumbnailLink);if(u.protocol!=='https:'||u.port||u.username||u.password||!/^lh[3-6]\.googleusercontent\.com$/.test(u.hostname))return null;const r=await fetch(u,{headers:{Authorization:'Bearer '+token},credentials:'omit',cache:'no-store',redirect:'error',signal:c.abort.signal});if(!r.ok)return null;let b;if(maxBytes){const reader=r.body?.getReader();if(!reader)return null;const chunks=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxBytes)return null;chunks.push(value)}}finally{void reader.cancel().catch(()=>{})}b=new Blob(chunks,{type:r.headers.get('content-type')||''});}else b=await r.blob();return b.type.startsWith('image/')&&b.size?b:null;}catch(e){if(e.name!=='AbortError')thumbCorsFailed=true;return null;}}
+async function remoteThumb(c,p,maxBytes=2*1024*1024){
+ if(BildraumRaw.isRaw(p.name)||Date.now()<thumbRetryAt||!p.thumbnailLink)return null;
+ const ctrl=new AbortController(),parent=c.abort.signal,abort=()=>ctrl.abort();
+ if(parent.aborted)return null;parent.addEventListener('abort',abort,{once:true});
+ const timer=setTimeout(()=>ctrl.abort(),slowConnection()?9000:6000);
+ try{
+  const u=new URL(p.thumbnailLink);
+  if(u.protocol!=='https:'||u.port||u.username||u.password||!/^lh[3-6]\.googleusercontent\.com$/.test(u.hostname))return null;
+  const r=await fetch(u,{headers:{Authorization:'Bearer '+token},credentials:'omit',cache:'no-store',redirect:'error',signal:ctrl.signal});
+  if(!r.ok)return null;
+  const reader=r.body?.getReader();if(!reader)return null;
+  const chunks=[];let size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxBytes)return null;chunks.push(value)}}
+  finally{void reader.cancel().catch(()=>{})}
+  const b=new Blob(chunks,{type:r.headers.get('content-type')||''});return b.type.startsWith('image/')&&b.size?b:null;
+ }catch(e){if(e.name!=='AbortError'&&!parent.aborted)thumbRetryAt=Date.now()+60000;return null}
+ finally{clearTimeout(timer);parent.removeEventListener('abort',abort)}
+}
+async function smallPreview(c,p){
+ if(p.thumb)return p.thumb;
+ if(p.stageSmallJob)return p.stageSmallJob;
+ const task=remoteThumb(c,p).finally(()=>{if(p.stageSmallJob===task)delete p.stageSmallJob});
+ p.stageSmallJob=task;return task
+}
+async function detailPreview(p){
+ const c=ctx;if(!online(c)||p.thumb||!allPhotos.includes(p))return;
+ try{const b=await smallPreview(c,p);if(b&&online(c)&&allPhotos.includes(p))await makeThumb(c,p,b)}catch{}
+}
+function rememberScreen(c,p,blob){
+ const mc=window.BildraumMedia;if(!mc||p.stageMediumJob||!online(c)||c.revision!==cacheRevision)return;
+ if((c.stageRemembered||0)>=18&&!mc.pinned(c.record.id))return;
+ c.stageRemembered=(c.stageRemembered||0)+1;
+ const task=(async()=>{const prior=await mc.get(c.record.id,p);if(prior)return prior;if(!belongs(c)||c.revision!==cacheRevision)return null;
+  const medium=await mc.resize(blob);if(medium&&belongs(c)&&c.revision===cacheRevision)void mc.put(c.record.id,p,medium);return medium
+ })().catch(()=>null);
+ p.stageMediumJob=task;void task.finally(()=>{if(p.stageMediumJob===task)delete p.stageMediumJob})
+}
 async function makeThumb(c,p,blob){if(p.thumb||p.thumbJob)return p.thumbJob;const job=(async()=>{const tmp={file:blob,name:BildraumRaw.isRaw(p.name)?'preview.jpg':p.name,ratio:p.ratio,thumb:null};if(!await thumbnail(tmp)||!belongs(c)||!allPhotos.includes(p)||c.revision!==cacheRevision)return;if(!tmp.thumb&&BildraumRaw.isRaw(p.name)&&blob.type==='image/jpeg')tmp.thumb=blob;if(!tmp.thumb)return;if(p.url!==placeholder)URL.revokeObjectURL(p.url);p.thumb=tmp.thumb;delete p.proxyThumb;if(BildraumRaw.isRaw(p.name))p.rawPreviewVersion=BildraumRaw.PREVIEW_VERSION;p.url=URL.createObjectURL(tmp.thumb);const tile=tileMap.get(p.key);const im=tile?.querySelector('img:not(.grid-full)');if(im)im.src=p.url;window.BildraumStacks?.refreshLayer(p);updateAlbumPreview(p);for(const raw of allPhotos)if(raw.rawPair===p)proxyRawThumb(raw);later(c);c.dirty++;progress(c);scheduleCloud(c);})();p.thumbJob=job;try{await job;}finally{delete p.thumbJob;}}
 function proxyRawThumb(p){
  if(!p.rawPair?.thumb||p.thumb)return;
@@ -186,7 +241,28 @@ function markRawFailure(p){
  p.url='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240"><rect width="320" height="240" fill="#191b1e"/><g fill="#b9b9be" font-family="sans-serif" text-anchor="middle" font-size="13"><text x="160" y="115">RAW</text><text x="160" y="136">Vorschau nicht verfügbar</text></g></svg>');
  const im=tileMap.get(p.key)?.querySelector('img:not(.grid-full)');if(im)im.src=p.url;updateAlbumPreview(p);
 }
-async function preview(c,p){if(p.previewJob)return p.previewJob;const job=(async()=>{try{const remote=BildraumRaw.isRaw(p.name)?null:await remoteThumb(c,p),blob=remote||await displayMedia(c,p);if(!online(c)||!allPhotos.includes(p))return;await makeThumb(c,p,blob);if(!remote&&window.BildraumMedia&&c.revision===cacheRevision&&(window.BildraumMedia.pinned(c.record.id)||!c.homeScreenPrepared)){const first=!c.homeScreenPrepared;c.homeScreenPrepared=true;const saved=await window.BildraumMedia.get(c.record.id,p);if(!saved){const medium=await window.BildraumMedia.resize(blob);if(medium&&online(c)&&c.revision===cacheRevision&&(first||window.BildraumMedia.pinned(c.record.id)))await window.BildraumMedia.put(c.record.id,p,medium);}}if(!p.thumb&&online(c))throw Error('Vorschau konnte nicht dekodiert werden');}catch(e){if(belongs(c)&&e.name!=='AbortError'){p.previewFailed=true;markRawFailure(p);if(online(c)&&!/^Google Drive: HTTP (400|403|404)$/.test(e.message)){p.retryCount=(p.retryCount||0)+1;if(p.retryCount<=3){const delay=2000*2**p.retryCount;setTimeout(()=>{if(online(c)&&allPhotos.includes(p)){p.previewFailed=false;observe();scheduleFill(c);}},delay);}}if(!connected())folderStatus('Google Drive · Zugriff abgelaufen. Über Aktualisieren erneut verbinden.');}}})();p.previewJob=job;try{await job;}finally{delete p.previewJob;}}
+async function preview(c,p){
+ if(p.previewJob)return p.previewJob;
+ const job=(async()=>{
+  try{
+   const cached=await window.BildraumMedia?.get(c.record.id,p);
+   if(!online(c)||!allPhotos.includes(p))return;
+   const remote=cached||await smallPreview(c,p);
+   if(!online(c)||!allPhotos.includes(p))return;
+   const blob=remote||await displayMedia(c,p);
+   if(!online(c)||!allPhotos.includes(p))return;
+   if(!remote)rememberScreen(c,p,blob);
+   await makeThumb(c,p,blob);
+   if(!p.thumb&&online(c))throw Error('Vorschau konnte nicht dekodiert werden');
+  }catch(e){
+   if(belongs(c)&&e.name!=='AbortError'){p.previewFailed=true;markRawFailure(p);
+    if(online(c)&&!/^Google Drive: HTTP (400|403|404)$/.test(e.message)){p.retryCount=(p.retryCount||0)+1;if(p.retryCount<=3)setTimeout(()=>{if(online(c)&&allPhotos.includes(p)){p.previewFailed=false;observe();scheduleFill(c)}},2000*2**p.retryCount)}
+    if(!connected())folderStatus('Google Drive · Zugriff abgelaufen. Über Aktualisieren erneut verbinden.');
+   }
+  }
+ })();p.previewJob=job;
+ try{await job}finally{delete p.previewJob}
+}
 async function original(p){const c=ctx;if(!belongs(c)||!allPhotos.includes(p))return '';const stored=await window.BildraumPrivate?.get(c.record.id,p);if(stored&&belongs(c)&&allPhotos.includes(p)){p.file=stored;p.privateCopy=true;return displayURL(p);}if(!online(c)||!allPhotos.includes(p))return '';if(p.fullUrl)return p.fullUrl;if(p.originalJob)return p.originalJob;const job=(async()=>{try{const blob=await displayMedia(c,p);if(!online(c)||!allPhotos.includes(p))return '';if(!p.fullUrl){p.fullUrl=URL.createObjectURL(blob);fullURLPhotos.add(p);}if(!p.thumb)void makeThumb(c,p,blob).catch(()=>{});return p.fullUrl;}catch(e){if(belongs(c)&&e.name!=='AbortError')folderStatus(e.message);return '';}})();p.originalJob=job;try{return await job;}finally{delete p.originalJob;}}
 
 const cacheMarker="bildraum-preview-v1", cacheName=".Bildraum-Cache", chunkSize=40;
@@ -255,21 +331,22 @@ function scheduleCloud(c){
 function scheduleFill(c){
  if(!online(c)||!c.synced||c.fillTimer||c.fillRunning||document.hidden)return;
  const offline=window.BildraumMedia?.pinned(c.record.id)&&!c.offlineComplete&&!c.offlineBlocked;
+ if(!offline&&!c.manualFill&&(slowConnection()||(c.stageFilled||0)>=16||window.BildraumSync?.busy()))return;
  if(!offline&&!allPhotos.some(p=>backgroundPreview(p,c)&&!p.thumb&&!p.previewFailed&&!p.previewJob))return;
- c.fillTimer=setTimeout(()=>{c.fillTimer=0;void fillNext(c);},150);
+ c.fillTimer=setTimeout(()=>{c.fillTimer=0;void fillNext(c);},offline||c.manualFill?250:1800);
 }
 async function fillNext(c){
  if(!online(c)||!c.synced||document.hidden)return;
- if(c.busy||c.cloudLoading||active||queue.size||jobs>=(slowConnection()?1:2)){scheduleFill(c);return;}
+ if(c.busy||c.cloudLoading||active||queue.size||gridOriginalRunning||albumHeroRequest||jobs>=(slowConnection()?1:2)){scheduleFill(c);return;}
  const pin=window.BildraumMedia?.pinned(c.record.id)&&!c.offlineBlocked;
  const slow=slowConnection();
- if(slow&&!pin&&!c.manualFill){c.fillTimer=setTimeout(()=>{c.fillTimer=0;scheduleFill(c);},5000);return;}
+ if((slow||(c.stageFilled||0)>=16)&&!pin&&!c.manualFill)return;
  const p=allPhotos.find(p=>backgroundPreview(p,c)&&!p.thumb&&!p.previewFailed&&!p.previewJob);
  c.fillRunning=true;jobs++;
  try{
- if(p){await preview(c,p);if(online(c)){progress(c);scheduleCloud(c);}}
+ if(p){if(!pin&&!c.manualFill)c.stageFilled=(c.stageFilled||0)+1;await preview(c,p);if(online(c)){progress(c);scheduleCloud(c);}}
  else if(pin&&!c.offlineComplete){await fillOffline(c);}
- }finally{jobs--;c.fillRunning=false;pump();scheduleFill(c);if(online(c)&&!allPhotos.some(p=>backgroundPreview(p,c)&&!p.thumb&&!p.previewFailed)){persist(c);if(c.manualFill&&!c.cloudSaving){clearTimeout(c.cloudTimer);c.cloudTimer=0;await saveCloud(c,true);c.manualFill=false;}else scheduleCloud(c);}}
+ }finally{jobs--;c.fillRunning=false;pump();stageDrainGridUpgrades();scheduleFill(c);if(online(c)&&!allPhotos.some(p=>backgroundPreview(p,c)&&!p.thumb&&!p.previewFailed)){persist(c);if(c.manualFill&&!c.cloudSaving){clearTimeout(c.cloudTimer);c.cloudTimer=0;await saveCloud(c,true);c.manualFill=false;}else scheduleCloud(c);}}
 }
 $('driveCacheBuild').onclick=()=>{const c=ctx;if(!online(c)||!canAppData||!cacheOn.checked||!c.synced||c.cacheBuilding||c.cloudSaving||c.busy)return;c.manualFill=true;for(const p of allPhotos)p.previewFailed=false;c.savedDirty=-1;cacheSay('Vorschau-Erstellung gestartet …');scheduleFill(c);scheduleCloud(c);};
 $('driveCacheDelete').onclick=async()=>{const c=ctx;if(!online(c)||!canAppData||c.cacheBuilding||c.cloudSaving||c.cloudLoading||!confirm('Private Vorschau-Sicherung dieses Ordners löschen? Originalbilder, Sterne und Tags bleiben erhalten.'))return;cacheOn.checked=false;cacheOn.onchange();c.cacheBuilding=true;cacheControls();try{for(const f of await cloudList(c))await trashCacheFile(c,f);c.cloudFiles=[];c.cloudLoaded=false;c.savedDirty=-1;c.manualFill=false;cacheSay('Private Vorschau-Sicherung gelöscht. Lokaler Cache bleibt erhalten.');}catch(e){cacheSay('Löschen fehlgeschlagen: '+e.message);}finally{c.cacheBuilding=false;cacheControls();}};
@@ -290,6 +367,7 @@ async function screen(p){
  const task=(async()=>{try{
  const mediaCache=window.BildraumMedia;if(!mediaCache)return '';
  let blob=await mediaCache.get(c.record.id,p);
+ if(!blob&&p.stageMediumJob)blob=await p.stageMediumJob;
  if(!blob&&online(c)){const src=await displayMedia(c,p);if(!belongs(c)||!allPhotos.includes(p))return '';blob=await mediaCache.resize(src);if(!p.thumb)void makeThumb(c,p,src).catch(()=>{});if(blob&&belongs(c)&&c.revision===cacheRevision)void mediaCache.put(c.record.id,p,blob);}
  if(!blob||!belongs(c)||!allPhotos.includes(p))return '';
  if(!p.screenUrl){p.screenUrl=URL.createObjectURL(blob);fullURLPhotos.add(p);}return p.screenUrl;
@@ -338,13 +416,13 @@ function resume(){const c=ctx;if(!online(c)||document.hidden)return;for(const p 
 window.addEventListener('online',resume);navigator.connection?.addEventListener?.('change',()=>{if(ctx&&online(ctx)){pump();scheduleFill(ctx);scheduleCloud(ctx);}});
 window.addEventListener('focus',updateAccount);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateAccount();});
 // Home artwork uses a verified cached record, never the active-folder context.
-function canHomeScreen(rec,p){return !!(!BildraumRaw.isRaw(p?.name)&&connected()&&navigator.onLine&&!slowConnection()&&rec?.driveAccount===account&&rec.id==='drive:'+account+':'+rec.driveId&&validId(rec.driveId)&&validId(p?.driveId)&&p.key===JSON.stringify(['drive:'+account+':'+p.driveId,0,0])&&Number(p.driveSize)>0&&Number(p.driveSize)<=32*1048576);}
+function canHomeScreen(rec,p){return !!(!BildraumRaw.isRaw(p?.name)&&connected()&&navigator.onLine&&!slowConnection()&&rec?.driveAccount===account&&rec.id==='drive:'+account+':'+rec.driveId&&validId(rec.driveId)&&validId(p?.driveId)&&p.key===JSON.stringify(['drive:'+account+':'+p.driveId,0,0])&&Number(p.driveSize)>0&&Number(p.driveSize)<=8*1048576);}
 async function homeScreen(rec,p,signal){
  if(!canHomeScreen(rec,p)||signal?.aborted)return null;
  const owner=account,rev=cacheRevision,valid=()=>!signal?.aborted&&atHome&&!loading&&cacheRevision===rev&&connected()&&account===owner&&recentFolders.some(r=>r.id===rec.id);
  try{const m=await request('files/'+p.driveId,{fields:'id,parents,version,modifiedTime,size,mimeType,trashed'},signal);
- if(!valid()||m.trashed||!m.parents?.includes(rec.driveId)||!m.mimeType?.startsWith('image/')&&!BildraumRaw.isRaw(p.name)||!Number(m.size)||Number(m.size)>32*1048576||String(m.version||m.modifiedTime||'')+':'+String(m.size||'')!==p.driveVersion)return null;
- const original=await request('files/'+p.driveId,{alt:'media'},signal,true);if(!valid()||!original.size||original.size>32*1048576)return null;
+ if(!valid()||m.trashed||!m.parents?.includes(rec.driveId)||!m.mimeType?.startsWith('image/')&&!BildraumRaw.isRaw(p.name)||!Number(m.size)||Number(m.size)>8*1048576||String(m.version||m.modifiedTime||'')+':'+String(m.size||'')!==p.driveVersion)return null;
+ const original=await request('files/'+p.driveId,{alt:'media'},signal,true);if(!valid()||!original.size||original.size>8*1048576)return null;
  const blob=await window.BildraumMedia?.resize(await BildraumRaw.display(original,p.name));if(!blob||!valid())return null;
  await window.BildraumMedia.put(rec.id,p,blob);return valid()?blob:null;
  }catch{return null;}
@@ -509,6 +587,9 @@ async function openCatalog(folder){
  const rec=await registerCatalog(folder);
  setSettings(false);return openFolder(rec)
 }
+function connectMetadata(){
+ metadataMode=true;openDialog();
+}
 function connectExplorer(){
  if(connected()){window.BildraumExplorer?.connected();return}
  explorerAuth=true;openDialog();
@@ -557,5 +638,5 @@ async function warmCatalog(rec,signal,budget=8*1024*1024){
  if(valid()){artworkSignature='';queueHomeArtwork()}
  return used;
 }
-window.BildraumDrive={peekCatalog,explorerCanWarm:()=>navigator.onLine&&!slowConnection(),inspectCatalog,registerCatalog,openCatalog,connectExplorer,warmCatalog,explorerConnected:connected,explorerOwner:()=>connected()?account:null,xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
+window.BildraumDrive={connectMetadata,canUpgradeGrid,detailPreview,peekCatalog,explorerCanWarm:()=>navigator.onLine&&!slowConnection(),inspectCatalog,registerCatalog,openCatalog,connectExplorer,warmCatalog,explorerConnected:connected,explorerOwner:()=>connected()?account:null,xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
 })();

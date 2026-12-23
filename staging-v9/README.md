@@ -47,3 +47,29 @@ connections, has a session album cap, and limits thumbnail attempts. Cached
 home thumbnails are visible before a larger copy is available. The Beta
 does not yet implement cloud metadata synchronization, global search, or
 shared-drive/shortcut traversal.
+
+## 9.0 RC — performance and migration rehearsal
+Same URL, same isolated namespace and previously tested favorites. Visible
+Drive thumbnails precede optional high-resolution grid upgrades. On a
+detected slow connection, automatic upgrades and neighbor prefetch are
+paused; explicit detail and original requests continue. Already cached
+screen copies are used for thumbnail generation, and a bounded number
+of screen-sized copies are retained when an original had to be downloaded.
+Idle preview fill is limited to 16 additional images per album visit
+unless explicitly pinned; remote thumbnail fetches and full-file requests
+have timeouts. Some formats/Drive files still require an original download
+when no small preview is accessible. No claimed real-network benchmark.
+
+On the home screen under Settings / Google account, “Drive-Metadaten
+übernehmen” explicitly authorizes appDataFolder access. Only the existing
+production metadata packets and checkpoints for the verified account are
+read. The import counts differences, asks before applying, verifies no
+concurrent edits, saves a local recovery point, and uses the existing
+metadata register/album/photo identities. Legacy folder tombstones do not
+remove catalog albums. Newly discovered imported albums are favorited;
+previously unfavorited records are not repinned. No metadata packets or
+checkpoints are uploaded; all Drive API calls remain GET-only, film
+publishing remains disabled. No two-way sync of stage edits, favorites,
+or film data is enabled. Film drafts and sharing metadata remain in the
+existing isolated storage. Real account authorization and device/network
+tests are still required before a live promotion.
