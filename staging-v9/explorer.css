@@ -1,12 +1,8 @@
 /* V9 only: use the existing Bildraum chrome, surfaces and type. */
 html:not(.stage-ready) body>*:not(#stageBootstrapStatus):not(script){visibility:hidden}
 #stageBootstrapStatus{position:fixed;inset:0;display:grid;place-content:center;max-width:440px;margin:auto;padding:28px;text-align:center;background:#101012;color:#f5f5f5;font:16px/1.5 system-ui;z-index:9999}
-#stageBadge{display:inline-flex;align-items:center;gap:6px;color:#d4be92;font-size:12px;letter-spacing:.02em;margin:0 0 9px}
-#stageBadge::before{content:'';width:7px;height:7px;border-radius:100%;background:#c9a670}
 #empty #recentSection{margin-top:20px}
 #empty #recentSection h2{font-size:15px;margin-bottom:8px;color:#f4f3f0}
-#homeLower #entryActions{align-items:center;gap:8px;margin:0}
-#homeLower #entryActions #createAlbum{font-size:13px;font-weight:450;background:#ffffff0b;border:1px solid #ffffff1b;min-height:44px}
 #driveExplorer{padding:21px 0 9px;margin-top:12px;border-top:1px solid #ffffff20;display:flex;flex-direction:column;gap:9px}
 #driveExplorer[hidden]{display:none}
 .explorer-head{display:flex;align-items:center;gap:7px;min-width:0}
@@ -37,21 +33,12 @@ html:not(.stage-ready) body>*:not(#stageBootstrapStatus):not(script){visibility:
 #explorerStatus[hidden]{display:none}
 #stageDataNote{font-size:11px;line-height:1.4;color:#aaa9af;margin:10px 0 0}
 #stageDataNote a{color:inherit;text-decoration:underline}
-@media(min-width:768px){#homeLower #driveExplorer{margin-top:18px;padding-top:16px}#homeLower #entryActions #createAlbum{justify-content:center}#homeLower #recentList .recent-open{font-size:14px}}
+@media(min-width:768px){#homeLower #recentList .recent-open{font-size:14px}}
 
 /* 9.0 beta: a single library surface, independent views and a calm photo rail. */
-#empty #homeLibraryNav{display:flex;align-items:center;gap:4px;padding:4px;margin:9px 0 16px;border:1px solid #ffffff19;border-radius:13px;background:#141518;flex:none}
 #empty #homeLibraryNav[hidden],#empty #entryActions[hidden],#empty #recentSection[hidden],#empty #explorerRetry[hidden]{display:none!important}
-#empty #homeLibraryNav button{flex:1 1 0;min-width:0;width:auto;min-height:44px;border:0;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 6px;font-size:14px;font-weight:500;line-height:1.15;color:#a6a7ad;transition:background .2s,color .2s,transform .15s}
-#empty #homeLibraryNav button[aria-current]{background:#353539;color:#fff;box-shadow:0 2px 6px #0002}
-#empty #homeLibraryNav svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-#empty #homeLibraryNav button:active{transform:scale(.97)}
-#homeLower #entryActions{order:0}
 #homeLower #recentSection{margin-top:0}
 #homeLower #recentSection h2{display:none}
-#homeLower #entryActions #createAlbum{font-size:13px;background:#ffffff0b}
-#homeLower #entryActions{margin:0 0 12px}
-#homeLower #entryActions #createLibraryFolder{min-height:44px;height:44px;width:44px}
 #empty #recentList .recent-row{border-radius:11px;transition:background .15s}
 #empty #recentList .recent-cover-button{background:#ffffff0c!important;border-radius:9px;overflow:hidden}
 #empty #recentList .recent-cover-button img:not(.ready){opacity:0}
@@ -95,8 +82,6 @@ html:not(.stage-ready) body>*:not(#stageBootstrapStatus):not(script){visibility:
 @media(min-width:768px){
  body.home #homeLower{padding:clamp(16px,2.4vw,25px) max(16px,env(safe-area-inset-right)) 22px 18px;background:linear-gradient(145deg,rgba(37,39,45,.85),rgba(17,18,22,.95) 74%);border-left:1px solid #ffffff18;border-radius:20px 0 0 0;box-shadow:-14px 0 50px #0003;backdrop-filter:blur(24px) saturate(.8);-webkit-backdrop-filter:blur(24px) saturate(.8)}
  #homeLower #driveExplorer{margin:0;padding:0 0 12px}
- #empty #homeLibraryNav{position:sticky;top:0;z-index:3;box-shadow:0 4px 12px #0003}
- #homeLower #stageBadge{margin:0}
 }
 @media(max-width:767px){
  body.home #empty{padding-inline:20px}
@@ -113,7 +98,6 @@ html:not(.stage-ready) body>*:not(#stageBootstrapStatus):not(script){visibility:
 }
 @media(prefers-reduced-motion:reduce){#empty #homeLibraryNav button,#empty .explorer-pin svg,#empty .explorer-icon svg,.explorer-row,#empty #recentList .recent-row{transition:none}.explorer-skeleton,#explorerRefresh.is-loading svg{animation:none}}
 /* Keep the secondary import action legible and the staging/version control one line. */
-#empty #homeLower #entryActions #createAlbum{color:#e8e8ed}
 header#navigation #homeVersion{flex:0 0 auto;width:auto;white-space:nowrap;min-width:max-content;padding-inline:12px}
 
 /* RC: an unobtrusive pulse on placeholders, not a blocking whole-grid spinner. */
@@ -125,3 +109,127 @@ header#navigation #homeVersion{flex:0 0 auto;width:auto;white-space:nowrap;min-w
 /* RC2: tapping the existing load counter copies a privacy-safe diagnostic. */
 header#navigation button#driveCacheProgress{width:auto;height:auto;min-width:0;min-height:0;padding:2px 6px;border:0;border-radius:4px;background:transparent;line-height:1.35;font-size:10px;font-weight:400;color:#d1d3d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block;}
 header#navigation button#driveCacheProgress[hidden]{display:none!important}
+
+
+/* RC5: text tabs are navigation; the add button is a separate action. */
+#empty #homeLibraryHeader{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ position:sticky;top:0;z-index:5;min-width:0;min-height:56px;
+ margin:0 -4px 14px;padding:0 4px;
+ background:transparent;border-bottom:1px solid #ffffff13;
+ transition:background 160ms ease,box-shadow 160ms ease;
+}
+#empty #homeLibraryHeader.is-pinned{
+ background:rgba(22,23,27,.94);
+ backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+ box-shadow:0 5px 15px #0002;
+}
+#empty #homeLibraryHeader[hidden]{display:none!important}
+#empty #homeLibraryNav{
+ position:relative;display:flex;flex:1 1 auto;min-width:0;
+ align-items:stretch;gap:clamp(12px,4vw,25px);
+ min-height:56px;margin:0;padding:0;border:0;background:transparent;
+}
+#empty #homeLibraryNav button{
+ position:relative;display:inline-flex;align-items:center;justify-content:flex-start;
+ flex:0 1 auto;width:auto;min-width:0;min-height:56px;
+ margin:0;padding:0 1px;border:0;border-radius:0;background:transparent;
+ box-shadow:none;text-shadow:none;color:#b1b2b8;font-size:16px;line-height:1.2;
+ font-weight:550;letter-spacing:-.25px;white-space:nowrap;touch-action:manipulation;
+ transition:color 180ms ease;
+}
+#empty #homeLibraryNav button[aria-current="page"]{color:#fafafa;background:transparent}
+#empty #homeLibraryNav button::after{
+ content:'';position:absolute;inset:auto 1px -1px;height:2px;border-radius:2px;background:#f4f4f5;
+ opacity:0;transform:scaleX(.25);transform-origin:center;transition:opacity 180ms ease,transform 220ms cubic-bezier(.2,.7,.2,1);
+}
+#empty #homeLibraryNav button[aria-current="page"]::after{opacity:1;transform:scaleX(1)}
+#empty #homeLibraryHeader #entryActions{
+ display:flex;flex:none;align-items:center;width:auto;min-width:0;max-width:none;
+ gap:0;margin:0;padding:0;
+}
+#empty #homeLibraryHeader #entryActions[hidden]{display:none!important}
+#empty #homeLibraryHeader #createAlbum{
+ position:relative;isolation:isolate;flex:0 0 48px;display:grid;place-items:center;
+ width:48px;min-width:48px;height:48px;min-height:48px;
+ margin:0;padding:0;border:0;border-radius:50%;
+ background:transparent;box-shadow:none;color:#f5f5f5;touch-action:manipulation;
+ transition:transform 150ms ease;
+}
+#empty #homeLibraryHeader #createAlbum::before{
+ content:'';position:absolute;inset:6px;z-index:-1;background:#ffffff17;border:1px solid #ffffff0f;border-radius:50%;
+ transition:background 150ms ease,border-color 150ms ease;
+}
+#empty #homeLibraryHeader #createAlbum svg{
+ width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;
+}
+#empty #homeLibraryHeader #createAlbum:active{transform:scale(.92)}
+#empty #homeLibraryHeader button:focus-visible,#empty #albumSource button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#empty #homeLibraryHeader #createAlbum:focus-visible{outline-offset:0}
+#homeLower #recentSection{margin-top:0}
+#empty #firstUseHint{color:#b8b9bf;font-size:14px;margin:2px 0 12px;line-height:1.45}
+#stageDataNote{display:flex;flex-direction:column;gap:2px;margin:22px 0 2px;color:#a6a7ad;font-size:11px;line-height:1.45}
+#stageBadge{display:inline;color:#bdb29a;font-size:11px;font-weight:500}
+/* Preserve a consistent rail and make the sticky row flush with the surrounding content. */
+@media(min-width:768px){
+ #empty #homeLibraryHeader{margin:-6px -4px 14px;min-height:60px}
+ #empty #homeLibraryNav{gap:clamp(12px,2vw,24px)}
+}
+@media(max-width:767px){
+ #empty #homeLibraryHeader{margin:0 -20px 12px;padding:0 20px}
+}
+@media(max-width:340px){
+ #empty #homeLibraryNav{gap:12px}
+ #empty #homeLibraryHeader{gap:8px}
+ #empty #homeLibraryNav button{font-size:15px}
+}
+/* An explicitly scoped, native modal action sheet. No transparent cards or competing CTAs. */
+#empty #albumSource.add-library-sheet{
+ width:min(92vw,400px);background:#222328;color:#f7f7f8;
+ border:1px solid #ffffff19;border-radius:22px;padding:14px 18px 18px;
+ box-shadow:0 24px 70px #0007;
+}
+#empty #albumSource .library-dialog-head{margin:0 0 7px;gap:10px}
+#empty #albumSource .library-dialog-head h2{font-size:21px;letter-spacing:-.4px;font-weight:600}
+#empty #albumSource #closeAlbumSource svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#empty #albumSource .library-options{display:grid;gap:2px}
+#empty #albumSource .library-options button{
+ display:flex;align-items:center;gap:13px;width:100%;min-height:66px;
+ margin:0;padding:9px 5px;background:transparent;border:0;border-radius:10px;box-shadow:none;
+ color:#f5f5f5;text-align:left;transition:background 150ms ease,transform 150ms ease;
+}
+#empty #albumSource .library-options button[hidden]{display:none!important}
+#empty #albumSource .library-options button:active{background:#ffffff0b;transform:scale(.985)}
+#empty #albumSource .add-option-icon{
+ display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;
+ background:#ffffff0c;border-radius:10px;color:#e5e5e7;
+}
+#empty #albumSource .add-option-icon svg{width:22px;height:22px;stroke-width:1.55}
+#empty #albumSource .add-option-copy{flex:1;min-width:0;display:grid;gap:3px}
+#empty #albumSource .add-option-copy strong{font-size:15px;line-height:1.25;font-weight:550}
+#empty #albumSource .add-option-copy small{color:#b0b1b8;font-size:12px;line-height:1.35;font-weight:400}
+#empty #albumSource .add-option-chevron{width:16px;height:16px;flex:none;color:#888a93}
+#empty #albumSource .add-option-divider{height:1px;background:#ffffff11;margin:4px 5px 4px 58px}
+#empty #albumSource::backdrop{background:#0008;backdrop-filter:blur(5px)}
+@media(max-width:767px){
+ #empty #albumSource.add-library-sheet[open]{
+  position:fixed;inset:auto 0 0;top:auto;left:0;bottom:0;transform:none;
+  width:100%;max-width:none;margin:0;border-radius:22px 22px 0 0;
+  border-bottom:0;padding:13px max(19px,env(safe-area-inset-right)) max(24px,calc(env(safe-area-inset-bottom) + 15px)) max(19px,env(safe-area-inset-left));
+  animation:library-add-sheet-in 240ms cubic-bezier(.2,.7,.2,1) both;
+ }
+}
+@media(min-width:768px){
+ #empty #albumSource.add-library-sheet[open]{animation:library-add-dialog-in 190ms ease-out both}
+}
+@keyframes library-add-sheet-in{from{transform:translateY(100%);opacity:.7}to{transform:translateY(0);opacity:1}}
+@keyframes library-add-dialog-in{from{opacity:0;scale:.97}to{opacity:1;scale:1}}
+@media(hover:hover){
+ #empty #homeLibraryNav button:hover{color:#fff}
+ #empty #homeLibraryHeader #createAlbum:hover::before{background:#ffffff27;border-color:#ffffff20}
+ #empty #albumSource .library-options button:hover{background:#ffffff09}
+}
+@media(prefers-reduced-motion:reduce){
+ #empty #homeLibraryHeader,#empty #homeLibraryNav button,#empty #homeLibraryNav button::after,#empty #homeLibraryHeader #createAlbum,#empty #homeLibraryHeader #createAlbum::before,#empty #albumSource .library-options button{transition:none}
+ #empty #albumSource.add-library-sheet[open]{animation:none}
+}

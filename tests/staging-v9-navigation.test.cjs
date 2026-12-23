@@ -52,3 +52,34 @@ test('beta explorer restores exact parent and scroll after photo album and nativ
  h.back();await tick();assert.equal(h.$('driveExplorer').hidden,true);assert.equal(h.$('empty').scrollTop,123);
  h.forward();await tick();assert.equal(h.$('explorerTitle').textContent,'Meine Ablage');assert.equal(h.$('driveExplorer').hidden,false);
 });
+
+test('home library has one primary add action on Favorites, and preserves navigation state and history',async()=>{
+ const h=harness();await tick();
+ assert.equal(h.$('homeLibraryHeader').hidden,false);
+ assert.equal(h.$('entryActions').hidden,false);
+ assert.equal(h.$('homeFavoritesTab').getAttribute('aria-current'),'page');
+ h.$('homeDriveTab').onclick();await tick();
+ assert.equal(h.$('homeLibraryHeader').hidden,false);
+ assert.equal(h.$('entryActions').hidden,true);
+ assert.equal(h.$('homeDriveTab').getAttribute('aria-current'),'page');
+ assert.equal(h.$('homeFavoritesTab').getAttribute('aria-current'),undefined);
+ h.$('homeFavoritesTab').onclick();await tick();
+ assert.equal(h.$('entryActions').hidden,false);
+ assert.equal(h.$('homeFavoritesTab').getAttribute('aria-current'),'page');
+ h.ctx.loading=true;h.ctx.BildraumExplorer.syncVisibility();assert.equal(h.$('homeLibraryHeader').hidden,true);
+});
+test('add action opens a native modal; folder organization is not confused with importing a device folder',()=>{
+ const html=fs.readFileSync('staging-v9.html','utf8'),css=fs.readFileSync('staging-v9/explorer.css','utf8');
+ const header=html.slice(html.indexOf('id="homeLibraryHeader"'),html.indexOf('id="firstUseHint"'));
+ const menu=html.slice(html.indexOf('<dialog id="albumSource"'),html.indexOf('<dialog id="libraryDialog"'));
+ assert.equal((header.match(/id="createAlbum"/g)||[]).length,1);
+ assert.doesNotMatch(header,/id="createLibraryFolder"/);
+ assert.match(header,/aria-haspopup="dialog"/);
+ assert.match(menu,/id="chooseFiles"[\s\S]*?Fotos importieren/);
+ assert.match(menu,/id="chooseFolder"[\s\S]*?Geräteordner importieren/);
+ assert.match(menu,/id="createLibraryFolder"[\s\S]*?Ordner erstellen/);
+ assert.match(menu,/Favoriten in Bildraum organisieren/);
+ assert.match(html,/for\(const id of \['chooseFiles','chooseFolder','chooseDrive','createLibraryFolder'\]\)\$\(id\).addEventListener\('click',\(\)=>\$\('albumSource'\).close/);
+ assert.match(css,/#empty #albumSource\.add-library-sheet\[open\]/);
+ assert.match(css,/min-height:48px/);
+});

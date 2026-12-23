@@ -26,9 +26,22 @@
   const el=scroller(),key=C.scrollKey(s.tab,s.path,wide.matches);
   restoreFrame=requestAnimationFrame(()=>{if(atHome&&!loading&&screen(s)===screen()){el.scrollTop=scrolls.get(key)??fallback}})
  }
+ let headerFrame=0;
+ function fitLibraryHeader(){
+  cancelAnimationFrame(headerFrame);
+  headerFrame=requestAnimationFrame(()=>{
+   const header=$('homeLibraryHeader'),container=scroller(),bounds=header.getBoundingClientRect?.(),viewport=container.getBoundingClientRect?.();
+   const stuck=!!(!header.hidden&&bounds&&viewport&&container.scrollTop>0&&bounds.top<=viewport.top+1);
+   header.classList.toggle('is-pinned',stuck);
+  });
+ }
+ $('empty').addEventListener('scroll',fitLibraryHeader,{passive:true});
+ $('homeLower').addEventListener('scroll',fitLibraryHeader,{passive:true});
+ window.addEventListener('resize',fitLibraryHeader,{passive:true});
  function syncVisibility(){
   const showDrive=tab==='drive';
   $('empty').classList.toggle('stage-drive-view',showDrive&&!loading);
+  $('homeLibraryHeader').hidden=loading;
   $('homeLibraryNav').hidden=loading;
   $('entryActions').hidden=loading||showDrive;
   $('recentSection').hidden=loading||showDrive;
@@ -37,6 +50,7 @@
   $('homeFavoritesTab').toggleAttribute('aria-current',!showDrive);
   $('homeDriveTab').toggleAttribute('aria-current',showDrive);
   (showDrive?$('homeDriveTab'):$('homeFavoritesTab')).setAttribute('aria-current','page');
+  fitLibraryHeader();
  }
  function isFavorite(r){return pins===null||C.isFavorite(r,pins)}
  function savePins(){try{localStorage.setItem(favKey,JSON.stringify([...pins]));return true}catch{navNotice('Favorit konnte nicht gespeichert werden.');return false}}
@@ -129,7 +143,7 @@
   const old=screen(),direction=next.path.length>=path.length?1:-1;
   if(old!==screen(next))saveScroll();
   abortRequest();abortWarm();tab=next.tab;path=next.path.slice();error='';
-  if(tab==='favorites'){current=null;render();restoreScroll(next);queueWarm();return}
+  if(tab==='favorites'){current=null;render();if(old!==screen()&&!matchMedia('(prefers-reduced-motion: reduce)').matches){$('recentSection').getAnimations?.().forEach(a=>a.cancel());$('recentSection').animate?.([{opacity:0,transform:'translateX(-8px)'},{opacity:1,transform:'translateX(0)'}],{duration:180,easing:'cubic-bezier(.2,.7,.2,1)'});}restoreScroll(next);queueWarm();return}
   const target=path.at(-1),cached=drive.peekCatalog(target);
   current=cached?.value||null;
   if(!drive.explorerConnected()){render();restoreScroll(next);return}

@@ -120,3 +120,14 @@ The open photo receives screen quality; explicit zoom/download remains available
 Settings → storage offers opt-in preparation of missing local previews (potentially
 large downloads). Offline pinning is still explicit. A diagnostic reports local
 versus direct previews and deferred originals. Production is unchanged.
+
+## 9.0 RC5 — home library navigation
+
+The home library uses a lightweight, sticky text-tab row. Favorites and Google
+Drive remain independent history destinations with their separate scroll
+positions. The single add button on Favorites opens a native action sheet on
+phones (compact modal on wider devices). Individual photo imports, existing
+device-folder imports and creation of a Bildraum organization folder are
+separate actions. Version and test-storage information sit in the footer.
+The same storage, Drive access, album identity and RC4 photo loading remain
+unchanged.
