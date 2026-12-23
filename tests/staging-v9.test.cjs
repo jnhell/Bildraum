@@ -58,3 +58,30 @@ test('staging loads no app or service-worker scripts before the isolation bootst
  assert.match(film,/film\/staging-v9-preview.html/);
  assert.match(fs.readFileSync('staging-v9/private-album.js','utf8'),/rootName='bildraum-stage9-private-albums-v1'/);
 });
+test('beta routes and per-layout scroll keys distinguish Drive folders and favorites',()=>{
+ const root={id:'root',name:'Meine Ablage'},a={id:'a',name:'2026'},b={id:'b',name:'2026'};
+ assert.equal(C.routeKey('favorites',[root]),'home');
+ assert.equal(C.routeKey('drive',[root,a]),'drive-explorer:root/a');
+ assert.notEqual(C.routeKey('drive',[root,a]),C.routeKey('drive',[root,b]));
+ assert.notEqual(C.scrollKey('drive',[root,a],true),C.scrollKey('drive',[root,a],false));
+ const map=new Map();for(let i=0;i<60;i++)C.remember(map,i,i,24);
+ assert.equal(map.size,24);assert.equal(map.has(0),false);
+ C.remember(map,36,100,24);C.remember(map,60,60,24);assert.equal(map.get(36),100);
+ assert.equal(C.classify([{id:'cache',name:'.Bildraum-Cache',mimeType:C.folderMime}]).folders.length,0);
+});
+test('beta uses the same account/album identity, bounded listing memory and safe separate stage settings',()=>{
+ const html=fs.readFileSync('staging-v9.html','utf8'),drive=fs.readFileSync('staging-v9/drive.js','utf8'),script=fs.readFileSync('staging-v9/explorer.js','utf8');
+ assert.match(html,/9\.0 Beta · Staging/);
+ assert.match(html,/id="homeFavoritesTab"/);assert.match(html,/id="homeDriveTab"/);
+ assert.match(html,/BildraumExplorer\?\.returnScreen\(\)/);
+ assert.match(drive,/folderKey\(account,folder\.id\)/);
+ assert.match(drive,/used>=budget/);
+ assert.match(drive,/attempted>=12/);
+ assert.match(drive,/while\(total>30000&&catalogMemo\.size>1\)/);
+ assert.match(script,/drive\.peekCatalog\(target\)/);
+ assert.match(script,/navigator\.onLine/);
+ assert.match(script,/drive\.explorerCanWarm\(\)/);
+ assert.match(script,/warmed\.size>=18/);
+ assert.match(drive,/publish\(c,cached,true\)/);
+ assert.match(drive,/if\(!partial\)updateFolderCount/);
+});

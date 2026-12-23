@@ -15,7 +15,7 @@
   const folders=[],pictures=[];
   for(const r of rows||[]){
    if(!validId(r?.id)||typeof r.name!=='string')continue;
-   if(r.mimeType===folderMime){if(!hidden(r.id))folders.push(r)}
+   if(r.mimeType===folderMime){if(!hidden(r.id)&&!r.name.startsWith('.Bildraum-Cache'))folders.push(r)}
    else if(isPhoto(r))pictures.push(r)
   }
   folders.sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true,sensitivity:'base'}));
@@ -24,6 +24,10 @@
  function initialFavorites(records,v){if(Array.isArray(v))return new Set(v.filter(x=>typeof x==='string'));return new Set(records.filter(r=>r.driveId).map(r=>r.id))}
  function isFavorite(r,pins){return !r.driveId||pins.has(r.id)}
  function canBrowse(owner,id,hidden){const key=folderKey(owner,id);return !!key&&!hidden(key)}
- const api={validId,folderMime,isPhoto,folderKey,classify,initialFavorites,isFavorite,canBrowse};
+ // The view identity is independent of album identity and of localized names.
+ function routeKey(tab,path){return tab==='drive'?'drive-explorer:'+path.map(x=>x.id).join('/'): 'home'}
+ function scrollKey(tab,path,wide){return (wide?'rail:':'phone:')+routeKey(tab,path)}
+ function remember(map,key,value,limit=60){map.delete(key);map.set(key,value);while(map.size>limit)map.delete(map.keys().next().value)}
+ const api={routeKey,scrollKey,remember,validId,folderMime,isPhoto,folderKey,classify,initialFavorites,isFavorite,canBrowse};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.BildraumExplorerCore=api;
 })(globalThis);
