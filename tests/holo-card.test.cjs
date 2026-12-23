@@ -221,3 +221,64 @@ test('missing EXIF is omitted, partial metadata has no empty placeholder boxes',
  assert.equal(nodes.holoCamera.textContent,'Panasonic G9');assert.equal(styles['--capture-columns'],'4');assert.equal(nodes.holoLens.hidden,false);
  ctx.paintCapture(null);assert.equal(capturePanel.hidden,true);assert.equal(nodes.holoCamera.hidden,true);assert.equal(nodes.holoLens.hidden,true);
 });
+
+test('holo flick requires distance, horizontal intent, speed and a straight path',()=>{
+ const {swipeDirection}=require('../holo-card.js');
+ assert.equal(swipeDirection(-148,14,240,393),1);
+ assert.equal(swipeDirection(148,-14,240,393),-1);
+ assert.equal(swipeDirection(-60,4,110,393),0);
+ assert.equal(swipeDirection(-180,8,650,393),0);
+ assert.equal(swipeDirection(-105,10,480,393),0);
+ assert.equal(swipeDirection(-140,110,200,393),0);
+ assert.equal(swipeDirection(-140,0,200,393,330,30),0);
+ assert.equal(swipeDirection(-140,0,200,393,170,100),0);
+ assert.equal(swipeDirection(-150,0,200,1366),0);
+ assert.equal(swipeDirection(-230,15,250,1366),1);
+});
+test('holo pointer listeners preserve tilt, navigate only on a deliberate release and ignore cancellation or multitouch',()=>{
+ const vm=require('node:vm'),js=fs.readFileSync('holo-card.js','utf8'),{swipeDirection}=require('../holo-card.js');
+ let now=0,moves=[],swipes=[];const handlers={};
+ const stage={clientWidth:393,getBoundingClientRect:()=>({left:0,top:0,width:393,height:700}),setPointerCapture(){},addEventListener:(name,fn)=>handlers[name]=fn};
+ const ctx=vm.createContext({swipeDirection,stage,pointer:null,swipeStart:null,leaving:false,manualUntil:0,performance:{now:()=>now},move:(x,y)=>moves.push([x,y]),swipeTo:delta=>swipes.push(delta)});
+ vm.runInContext(js.slice(js.indexOf(' function trackSwipe('),js.indexOf(' function paintCapture(')),ctx);
+ const pointer=(x,y,id=1)=>({button:0,pointerId:id,pointerType:'touch',clientX:x,clientY:y});
+ function emit(name,x,y,t,id=1){now=t;handlers[name](pointer(x,y,id))}
+ emit('pointerdown',250,350,0);emit('pointermove',190,352,150);emit('pointerup',180,350,250);
+ assert.ok(moves.length>=2);assert.deepEqual(swipes,[]);
+ emit('pointerdown',280,350,300);emit('pointermove',180,355,380);assert.deepEqual(swipes,[]);
+ emit('pointerup',125,358,510);assert.deepEqual(swipes,[1]);
+ emit('pointerdown',120,350,700);emit('pointermove',310,350,830);emit('pointercancel',310,350,840);assert.deepEqual(swipes,[1]);
+ emit('pointerdown',120,350,900);emit('pointerdown',140,350,910,2);emit('pointermove',310,350,1000);emit('pointerup',310,350,1020);assert.deepEqual(swipes,[1]);
+ emit('pointerdown',120,350,1100);emit('pointerup',310,350,1300);assert.deepEqual(swipes,[1,-1]);
+});
+test('swiping updates the underlying detail order in both hosts, keeps consecutive holos and exits for an ordinary photo',()=>{
+ const vm=require('node:vm'),js=fs.readFileSync('holo-card.js','utf8'),{eligible,foilPattern}=require('../holo-card.js');
+ for(const recipient of [false,true]){
+  const list=[{key:'a',stars:5,url:'a'},{key:'b',stars:5,url:'b'},{key:'c',stars:3,url:'c'},{key:'d',stars:5,url:'d'}];
+  const image={removeAttribute(){delete this.src;}},ambient={removeAttribute(){delete this.src;}},card={dataset:{},parentElement:{}};
+  let ctx;const change=i=>{ctx.index=i;if(ctx.opened)assert.equal(ctx.current,list[i]);};
+  ctx=vm.createContext({host:recipient?{adjacent:delta=>list[ctx.index+delta],navigate:delta=>change(ctx.index+delta)}:null,photos:list,index:0,current:list[0],src:'a',opened:true,leaving:false,highlightJob:0,glints:{replaceChildren(){}},travel:null,peaks:[],card,image,$:()=>ambient,reduce:{matches:true},cardMotion:null,eligible,foilPattern,rate:p=>p.stars,enabled:()=>true,normal:()=>true,detailKey:p=>p.key,
+   loadCardDetails(){},recenter(){},updateSource(){},size(){},show:change,close:after=>{ctx.afterClose=after;}});
+  vm.runInContext(js.slice(js.indexOf(' function adjacent('),js.indexOf(' function open(replay')),ctx);
+  ctx.swipeTo(-1);assert.equal(ctx.index,0);assert.equal(ctx.opened,true);
+  ctx.swipeTo(1);assert.equal(ctx.index,1);assert.equal(ctx.current,list[1]);assert.equal(image.src,'b');assert.equal(ambient.src,'b');
+  ctx.swipeTo(-1);assert.equal(ctx.index,0);assert.equal(ctx.current,list[0]);
+  ctx.swipeTo(1);ctx.swipeTo(1);
+  assert.equal(ctx.index,1);assert.equal(ctx.leaving,true);
+  ctx.swipeTo(1);assert.equal(ctx.index,1);
+  ctx.opened=false;ctx.afterClose();assert.equal(ctx.index,2);assert.equal(ctx.opened,false);
+ }
+});
+test('collector ambient covers the whole dialog, without dark toolbar backgrounds or arrow controls',()=>{
+ const css=fs.readFileSync('holo-card.css','utf8');
+ for(const path of ['index.html','film/preview.html']){
+  const html=fs.readFileSync(path,'utf8');
+  assert.match(html,/<dialog id="holoDialog"[^>]*>\s*<span id="holoAmbient"[^>]*>/);
+  assert.doesNotMatch(html,/id="holo(?:Next|Prev)"/);
+ }
+ assert.match(css,/#holoDialog\{[^}]*background:radial-gradient/);
+ assert.match(css,/#holoStage\{[^}]*background:transparent/);
+ assert.match(css,/\.holo-head button\{[^}]*background:transparent/);
+ assert.match(css,/#holoPermission\{[^}]*background:transparent/);
+ assert.match(css,/\.holo-head,\.holo-foot\{[^}]*background:transparent/);
+});

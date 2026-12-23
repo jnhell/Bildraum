@@ -800,12 +800,8 @@ input[type=checkbox]:disabled{opacity:.5}
 .stack-tile-group>.tile,.stack-layer{border-radius:3px;box-shadow:0 2px 6px #0006}
 .stack-layer{position:absolute;inset:5px;width:calc(100% - 10px);height:calc(100% - 10px);object-fit:cover;pointer-events:none}
 .stack-dialog-heading svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
-#photoStacksDialog{position:fixed;inset:auto 0 max(0px,env(safe-area-inset-bottom));margin:0 auto;width:min(100%,560px);max-width:100%;max-height:min(86dvh,var(--dialog-max-height,86dvh));padding:0;background:#101116;color:#f5f6f7;border:0;border-radius:22px 22px 0 0;overflow:auto;overscroll-behavior:contain;color-scheme:dark}
+#photoStacksDialog{position:fixed;inset:auto 0 max(0px,env(safe-area-inset-bottom));margin:0 auto;width:min(100%,560px);max-width:100%;max-height:min(86dvh,var(--dialog-max-height,86dvh));padding:0;background:var(--chrome-panel,#121314);color:#f5f6f7;border:0;border-radius:22px 22px 0 0;overflow:auto;overscroll-behavior:contain;color-scheme:dark;backdrop-filter:none;-webkit-backdrop-filter:none}
 #photoStacksDialog::backdrop{background:#0006}
-@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
- #photoStacksDialog{background:rgba(16,17,22,.80);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
- #photoStacksDialog .stack-dialog-heading{background:rgba(16,17,22,.60);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-}
 #stackDetailStrip{position:fixed;z-index:106;bottom:calc(var(--header-height,56px) + 68px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;width:max-content;max-width:min(440px,calc(100% - 24px));height:58px;padding:4px;background:var(--glass-dark);border:1px solid var(--glass-edge);border-radius:14px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 #stackDetailThumbs{position:relative;display:flex;gap:4px;overflow-x:auto;min-width:0;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x;padding:2px}
 #stackDetailThumbs button{position:relative;flex:0 0 46px;min-height:var(--touch-size);padding:0;overflow:hidden;border-radius:6px;opacity:.72}
@@ -826,7 +822,7 @@ input[type=checkbox]:disabled{opacity:.5}
 #stackSelectionPrimary:disabled{opacity:1;color:#b6b6b6}
 .tile.stack-unavailable{opacity:.55}
 body.viewing #stackSelectionBar{display:none}
-#photoStacksDialog .stack-menu-group,#photoStacksDialog .stack-menu-standalone{background:linear-gradient(145deg,rgba(23,25,30,.78),rgba(12,14,18,.86));border:1px solid var(--glass-edge);border-radius:var(--radius-card)}
+#photoStacksDialog .stack-menu-group,#photoStacksDialog .stack-menu-standalone{background:var(--chrome-surface,#202123);border:1px solid #ffffff14;border-radius:var(--radius-card);backdrop-filter:none;-webkit-backdrop-filter:none}
 #photoStacksDialog .stack-menu-group summary{min-height:54px;padding:10px 12px}
 #photoStacksDialog .stack-menu-group .settings-content{padding:4px 8px 8px}
 .stack-menu-actions{display:grid;gap:2px}
@@ -836,7 +832,7 @@ body.viewing #stackSelectionBar{display:none}
 .stack-menu-actions button svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
 #photoStacksDialog .stack-menu-standalone{min-height:54px}
 .stack-menu-actions .stack-note:empty{display:none}
-.stack-dialog-heading{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:4px;padding:6px 12px;background:#17191e}
+.stack-dialog-heading{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:4px;padding:6px 12px;background:var(--chrome-panel,#121314);backdrop-filter:none;-webkit-backdrop-filter:none}
 .stack-dialog-heading h2{flex:1;margin:0;font-size:21px;font-weight:600}
 .stack-dialog-heading button{display:grid;place-items:center;width:44px;min-height:var(--touch-size);padding:0}
 #photoStacksClose svg{width:24px;height:24px}
