@@ -115,3 +115,9 @@ html:not(.stage-ready) body>*:not(#stageBootstrapStatus):not(script){visibility:
 /* Keep the secondary import action legible and the staging/version control one line. */
 #empty #homeLower #entryActions #createAlbum{color:#e8e8ed}
 header#navigation #homeVersion{flex:0 0 auto;width:auto;white-space:nowrap;min-width:max-content;padding-inline:12px}
+
+/* RC: an unobtrusive pulse on placeholders, not a blocking whole-grid spinner. */
+#grid .tile:has(>img[src^="data:image/svg+xml,%3Csvg xmlns"])::before{content:'';position:absolute;inset:0;background:linear-gradient(110deg,#161719 24%,#282a2d 48%,#161719 72%);background-size:230% 100%;animation:skeleton-load 1.65s ease-in-out infinite;z-index:1;pointer-events:none}
+#stageMetadataExplanation{padding:10px 0;line-height:1.45}
+#stageMetadataAuth[hidden],#stageMetadataExplanation[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){#grid .tile:has(>img[src^="data:image/svg+xml,%3Csvg xmlns"])::before{animation:none}}

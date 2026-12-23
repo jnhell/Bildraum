@@ -53,7 +53,7 @@ test('staging loads no app or service-worker scripts before the isolation bootst
  assert.doesNotMatch(html,/rel="manifest"|data-src="\.\/pwa.js"/);
  assert.match(prod,/content="8\.11\.4"/);assert.doesNotMatch(prod,/staging-v9\/bootstrap.js/);
  assert.match(drive,/options\.method&&options\.method\.toUpperCase\(\)!=='GET'/);
- assert.match(drive,/scope:scope,include_granted_scopes:false/);
+ assert.match(drive,/scope:wantsAppData\?scope\+' '\+appScope:scope,include_granted_scopes:false/);
  assert.doesNotMatch(drive,/oauth2\.revoke\(/);
  assert.match(film,/film\/staging-v9-preview.html/);
  assert.match(fs.readFileSync('staging-v9/private-album.js','utf8'),/rootName='bildraum-stage9-private-albums-v1'/);
@@ -71,7 +71,7 @@ test('beta routes and per-layout scroll keys distinguish Drive folders and favor
 });
 test('beta uses the same account/album identity, bounded listing memory and safe separate stage settings',()=>{
  const html=fs.readFileSync('staging-v9.html','utf8'),drive=fs.readFileSync('staging-v9/drive.js','utf8'),script=fs.readFileSync('staging-v9/explorer.js','utf8');
- assert.match(html,/9\.0 Beta · Staging/);
+ assert.match(html,/9\.0 RC · Staging/);
  assert.match(html,/id="homeFavoritesTab"/);assert.match(html,/id="homeDriveTab"/);
  assert.match(html,/BildraumExplorer\?\.returnScreen\(\)/);
  assert.match(drive,/folderKey\(account,folder\.id\)/);
