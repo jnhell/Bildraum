@@ -36,7 +36,7 @@ test('focus points are preserved in metadata, preview-only hooks, and the per-al
  assert.match(html,/focusPoints:Object.create\(null\)/);
  assert.match(html,/function albumPreview[\s\S]{0,150}BildraumFocus\?\.apply/);
  assert.match(html,/\['albumFocusSection','Bildfokus'\]/);
- assert.match(actions,/window.BildraumFocus.edit\(photo\)/);
+ assert.doesNotMatch(actions,/window.BildraumFocus.edit\(photo\)/);
  assert.match(game,/section.hidden=t.total===0\|\|t.marked===t.total/);
  assert.match(game,/BildraumHistory.close\('image-focus',hide\)/);
 });

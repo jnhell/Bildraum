@@ -288,8 +288,13 @@ function updateDock(){
 // Use ordinary img elements for the three active frames, keeping a preview visible
 // even if WebKit evicts decoded images or the high-resolution decode is delayed.
 const frames=Array.from({length:3},()=>{
- const item=document.createElement('div');item.className='exposure';
- item.innerHTML='<div class="negative lit"><span class="shared-ambilight film-ambient"><img alt=""></span><img class="detail-preview" alt=""><img class="detail-original" alt=""></div>';
+ // All glows live on their own lower stacking layer, never on top of any photo.
+ const ambientFrame=document.createElement('div');ambientFrame.className='exposure film-ambient-frame';
+ ambientFrame.innerHTML='<div class="negative film-ambient-box"><span class="shared-ambilight film-ambient"><img alt=""></span></div>';
+ ambientFrame.hidden=true;$('#rail').append(ambientFrame);
+ const item=document.createElement('div');item.className='exposure film-photo-frame';
+ item.innerHTML='<div class="negative lit"><img class="detail-preview" alt=""><img class="detail-original" alt=""></div>';
+ item.hidden=true;item.ambientFrame=ambientFrame;item.ambientImage=ambientFrame.querySelector('img');
  $('#rail').append(item);return item
 });
 function detailStatus(){
@@ -301,7 +306,7 @@ function detailStatus(){
 }
 function releaseDetailFrame(item){
  clearTimeout(item.decodeTimer);
- item.frame=undefined;item.failed=false;
+ item.frame=undefined;item.failed=false;item.ambientImage.removeAttribute('src');item.ambientFrame.hidden=true;
  for(const img of item.querySelectorAll('img')){img.onload=img.onerror=null;img.removeAttribute('src')}
  item.querySelector('.detail-original').classList.remove('loaded');
 }
@@ -318,6 +323,7 @@ function renderDetail(slide){
  for(let i=middle-1;i<=middle+1;i++){
   const item=frames[(i+3)%3];
   item.hidden=i<0||i>last81;
+  item.ambientFrame.hidden=item.hidden;
   item.style.display=item.hidden?'none':'grid';
   if(item.hidden){if(item.frame!==undefined)releaseDetailFrame(item);continue;}
   if(item.frame!==i){
@@ -326,7 +332,8 @@ function renderDetail(slide){
    item.frame=i;
    item.firstElementChild.style.setProperty('--ratio',source.width/source.height);
    preview.onload=()=>holo?.updateSource();preview.src=source.thumb;
-   item.querySelector('.film-ambient img').src=source.thumb;
+   item.ambientFrame.firstElementChild.style.setProperty('--ratio',source.width/source.height);
+   item.ambientImage.src=source.thumb;
    const loaded=()=>{
     if(item.frame!==i)return;
     clearTimeout(item.decodeTimer);item.failed=false;
@@ -343,7 +350,11 @@ function renderDetail(slide){
    if(original.complete&&original.naturalWidth)loaded();
   }
   item.style.transform='translate3d('+((i-cursor)*104)+'%,0,0)';
-  item.style.opacity=clamp(1-Math.abs(i-cursor)*.6)
+  item.style.opacity=clamp(1-Math.abs(i-cursor)*.6);
+  const light=clamp(1-Math.abs(i-cursor));
+  item.ambientFrame.hidden=light<=0;
+  item.ambientFrame.style.transform=item.style.transform;
+  item.ambientFrame.style.opacity=String(light);
  }
  detailStatus();syncCollector();
 }
@@ -596,7 +607,6 @@ function focusPhoto(on){
 function navigation(next){
  if(next!=='Detail'||step!==5||views.hidden)focusPhoto(false);
  mode=next;
- if(next!=='Detail')setNegative(false);
  syncCollector();
  if(next!=='Feed')updateFeedImages();
  if(next!=='Detail')renderDetail(0);
@@ -608,7 +618,6 @@ function navigation(next){
  if(views.parentNode!==parent)parent.append(views)
 }
 function detail(i){
- if(negativeMode)setNegative(false);
  if(mode==='Landing')landingY=overview.scrollTop;
  if(mode==='Grid')gridScroll=overview.scrollTop;
  current=cursor=i;step=phase=5;
@@ -811,7 +820,6 @@ $('#tiltEnabled').onchange=async()=>{tiltEnabled=$('#tiltEnabled').checked;if(ti
 $('#allowMotion').onclick=async()=>{await requestMotion();syncPrefs()};
 preferences.onclick=e=>{if(e.target===preferences)preferences.close()};
 function turnPrint(direction){
- if(negativeMode)setNegative(false);
  if(packing||step!==5)return;
  if(current===last81&&direction>0){landingY=0;openOverview();return}
  const before=current;
@@ -1160,6 +1168,7 @@ function syncCollector(){
 function setNegative(on){
  negativeMode=on;document.body.classList.toggle('film-negative',on);
  $('#number').classList.toggle('is-negative',on);
+ $('#number').setAttribute('aria-label',on?'Negativmodus beenden':'Bildnummer');
  syncCollector();
 }
 $('#number').addEventListener('pointerdown',e=>e.stopPropagation());
@@ -1174,7 +1183,7 @@ $('#filmDownload').onclick=()=>{
  const file=new File([photos81[current]],'Bildraum-'+String(current+1).padStart(2,'0')+'.jpg',{type:'image/jpeg'});
  const share=$('#shareJPEG');share.hidden=!navigator.canShare?.({files:[file]});
  share.onclick=async()=>{try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')notice('Foto konnte nicht geteilt werden. Nutze Herunterladen.')}};
- $('#downloadJPEG').onclick=()=>{const a=document.createElement('a');a.href=photoSources[current].url;a.download=file.name;a.click()};
+ $('#downloadJPEG').onclick=()=>{const a=document.createElement('a');a.href=photoSources[current].url;a.download=file.name;document.body.append(a);a.click();a.remove()};
  photoDL.showModal();syncCollector();
 };
 photoDL.addEventListener('close',syncCollector);
@@ -1184,7 +1193,7 @@ holo=holoCore.mount({
  source:()=>photoSources[current]?.url||'',detailImage:()=>activeFrame()?.querySelector('.detail-original.loaded')||activeFrame()?.querySelector('.detail-preview'),
  detailBase:()=>activeFrame()?.firstElementChild,ambient:()=>$('#ambient').checked,
  moment:p=>film.events.find(e=>e.frames.includes(Number(p.key)))?.title||'',metadata:p=>film.capture?.[Number(p.key)]||null,
- number:()=>String(current+1)+' / '+count81
+ collection:()=>photoSources
 });
 Promise.all([image('../film-labor/auftrag.jpg'),image('../film-labor/indexprint.jpg'),document.fonts.load('102px Hand').catch(()=>{})]).then(async([img,print])=>{
  receipt(img);await buildPrint(img,print);art=img;fronts=names.map((_,i)=>front(img,i));back=reverse(img,print);flaps=[lid(img,false),lid(img,true)];

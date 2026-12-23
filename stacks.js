@@ -490,20 +490,13 @@
   },'stack-action stack-menu-standalone');
   stackAction.prepend($('stackDetailToggle').querySelector('svg').cloneNode(true));
   const options=document.createElement('div');
-  options.className='stack-menu-actions';
+  options.className='stack-menu-actions stack-menu-options';
   if(window.BildraumFilms?.enabled()){
    const addFilm=button('Zum 36er-Film hinzufügen',()=>{
     dialog.close();window.BildraumFilms.add(photo)
    },'stack-action stack-menu-standalone');
    addFilm.insertAdjacentHTML('afterbegin',window.BildraumFilms.icon);
    options.append(addFilm)
-  }
-  if(window.BildraumFocus&&currentFolderId){
-   const focusAction=button(window.BildraumFocus.pointFor(photo)?'Bildfokus ändern':'Bildfokus setzen',()=>{
-    dialog.close();window.BildraumFocus.edit(photo)
-   },'stack-action stack-menu-standalone');
-   focusAction.insertAdjacentHTML('afterbegin',controlIcon('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="4"/>'));
-   options.append(focusAction)
   }
   options.append(stackAction);
   const occupied=new Set(effectiveStacks().flatMap(stack=>stack.keys));
@@ -513,7 +506,7 @@
   fileActions(photo,files.actions);
   panel.append(files.section);
   files.section.addEventListener('toggle',()=>{if(files.section.open)void files.actions.prepareFile();});
-  files.section.open=true;void files.actions.prepareFile();
+  files.section.open=false;
   void photoTone(photo).then(value => {
    if (!current()) return;
    run.color=value;

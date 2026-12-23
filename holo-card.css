@@ -1,16 +1,14 @@
 /* A reverse-foil collectible: keep the original photograph unprocessed. */
-/* Keep the action in the top-right letterbox, never over the photograph. */
+/* Fixed top-right overlay; the photograph keeps its full dimensions. */
 #holoTrigger{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;z-index:108;border:1px solid #ffffff26;border-radius:50%;background:#15181d80;color:#e3e7ed;touch-action:manipulation}
 #holoTrigger svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #holoTrigger.holo-glint{animation:holo-glint .65s ease-out both}
 @keyframes holo-glint{0%,100%{box-shadow:inset 0 0 0 0 transparent}35%{color:#fff;border-color:#e6eeffb0;box-shadow:inset 0 0 15px #e5dcff70}65%{box-shadow:inset 0 0 8px #dce5ff40}}
-/* Each crossfade layer fits independently: only a colliding five-star photo gets a rail. */
-.image-layer{padding-top:var(--holo-top-inset,0px)}
-.image-layer>.detail-preview{top:calc(50% + var(--holo-top-inset,0px)/2)}
-.ambient-glow{top:calc(50% + var(--holo-top-inset,0px)/2)}
-#holoDialog{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#08090c;color:#f4f4f5;overflow:hidden;overscroll-behavior:contain}
+#holoTrigger.holo-icon-only{background:transparent;border-color:transparent;box-shadow:none;color:#fff;animation:none}
+#holoTrigger.holo-icon-only svg{filter:drop-shadow(0 1px 3px #000b)}
+#holoDialog{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#303239;color:#f4f4f5;overflow:hidden;overscroll-behavior:contain}
 #holoDialog[open]{display:flex;flex-direction:column}
-#holoDialog::backdrop{background:#08090c}
+#holoDialog::backdrop{background:#303239}
 .holo-head,.holo-foot{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:12px 20px;gap:12px}
 .holo-head{justify-content:space-between;padding-top:max(12px,env(safe-area-inset-top))}
 .holo-head h2{margin:0;font-size:16px;font-weight:500;letter-spacing:.025em}
@@ -50,14 +48,15 @@
 @keyframes holo-card-flash{0%{opacity:0;background-position:100% 50%}30%{opacity:.85}100%{opacity:0;background-position:0% 50%}}
 /* Original silver collectible design: a moment name above, photographic specifications below. */
 .holo-moment{position:relative;z-index:1;margin:0;padding:0 2px 9px;color:#27303b;font-size:clamp(16px,3.8vw,22px);font-weight:700;line-height:1.13;letter-spacing:-.025em;text-shadow:0 1px 0 #ffffffc0;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.holo-capture{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;padding:5px 2px 6px;border:1px solid #57616f70;border-radius:7px;background:linear-gradient(180deg,#fbfcffdf,#d9e0e9c9);box-shadow:inset 0 1px 0 #fff9,0 1px 2px #45526744;color:#222b35;text-align:center}
+.holo-capture{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--capture-columns,4),minmax(0,1fr));margin:0;padding:5px 2px 6px;border:1px solid #57616f70;border-radius:7px;background:linear-gradient(180deg,#fbfcffdf,#d9e0e9c9);box-shadow:inset 0 1px 0 #fff9,0 1px 2px #45526744;color:#222b35;text-align:center}
 .holo-capture>div{min-width:0;padding:1px 3px;border-right:1px solid #62708038}
-.holo-capture>div:last-child{border-right:0}
+.holo-capture>div:not([hidden]):not(:has(~div:not([hidden]))){border-right:0}
+.holo-capture[hidden],.holo-capture>div[hidden]{display:none!important}
 .holo-capture dt{font-size:10px;font-weight:500;line-height:1.2;color:#4b5562;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .holo-capture dd{margin:2px 0 0;font-size:clamp(12px,3.25vw,16px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#holoCard.holo-compact .holo-capture{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:5px}
-#holoCard.holo-compact .holo-capture>div:nth-child(2){border-right:0}
-#holoCard.holo-compact .holo-capture>div:nth-child(n+3){border-top:1px solid #62708038;padding-top:4px}
+#holoCard.holo-compact .holo-capture{grid-template-columns:repeat(var(--capture-compact-columns,2),minmax(0,1fr));row-gap:5px}
+#holoCard.holo-compact .holo-capture>div:nth-child(2 of :not([hidden])){border-right:0}
+#holoCard.holo-compact .holo-capture>div:nth-child(n+3 of :not([hidden])){border-top:1px solid #62708038;padding-top:4px}
 #holoCard.holo-compact .holo-moment{font-size:15px}
 .holo-stars{position:relative;display:flex;justify-content:center;gap:6px;align-items:center;height:33px;color:#3b424d;text-shadow:0 1px 0 #fff;font-size:19px;letter-spacing:1px}
 @media (max-height:480px){.holo-head,.holo-foot{padding-block:5px}.holo-foot{gap:4px;flex-direction:row;flex-wrap:wrap}.holo-foot p{font-size:11px}.holo-stars{height:25px}#holoCard{padding:12px 12px 5px}.holo-head h2{font-size:14px}.holo-moment{font-size:15px;padding-bottom:5px}.holo-capture{padding:3px 1px}.holo-capture dt{font-size:9px}.holo-capture dd{font-size:12px}}
@@ -66,9 +65,10 @@
 .shared-ambilight{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;overflow:hidden;z-index:0;opacity:.8;mask-image:linear-gradient(to bottom,transparent,#000 88px,#000 calc(100% - 88px),transparent);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 88px,#000 calc(100% - 88px),transparent)}
 .shared-ambilight img{display:block;width:100%;height:100%;object-fit:cover;filter:blur(30px) brightness(var(--ambient-brightness,.65)) saturate(var(--ambient-saturation,1.48));transform:scale(1.14)}
 .shared-ambilight::after{content:'';position:absolute;inset:0;background:linear-gradient(to right,#000,transparent 78px,transparent calc(100% - 78px),#000)}
-#holoStage{background:#08090c}
-.holo-ambient{width:100%;height:100%;max-width:1000px;opacity:.74}
-.holo-ambient img{filter:blur(64px) brightness(var(--ambient-brightness,.585)) saturate(var(--ambient-saturation,1.432))}
-.ambient-glow.shared-ambilight{top:calc(50% + var(--holo-top-inset,0px)/2)}
+#holoStage{background:radial-gradient(ellipse at center,#565962 0%,#41444b 55%,#303239 100%)}
+.holo-ambient{width:100%;height:100%;max-width:none;opacity:.92;mask-image:radial-gradient(ellipse at center,#000 20%,#000d 52%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse at center,#000 20%,#000d 52%,transparent 100%)}
+.holo-ambient::after{display:none}
+.holo-ambient img{filter:blur(72px) brightness(.86) saturate(1.4)}
+
 .holo-meta{position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;color:#26303b;margin-top:6px;padding:2px 2px 1px;text-shadow:0 1px 0 #ffffff9e;font-size:10px;font-weight:600;line-height:1.28}
 .holo-equipment{min-width:0;display:grid;gap:2px}.holo-equipment span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.holo-number{flex:none;font-variant-numeric:tabular-nums;letter-spacing:.04em}

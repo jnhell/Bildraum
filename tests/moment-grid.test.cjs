@@ -31,3 +31,18 @@ test('Holo moment title respects actual timeline membership, named notes, delete
  settings.deletedTimeEvents=[{id:'one',start:p.takenAt,end:p.takenAt,hidePhotos:true,noteIds:[]},{id:'two',start:p.takenAt,end:p.takenAt,hidePhotos:true,noteIds:['n']}];
  assert.equal(api.photoMomentTitle(p),'');assert.equal(api.photoMomentTitle(q),'Am Abend');
 });
+
+test('landing moment teaser opens a filtered photo grid directly with a single history entry',()=>{
+ const s=fs.readFileSync('album-timeline.js','utf8'),events=[],range={id:'morning',title:'Vormittag'};
+ const ctx=vm.createContext({albumLanding:true,atHome:false,active:false,loading:false,isOpen:()=>false,gridMomentRange:e=>e,
+  BildraumHistory:{enter:(...args)=>events.push(['history',...args])},
+  openAlbumOverview(){},openAlbumGrid:(...args)=>events.push(['grid',...args]),applyFilter:reset=>events.push(['filter',reset]),
+  $:()=>({focus:()=>events.push(['focus'])}),gridTimeRange:null,gridTimeSort:false,gridFilterPanel:null});
+ vm.runInContext(s.slice(s.indexOf('function openLandingMoment('),s.indexOf('function gridMomentRange(')),ctx);
+ ctx.openLandingMoment(range);
+ assert.equal(events[0][1],'album-grid');
+ assert.deepEqual(events[1],['grid',null,'morning',false,false,false]);
+ assert.equal(ctx.gridTimeRange,range);assert.equal(ctx.gridTimeSort,true);assert.equal(ctx.gridFilterPanel,'time');
+ assert.match(s,/teaserCard\(item,\(\)=>openLandingMoment\(item.event\)/);
+ assert.match(s,/more=button\('','timeline-teaser timeline-teaser-more',\(\)=>open\(/);
+});
