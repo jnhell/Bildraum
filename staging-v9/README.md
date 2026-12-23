@@ -89,3 +89,20 @@ uploaded. Production files, OAuth grants and storage namespaces remain
 unchanged. This does not guarantee that Google provides CORS-readable
 thumbnails: new albums may still require original downloads. Test the
 actual account and inspect the report before considering live promotion.
+
+## 9.0 RC3 — HEIC/HEIF display
+The RC2 report showed successful original transfers followed by repeated
+image decode failures in a mixed JPEG/HEIC album. RC3 lazily decodes HEIC
+on-device in a single bounded worker using native decoding where possible
+or the pinned, unmodified `libheif-js` WASM library. The result is a JPEG
+for thumbnail/screen rendering; original Drive files are never modified.
+The screen cache stores the converted JPEG. Full-detail HEIC rendering is
+bounded to 4096px and the worker rejects inputs over 48 MiB or 50 megapixels
+rather than risking runaway memory use. Deterministic decode errors do not
+trigger repeated original downloads; refresh can retry. HEIC file actions
+retrieve original bytes when available and label a converted copy as a
+JPEG preview otherwise. License and build/source references are under
+`vendor/libheif/`. The synthetic fixture in `tests/fixtures/` is generated
+from two solid colors; the browser smoke page is `staging-v9-heic-check.html`.
+No external image converter, no change to Google permissions, and no live
+promotion. Other unsupported HEIF sequence variants may still fail.

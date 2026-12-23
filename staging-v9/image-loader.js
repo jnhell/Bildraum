@@ -9,12 +9,12 @@ function nextPreview(queue){
  }
  return first;
 }
-function fullURL(p){if(!p)return '';if(!p.fullUrl&&p.file instanceof Blob&&!window.BildraumRaw?.isRaw(p.name)){p.fullUrl=URL.createObjectURL(p.file);fullURLPhotos.add(p);}return p.fullUrl||'';}
+function fullURL(p){if(!p)return '';if(!p.fullUrl&&p.file instanceof Blob&&!window.BildraumRaw?.isRaw(p.name)&&!window.BildraumHeic?.isHeic(p.name,p.file)){p.fullUrl=URL.createObjectURL(p.file);fullURLPhotos.add(p);}return p.fullUrl||'';}
 async function displayURL(p){
  const known=fullURL(p);if(known)return known;
- if(!p||!BildraumRaw.isRaw(p.name)||!(p.file instanceof Blob))return '';
+ if(!p||!p.file||!(p.file instanceof Blob)||!BildraumRaw.isRaw(p.name)&&!window.BildraumHeic?.isHeic(p.name,p.file))return '';
  const file=p.file,epoch=selectionEpoch;
- const jpeg=await BildraumRaw.preview(file);
+ const jpeg=BildraumRaw.isRaw(p.name)?await BildraumRaw.preview(file):await window.BildraumHeic.display(file,p.name,4096).catch(()=>null);
  if(!jpeg||epoch!==selectionEpoch||p.file!==file||!allPhotos.includes(p))return '';
  if(!p.fullUrl){p.fullUrl=URL.createObjectURL(jpeg);fullURLPhotos.add(p);}return p.fullUrl;
 }
@@ -108,7 +108,7 @@ async function loadGridOriginalNow(tile,e){
   else {
    if(!(e.p.file instanceof Blob))await resolveOriginal(e.p);
    if(!current())return;
-   const medium=await window.BildraumMedia?.resize(await BildraumRaw.display(e.p.file,e.p.name),edge);
+   const medium=window.BildraumHeic?.isHeic(e.p.name,e.p.file)?await window.BildraumHeic.display(e.p.file,e.p.name,edge):await window.BildraumMedia?.resize(await BildraumRaw.display(e.p.file,e.p.name),edge);
    if(current()&&medium instanceof Blob)src=e.localPreview=URL.createObjectURL(medium);
   }
   if(!src||!current())return;
@@ -194,7 +194,7 @@ function displayPhoto(img,p,initial=false,carriedGlow=''){
  if(initial){clearTimeout(preloadTimer);detailPriorityUntil=performance.now()+1800;}
  const ready=async()=>{if(displayJobs.get(img)!==token||!active)return;img.classList.add('is-sharp');if(img===large&&zoom>1.5)upgradeZoom();preview.hidden=true;preview.removeAttribute('src');if(img===large){detailPriorityUntil=0;forgetDecoded(p);preload();window.BildraumPro?.imageReady(p,img);window.BildraumHolo?.updateSource();}if(!carriedGlow){const src=smallGlow(p,img);if(initial){requestAnimationFrame(()=>requestAnimationFrame(()=>{if(displayJobs.get(img)===token&&active)setGlowSource(img,src,true);}));}else setGlowSource(img,src,false);}pruneFull();};
  const fail=()=>{if(displayJobs.get(img)!==token)return;if(img===large)detailPriorityUntil=0;if(!preview.hidden&&(p.thumb||p.proxyThumb))setGlowSource(img,p.url,initial);};
- const startOriginal=src=>{if(displayJobs.get(img)!==token||!active){pruneFull();return;}if(!src){fail();return;}img.src=src;if(img.decode)img.decode().then(ready,fail);else if(img.complete&&img.naturalWidth)ready();else{img.onload=ready;img.onerror=fail;}};const src=p.driveId?p.screenUrl||p.fullUrl:fullURL(p);if(src)startOriginal(src);else if(sourceMode==='live'||sourceMode==='drive'||BildraumRaw.isRaw(p.name)&&p.file instanceof Blob)void resolveScreen(p).then(startOriginal,fail);else fail();
+ const startOriginal=src=>{if(displayJobs.get(img)!==token||!active){pruneFull();return;}if(!src){fail();return;}img.src=src;if(img.decode)img.decode().then(ready,fail);else if(img.complete&&img.naturalWidth)ready();else{img.onload=ready;img.onerror=fail;}};const src=p.driveId?p.screenUrl||p.fullUrl:fullURL(p);if(src)startOriginal(src);else if(sourceMode==='live'||sourceMode==='drive'||(BildraumRaw.isRaw(p.name)||window.BildraumHeic?.isHeic(p.name,p.file))&&p.file instanceof Blob)void resolveScreen(p).then(startOriginal,fail);else fail();
 }
 function show(i){if(i<0||i>=photos.length)return;const carried=target===i?glowFor(nextImage).firstElementChild.getAttribute('src')||'':'';if(i!==index)restoreGridStackCover();index=i;renderCount();resetZoom();displayPhoto(large,photos[i],!carried,carried);large.alt=`Bild ${i+1} von ${photos.length}`;applyZoom();if(tagMode||!ratingPanel.hidden)updateRatingPanel();window.BildraumPro?.update();window.BildraumHolo?.photoShown(photos[i]);schedulePrefs();}
 function resetFade(){++fadeToken;settling=false;target=-1;progress=0;overlay.style.transition='none';overlay.style.opacity='0';clearDisplay(nextImage);window.BildraumPro?.position();window.BildraumHolo?.sync();}
