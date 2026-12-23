@@ -133,3 +133,12 @@ test('Film landing page uses photo piles, not envelopes, and overview has a CTA 
  assert.match(order,/card.animate/);
  assert.match(order,/grid.setPointerCapture/);
 });
+
+test('all Fotolabor groups reuse the same pile component as landing and film overview',()=>{
+ const lab=read(sender,' function renderLab(){',' function hideLab(');
+ assert.match(lab,/photoPile\(main,item\)/);
+ assert.doesNotMatch(lab,/envelope\(/);
+ assert.match(lab,/group\('In Arbeit',drafts\);group\('Freigegebene Filme',shared\);group\('Archiv',archive\)/);
+ assert.match(sender,/photoPile\(hero,item\)/);
+ assert.doesNotMatch(sender,/function envelope\(/);
+});
