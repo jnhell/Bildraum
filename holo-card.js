@@ -103,7 +103,7 @@
  let current=null,currentAlbum=null,src='',opened=false,baseline=null,frame=0,tiltTarget={x:0,y:0},pos={x:0,y:0},pointer=null,swipeStart=null,leaving=false,cardMotion=null,manualUntil=0,permissionGranted=false,sensorSeen=false,travel=null,peaks=[],motion=0,highlightJob=0,rimWidth=0;
  const activePhoto=()=>host?host.photo():photos[index],activeAlbum=()=>host?host.album():currentFolderId,rate=p=>host?host.rating(p):ratingOf(p);
  const Design=window.BildraumCardDesign,cardHeading=$('holoCardHeading'),emblem=$('holoEmblem'),editDialog=$('holoEditDialog'),editForm=$('holoEditForm');
- const canEdit=!host&&!!Design&&!!editDialog&&!!editForm;let draft=null,editAlbum=null,editKey=null,saving=false,colorChoices=[];
+ const canEdit=!host&&!!Design&&!!editDialog&&!!editForm;let draft=null,editAlbum=null,editKey=null,saving=false,colorChoices=[],editorLayoutWidth=0,cropCenter={x:0,y:0};
  function savedDesign(){return Design.clean(library.albums[currentAlbum]?.cardDesigns?.[current?.key])}
  function paintDesign(value){
   if(!canEdit||!current)return;
@@ -119,7 +119,7 @@
   try{
    const scale=Math.min(1,64/Math.max(image.naturalWidth,image.naturalHeight)),c=document.createElement('canvas');
    c.width=Math.max(1,Math.round(image.naturalWidth*scale));c.height=Math.max(1,Math.round(image.naturalHeight*scale));
-   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,c.width,c.height);return Design.palette(ctx.getImageData(0,0,c.width,c.height).data);
+   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,c.width,c.height);return Design.palette(ctx.getImageData(0,0,c.width,c.height).data,8);
   }catch{return []}
  }
  function markColors(){for(const b of $('holoColors').children)b.setAttribute('aria-pressed',String(b.dataset.color===draft.color))}
@@ -144,7 +144,7 @@
  }
  function openEditor(){
   if(!canEdit||!opened||!current||editDialog.open)return;
-  draft=savedDesign();editAlbum=currentAlbum;editKey=current.key;colorChoices=pictureColors();
+  editorLayoutWidth=Math.max(320,card.offsetWidth);draft=savedDesign();editAlbum=currentAlbum;editKey=current.key;colorChoices=pictureColors();
   $('holoEditName').value=draft.title;$('holoEditName').placeholder=Design.title({},current,BildraumTimeline.photoMomentTitle(current));
   $('holoEditEmoji').value=draft.emoji;$('holoEditPattern').value=draft.pattern;$('holoEditStatus').textContent='';
   colorButtons();editDialog.showModal();fitEditPreview();recenter();$('holoEditClose').focus({preventScroll:true});
@@ -159,7 +159,7 @@
   $('holoEditName').oninput=previewEdit;$('holoEditEmoji').oninput=previewEdit;$('holoEditPattern').onchange=previewEdit;
   editDialog.addEventListener('cancel',e=>{if(saving)e.preventDefault()});
   editDialog.addEventListener('close',()=>{
-   draft=null;editAlbum=null;editKey=null;dialog.classList.remove('holo-editing');dialog.style.removeProperty('--holo-edit-height');
+   draft=null;editAlbum=null;editKey=null;editorLayoutWidth=0;dialog.classList.remove('holo-editing');dialog.style.removeProperty('--holo-edit-height');
    if(opened&&current){paintDesign(savedDesign());size();$('holoEdit').focus({preventScroll:true})}
   });
   if(typeof ResizeObserver==='function')new ResizeObserver(fitEditPreview).observe(editDialog);
@@ -230,7 +230,8 @@
  function positionCrop(){
   if(!travel)return;
   const {image:offset,shadow:rim}=recessOffsets(travel,rimWidth,pos.x,pos.y);
-  plane.style.transform='translate3d(calc(-50% + '+offset.x.toFixed(2)+'px),calc(-50% + '+offset.y.toFixed(2)+'px),0)';
+  const x=clamp(offset.x+cropCenter.x,-travel.x,travel.x),y=clamp(offset.y+cropCenter.y,-travel.y,travel.y);
+  plane.style.transform='translate3d(calc(-50% + '+x.toFixed(2)+'px),calc(-50% + '+y.toFixed(2)+'px),0)';
   photoWindow.style.setProperty('--rim-shadow-x',rim.x.toFixed(2)+'px');
   photoWindow.style.setProperty('--rim-shadow-y',rim.y.toFixed(2)+'px');
  }
@@ -405,23 +406,45 @@
  }
  function size(){
   if(!opened)return;
-  const ratio=image.complete&&image.naturalWidth&&image.naturalHeight?image.naturalWidth/image.naturalHeight:Number(current?.ratio)||1;
-  const style=getComputedStyle(card);
-  const horizontal=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+2;
+  const sourceRatio=image.complete&&image.naturalWidth&&image.naturalHeight?image.naturalWidth/image.naturalHeight:Number(current?.ratio)||1;
+  const ratio=canEdit?Design.cardRatio(sourceRatio):sourceRatio;
+  const style=getComputedStyle(card),horizontal=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+2;
   const paddingVertical=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+2;
-  let width=Math.max(1,Math.min(stage.clientWidth-48,720));
-  // Re-measure wrapped titles and compact two-column specs after narrowing the card.
-  for(let pass=0;pass<4;pass++){
-   card.style.width=width+'px';card.classList.toggle('holo-compact',width-horizontal<248);
-   const chrome=paddingVertical+(cardHeading||momentHeading).offsetHeight+card.querySelector('.holo-stars').offsetHeight+capturePanel.offsetHeight+$('holoMeta').offsetHeight;
-   const next=Math.max(1,Math.min(width,Math.max(1,stage.clientHeight-chrome-36)*ratio+horizontal));
-   if(width-next<.5||pass===3)break;
-   width=next;
+  const editing=canEdit&&editDialog.open,entrance=card.parentElement;
+  const availableWidth=Math.max(1,stage.clientWidth-(editing?24:48)),availableHeight=Math.max(1,stage.clientHeight-(editing?20:36));
+  let width=Math.max(canEdit?320:1,Math.min(availableWidth,720));
+  if(editing)width=editorLayoutWidth||width;
+  else{
+   // Normal view may use the available width; never squeeze the text into a narrow strip.
+   for(let pass=0;pass<4;pass++){
+    card.style.width=width+'px';card.classList.toggle('holo-compact',width-horizontal<248);
+    const chrome=paddingVertical+(cardHeading||momentHeading).offsetHeight+card.querySelector('.holo-stars').offsetHeight+capturePanel.offsetHeight+$('holoMeta').offsetHeight;
+    const next=Math.max(canEdit?320:1,Math.min(width,Math.max(1,stage.clientHeight-chrome-36)*ratio+horizontal));
+    if(width-next<.5||pass===3)break;
+    width=next;
+   }
   }
+  card.style.width=width+'px';card.classList.toggle('holo-compact',width-horizontal<248);
   photoWindow.style.aspectRatio=String(ratio);
+  if(canEdit){
+   // The laid-out card (including title, stars, metadata and frame) remains unchanged.
+   // The outer box tracks the scaled dimensions, so it is centered without overflow.
+   const fit=Design.previewScale(card.offsetWidth,card.offsetHeight,availableWidth,availableHeight);
+   entrance.classList.add('holo-fit');
+   entrance.style.width=fit.width+'px';entrance.style.height=fit.height+'px';
+   entrance.style.setProperty('--holo-scale',String(fit.scale));
+  }
   rimWidth=photoWindow.clientWidth;
-  const fit=crop(rimWidth,photoWindow.clientHeight,image.naturalWidth||ratio,image.naturalHeight||1,1,1);
-  if(fit){travel=fit;plane.style.width=fit.width+'px';plane.style.height=fit.height+'px';}
+  const fit=crop(rimWidth,photoWindow.clientHeight,image.naturalWidth||sourceRatio,image.naturalHeight||1,1,1);
+  if(fit){
+   travel=fit;plane.style.width=fit.width+'px';plane.style.height=fit.height+'px';
+   cropCenter={x:0,y:0};
+   // If an extreme aspect ratio must be cropped, keep the manually marked subject centered.
+   if(canEdit&&Math.abs(ratio-sourceRatio)>.001){
+    const point=window.BildraumFocus?.pointFor(current,currentAlbum);
+    if(point&&Number.isFinite(point.x)&&Number.isFinite(point.y))cropCenter={x:clamp((.5-point.x)*fit.width,-fit.x,fit.x),y:clamp((.5-point.y)*fit.height,-fit.y,fit.y)};
+   }
+  }
   positionCrop();
  }
  function adjacent(delta){return host?host.adjacent(delta):photos[index+delta];}
@@ -474,7 +497,7 @@
  function resize(){size();recenter();}
  function hide(){
   if(!opened)return;
-  opened=false;if(editDialog?.open)editDialog.close();dialog.classList.remove('holo-editing');dialog.style.removeProperty('--holo-edit-height');captureRequest?.abort();captureRequest=null;window.removeEventListener('deviceorientation',orient);window.removeEventListener('resize',resize);screen.orientation?.removeEventListener?.('change',recenter);
+  opened=false;editorLayoutWidth=0;if(editDialog?.open)editDialog.close();dialog.classList.remove('holo-editing');dialog.style.removeProperty('--holo-edit-height');captureRequest?.abort();captureRequest=null;window.removeEventListener('deviceorientation',orient);window.removeEventListener('resize',resize);screen.orientation?.removeEventListener?.('change',recenter);
   cancelAnimationFrame(frame);frame=0;cardMotion?.cancel();cardMotion=null;pointer=null;swipeStart=null;leaving=false;baseline=null;current=null;currentAlbum=null;src='';
   dialog.close();++highlightJob;image.removeAttribute('src');$('holoAmbientImage').removeAttribute('src');glints.replaceChildren();peaks=[];travel=null;motion=0;
   if(!trigger.hidden)trigger.focus({preventScroll:true});

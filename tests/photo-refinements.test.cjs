@@ -49,3 +49,51 @@ test('album uses a transparent action menu and all breadcrumb entries are clicka
  assert.match(html,/id="albumActionsDialog"/);assert.match(html,/id="albumPathDialog"/);assert.match(html,/b.onclick=openAlbumPathMenu/);
  assert.match(js,/albumNavPath=albumPathState\?\.path\|\|fallback/);assert.match(js,/path:albumNavPath.slice\(0,index\+1\)/);
 });
+test('card preview scales the complete layout proportionally on small portrait and landscape screens',()=>{
+ const width=340,height=610;
+ for(const [w,h] of [[320,200],[360,280],[720,190],[1024,740],[240,120]]){
+  const fit=Design.previewScale(width,height,w,h);
+  assert.ok(fit.scale>0&&fit.scale<=1);
+  assert.ok(fit.width<=w+.00001&&fit.height<=h+.00001);
+  assert.ok(Math.abs(fit.width/fit.height-width/height)<1e-8);
+  assert.equal(fit.width,width*fit.scale);
+ }
+ assert.equal(Design.cardRatio(.01),.62);
+ assert.equal(Design.cardRatio(.75),.75);
+ assert.equal(Design.cardRatio(1.5),1.5);
+ assert.equal(Design.cardRatio(8),2.2);
+ const js=read('holo-card.js'),css=read('holo-card.css');
+ assert.match(js,/if\(editing\)width=editorLayoutWidth\|\|width/);
+ assert.match(js,/Design\.previewScale\(card\.offsetWidth,card\.offsetHeight,availableWidth,availableHeight\)/);
+ assert.match(css,/\.holo-entrance\.holo-fit #holoCard\{[^}]*scale:var\(--holo-scale,1\)/);
+ assert.match(css,/#holoEditDialog\{max-height:54dvh/);
+});
+test('all eleven selectable foil patterns have real CSS and survive normalization',()=>{
+ const html=read('index.html'),css=read('holo-card.css');
+ assert.equal(Design.patterns.length,11);
+ assert.equal(new Set(Design.patterns).size,11);
+ for(const p of Design.patterns){
+  assert.equal(Design.clean({pattern:p}).pattern,p);
+  assert.ok(html.includes('value="'+p+'"'),p);
+  if(p!=='lines')assert.ok(css.includes('data-foil="'+p+'"'),p);
+ }
+});
+test('palette retains common tones while offering vivid accents from a mostly muted scene',()=>{
+ const pixels=new Uint8ClampedArray([...Array(700).fill([156,153,151,255]).flat(),...Array(300).fill([115,112,107,255]).flat(),...Array(30).fill([124,104,75,255]).flat(),...Array(25).fill([82,127,99,255]).flat(),...Array(16).fill([65,98,148,255]).flat()]);
+ const colors=Design.palette(pixels);
+ assert.deepEqual(colors.slice(0,2),['#9c9997','#73706b']);
+ const accents=colors.slice(2).map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))).filter(rgb=>Math.max(...rgb)>=200&&Math.max(...rgb)-Math.min(...rgb)>=120);
+ assert.ok(accents.some(([r,g,b])=>r>g&&r>b),'orange accent');
+ assert.ok(accents.some(([r,g,b])=>g>r&&g>b),'green accent');
+ assert.ok(accents.some(([r,g,b])=>b>r&&b>g),'blue accent');
+ assert.ok(colors.length<=8);
+ const mono=new Uint8ClampedArray([...Array(50).fill([120,120,120,255]).flat()]);
+ assert.deepEqual(Design.palette(mono),['#787878']);
+});
+test('landingpage action menu is vertical and path close matches the home overlay',()=>{
+ const html=read('index.html'),css=read('explorer.css');
+ assert.match(html,/id="albumActionsMenu"[^>]*><svg[^>]*><circle cx="12" cy="5"[^>]*\/><circle cx="12" cy="12"[^>]*\/><circle cx="12" cy="19"/);
+ assert.match(html,/id="albumPathClose"[^>]*><svg[^>]*><path d="m6 6 12 12M18 6 6 18"/);
+ assert.match(css,/#albumPathClose,#albumActionsClose,#albumRenameClose\{[^}]*width:44px/);
+ assert.match(css,/#albumPathClose svg,#albumActionsClose svg,#albumRenameClose svg\{width:20px;height:20px/);
+});

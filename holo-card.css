@@ -108,3 +108,49 @@
  #holoDialog.holo-editing #holoStage{margin-bottom:0;margin-right:min(360px,45vw)}
  #holoDialog.holo-editing .holo-head{margin-right:min(360px,45vw)}
 }
+/* Hand-etched prismatic foil facets, each distinct under the existing moving light. */
+#holoCard[data-foil="facets"]::before{
+ background:conic-gradient(from 30deg at 50% 50%,#fff9 0deg 60deg,#95d5ff43 60deg 120deg,#17263b66 120deg 180deg,#fff3 180deg 240deg,#fff9 240deg 300deg,#41296066 300deg 360deg);
+ background-size:34px 29.45px
+}
+#holoCard[data-foil="shards"]::before{
+ background:conic-gradient(from 20deg at 28% 65%,#fff9 0 42deg,#173e6877 42deg 105deg,#fbd7ff66 105deg 151deg,transparent 151deg 205deg,#fff9 205deg 249deg,#3b326966 249deg 300deg,transparent 300deg 360deg),
+ conic-gradient(from 165deg at 70% 24%,#fff8 0 64deg,transparent 64deg 112deg,#9adbf877 112deg 180deg,#38324899 180deg 250deg,transparent 250deg 360deg);
+ background-size:46px 39px,61px 51px;background-position:0 0,15px 11px
+}
+#holoCard[data-foil="kaleido"]::before{
+ background:repeating-conic-gradient(from 15deg at 50% 50%,#fff9 0deg 15deg,#484c7788 15deg 30deg,#d9f6ff77 30deg 45deg,transparent 45deg 60deg);
+ background-size:48px 48px
+}
+#holoCard[data-foil="aurora"]::before{
+ background:repeating-linear-gradient(128deg,transparent 0px,#fff8 6px,#a0f4e366 9px,#6943bd77 12px,transparent 17px 26px),repeating-linear-gradient(52deg,#b3e8ff66 0px,transparent 5px 16px,#fff7 21px,transparent 26px 37px)
+}
+#holoCard[data-foil="mosaic"]::before{
+ background:conic-gradient(from 90deg at 50% 50%,#fff8 0deg 90deg,#2c4c6a88 90deg 180deg,#d1f6ff80 180deg 270deg,#fff1 270deg 360deg),
+ repeating-linear-gradient(45deg,transparent 0px 9px,#fff8 10px,transparent 11px 20px);
+ background-size:21px 21px,42px 42px
+}
+#holoCard[data-foil="starburst"]::before{
+ background:repeating-conic-gradient(from -8deg at 50% 50%,#fff8 0deg 7.5deg,transparent 7.5deg 15deg,#28416266 15deg 22.5deg,#c8f2ff66 22.5deg 30deg),
+ radial-gradient(circle,#fff8 0 3%,transparent 40%);
+ background-size:58px 58px
+}
+#holoCard[data-tone="color"]{
+ background:radial-gradient(ellipse at var(--shine-x) var(--shine-y),#fff 0%,#fff5 16%,transparent 50%),
+ linear-gradient(var(--foil-angle),color-mix(in srgb,var(--holo-tint) 78%,#121212),color-mix(in srgb,var(--holo-tint) 52%,#fff) 13%,var(--holo-tint) 29%,color-mix(in srgb,var(--holo-tint) 30%,#fff) 43%,color-mix(in srgb,var(--holo-tint) 88%,#272337) 60%,color-mix(in srgb,var(--holo-tint) 40%,#fff) 73%,var(--holo-tint) 86%,color-mix(in srgb,var(--holo-tint) 35%,#fff))
+}
+/* Fit the whole positioned card, not its individual components. The central
+   transform origin preserves the existing 3D tilt and parent swipe animation. */
+.holo-entrance.holo-fit{position:relative;min-width:0;min-height:0;flex:none}
+.holo-entrance.holo-fit #holoCard{position:absolute;left:50%;top:50%;translate:-50% -50%;scale:var(--holo-scale,1);transform-origin:center}
+#holoEditClose svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#holoEditDialog #holoEditClose{display:grid;place-items:center;min-width:44px;width:44px;height:44px;min-height:44px;padding:0}
+#holoColors button{flex:0 0 auto}
+@media(max-width:767px),(max-height:499px){
+ #holoEditDialog{max-height:54dvh;padding-top:10px}
+ #holoDialog.holo-editing .holo-head{display:none}
+ #holoEditDialog .library-dialog-head{margin-bottom:6px}
+ #holoEditForm{gap:9px}
+ #holoColors{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;padding:1px 1px 5px;scrollbar-width:thin}
+ #holoColors button{min-width:44px;min-height:44px}
+}

@@ -350,3 +350,7 @@ body.home header#navigation{background:#16171b;backdrop-filter:none;-webkit-back
 #albumPathList button span{min-width:0;flex:1}
 #albumPathHint{margin:8px 0;color:#aaa;font-size:13px}
 #albumPathHint[hidden]{display:none}
+/* Identical close target and icon geometry to the home add-album overlay. */
+#albumPathDialog .library-dialog-head,#albumActionsDialog .library-dialog-head,#albumRenameDialog .library-dialog-head{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center}
+#albumPathClose,#albumActionsClose,#albumRenameClose{display:grid;place-items:center;box-sizing:border-box;width:44px;min-width:44px;max-width:44px;height:44px;min-height:44px;padding:0;margin:0;color:#ddd;background:transparent;border:0;border-radius:var(--radius-button,12px);box-shadow:none}
+#albumPathClose svg,#albumActionsClose svg,#albumRenameClose svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
