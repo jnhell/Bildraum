@@ -660,6 +660,34 @@ const catalogFields='id,name,mimeType,size,sha256Checksum,version,modifiedTime,t
 const explorerCore=window.BildraumExplorerCore;
 const explorerHidden=(owner,id)=>albumHidden(explorerCore.folderKey(owner,id));
 const catalogRoots=new Map();
+const catalogPathMemo=new Map();
+async function resolveCatalogPath(record,signal){
+ if(!record?.driveId||!validId(record.driveId)||!connected()||record.driveAccount!==account||!navigator.onLine)return null;
+ const owner=account,key=owner+':'+record.driveId,rootEntry={id:'root',name:'Meine Ablage'};
+ const active=()=>connected()&&account===owner&&!signal?.aborted;
+ const cached=catalogPathMemo.get(key);
+ if(cached&&Date.now()-cached.time<300000&&cached.path.every(f=>!explorerHidden(owner,f.id)))return cached.path;
+ const rootFolder=catalogRoots.get(owner)||await request('files/root',{fields:'id,name'},signal);
+ if(!active()||!validId(rootFolder?.id))return null;
+ explorerCore.remember(catalogRoots,owner,rootFolder,2);
+ const parents=[],seen=new Set();let id=record.driveId,shared=false;
+ for(let depth=0;depth<40;depth++){
+  if(!active()||!validId(id)||seen.has(id)||explorerHidden(owner,id))return null;
+  if(id===rootFolder.id||id==='root')break;
+  seen.add(id);
+  let folder;
+  try{folder=await request('files/'+id,{fields:'id,name,parents,trashed',supportsAllDrives:'true'},signal)}
+  catch(e){if(!active()||!parents.length||!(/HTTP 404/.test(e.message)||(/HTTP 403/.test(e.message)&&['insufficientFilePermissions','forbidden'].includes(e.driveReason))))return null;shared=true;break}
+  if(!active()||folder?.trashed||folder?.id!==id||typeof folder.name!=='string')return null;
+  parents.push({id,name:folder.name});
+  if(!folder.parents?.length){shared=true;break}
+  id=folder.parents[0];
+  if(depth===39&&id!==rootFolder.id)return null;
+ }
+ if(!active())return null;
+ const path=[rootEntry,...(shared?[{id:'shared-with-me',name:'Für mich freigegeben'}]:[]),...parents.reverse()];
+ explorerCore.remember(catalogPathMemo,key,{time:Date.now(),path},24);return path;
+}
 const catalogFreshMs=45000,catalogStaleMs=10*60*1000;
 function memoCatalog(key,rows){
  explorerCore.remember(catalogMemo,key,{time:Date.now(),rows},24);
@@ -764,5 +792,5 @@ async function warmCatalog(rec,signal,budget=8*1024*1024){
  if(valid()){artworkSignature='';queueHomeArtwork()}
  return used;
 }
-window.BildraumDrive={heroScreen,hasPreview,previewSource,paintPreview,canUpgradeGrid,detailPreview,peekCatalog,explorerCanWarm:()=>navigator.onLine&&!slowConnection(),inspectCatalog,registerCatalog,openCatalog,connectExplorer,warmCatalog,explorerConnected:connected,explorerOwner:()=>connected()?account:null,xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
+window.BildraumDrive={heroScreen,hasPreview,previewSource,paintPreview,canUpgradeGrid,detailPreview,peekCatalog,resolveCatalogPath,explorerCanWarm:()=>navigator.onLine&&!slowConnection(),inspectCatalog,registerCatalog,openCatalog,connectExplorer,warmCatalog,explorerConnected:connected,explorerOwner:()=>connected()?account:null,xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
 })();

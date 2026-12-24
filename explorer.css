@@ -332,3 +332,21 @@ body.home header#navigation{background:#16171b;backdrop-filter:none;-webkit-back
  #empty #recentList .recent-name{font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){body.home #homeLower,body.home #empty.stage-drive-view #homeLower,#empty #homeSheetHandle span{transition:none}}
+
+/* A real photo viewport: the permanently covered half is not part of the crop. */
+@media(max-width:767px){body.home #homeArtwork{bottom:auto;height:50vh;height:50svh}body.home #homeHero{height:100%;object-position:center center}body.home #homeArtwork::before{display:none}}
+/* A quiet, flush menu at the lower end of the heading; the individual actions live in the menu. */
+#albumLanding .album-title-row{display:flex;align-items:flex-end;gap:6px}
+#albumLanding #albumFavoriteActions{flex:0 0 44px;align-items:flex-end;justify-content:flex-end}
+#albumLanding #albumFavoriteActions #albumActionsMenu{width:44px;min-width:44px;max-width:44px;height:44px;min-height:44px;aspect-ratio:1;border:0;border-radius:0;background:transparent;box-shadow:none;padding:0;display:grid;place-items:center;transform:none;color:white;align-self:flex-end}
+#albumLanding #albumActionsMenu svg{width:22px;height:22px;fill:currentColor;stroke:none;filter:drop-shadow(0 1px 3px #000b)}
+#albumLanding #albumBreadcrumbTrail button.album-crumb-ellipsis{display:grid;place-items:center;flex:0 0 40px;min-width:40px;width:40px;max-width:40px;font-size:19px;line-height:1;padding:0;color:#fff}
+#albumLanding #albumBreadcrumbTrail button:last-of-type{max-width:clamp(72px,31vw,220px)}
+#albumPathDialog,#albumActionsDialog{padding:18px;background:#202226;color:#f5f5f5}
+#albumPathList,#albumActionsList{display:grid;gap:4px}
+#albumPathList button,#albumActionsList button{width:100%;display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:0;border-radius:9px;background:#2c2e33;color:#eee;text-align:left;font:inherit;overflow-wrap:anywhere;box-shadow:none}
+#albumPathList button svg,#albumActionsList button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#albumActionsList .is-favorite{color:#e8c66f}
+#albumPathList button span{min-width:0;flex:1}
+#albumPathHint{margin:8px 0;color:#aaa;font-size:13px}
+#albumPathHint[hidden]{display:none}

@@ -70,3 +70,41 @@
 
 .holo-meta{position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;color:#26303b;margin-top:6px;padding:2px 2px 1px;text-shadow:0 1px 0 #ffffff9e;font-size:10px;font-weight:600;line-height:1.28}
 .holo-equipment{min-width:0;display:grid;gap:2px}.holo-equipment span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.holo-number{flex:none;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+/* Custom collectible design: a photo-derived foil and an optional personal emblem. */
+.holo-head-actions{display:flex;align-items:center;gap:4px}
+#holoEdit{width:44px;height:44px;min-height:44px;background:transparent;border:0;color:inherit}
+#holoCardHeading{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;gap:7px;min-width:0;padding:0 2px 7px}
+#holoCardHeading .holo-moment{flex:1;min-width:0;padding:0;margin:0}
+#holoEmblem{font-size:clamp(19px,5vw,25px);line-height:1;flex:none;min-width:0;text-shadow:0 1px 1px #fff}
+#holoEmblem[hidden],#holoCardHeading[hidden]{display:none!important}
+#holoCard[data-tone="gold"]{background:radial-gradient(ellipse at var(--shine-x) var(--shine-y),#fff8c9 0%,#fff5 18%,transparent 53%),linear-gradient(var(--foil-angle),#70521f,#fce59f 13%,#a87a31 25%,#f4db88 43%,#c3984b 59%,#fff3cb 72%,#92641f 86%,#edd087);box-shadow:0 0 0 1px #f6e8b3a0,inset 0 0 0 2px #fff5,inset 0 0 0 4px #5d451941,0 20px 58px #000a,0 0 50px #e9c9772b}
+#holoCard[data-tone="color"]{background:radial-gradient(ellipse at var(--shine-x) var(--shine-y),#fff 0%,#fff5 18%,transparent 53%),linear-gradient(var(--foil-angle),color-mix(in srgb,var(--holo-tint) 78%,#121212),color-mix(in srgb,var(--holo-tint) 22%,#fff) 13%,color-mix(in srgb,var(--holo-tint) 58%,#fff) 27%,#f2effa 43%,var(--holo-tint) 58%,color-mix(in srgb,var(--holo-tint) 27%,#fff) 72%,color-mix(in srgb,var(--holo-tint) 54%,#fff) 86%,#eee)}
+#holoCard[data-tone="gold"] .holo-capture{background:linear-gradient(180deg,#fff5d6e8,#e6cc80df)}
+#holoCard[data-tone="color"] .holo-capture{background:linear-gradient(180deg,#fffdfbee,color-mix(in srgb,var(--holo-tint) 20%,#fff))}
+#holoCard[data-tone="gold"] .holo-moment,#holoCard[data-tone="color"] .holo-moment{color:#1f242a;text-shadow:0 1px 2px #fffd,0 0 4px #fff8}
+#holoEditDialog{position:fixed;inset:auto 0 0;width:min(100%,520px);max-width:100%;max-height:min(65dvh,610px);box-sizing:border-box;margin:0 auto;padding:18px max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));overflow:auto;border:1px solid #ffffff22;border-radius:20px 20px 0 0;background:#222429;color:#f4f4f5;box-shadow:0 -16px 70px #0008}
+#holoEditDialog::backdrop{background:#0003}
+#holoEditForm{display:grid;gap:12px}
+#holoEditForm label,#holoEditForm .holo-edit-label{font-size:13px;font-weight:500;color:#d9d9dd}
+#holoEditForm input,#holoEditForm select{width:100%;min-height:44px;background:#16171b;border:1px solid #ffffff27;border-radius:9px;color:#fff;font:inherit;padding:9px 11px;box-sizing:border-box;font-size:16px}
+#holoEditForm .holo-edit-row{display:grid;grid-template-columns:1fr 85px;gap:10px}
+#holoEditForm .holo-edit-row>div{display:grid;gap:5px;min-width:0}
+#holoColors{display:flex;flex-wrap:wrap;gap:7px}
+#holoColors button{min-width:44px;min-height:44px;padding:6px;background:#303238;border:1px solid transparent;color:#eee;border-radius:10px;display:grid;place-items:center;gap:3px;font-size:11px}
+#holoColors button[aria-pressed="true"]{border-color:#f6f6f7;background:#454850}
+#holoColors .holo-color-swatch{display:block;width:27px;height:27px;border-radius:50%;background:var(--swatch);border:1px solid #ffffff60}
+#holoEditForm .holo-save{background:#eee;color:#161719;min-height:46px;border:0;border-radius:10px;font:inherit;font-weight:600}
+#holoEditStatus{color:#ffb9b9;font-size:13px;margin:0}
+#holoEditStatus:empty{display:none}
+/* Fit the real card in the space remaining above the editor instead of hiding it. */
+#holoDialog.holo-editing #holoStage{margin-bottom:var(--holo-edit-height,0px)}
+#holoDialog.holo-editing .holo-foot{display:none}
+#holoDialog.holo-editing .holo-head{padding-bottom:0;padding-top:max(3px,env(safe-area-inset-top))}
+#holoEditDialog .library-dialog-head{margin-bottom:12px}
+#holoEditDialog .library-dialog-head button{background:transparent;color:inherit;border:0;width:44px;height:44px;font-size:26px}
+#holoEditDialog .holo-save:disabled{opacity:.55}
+@media(min-width:768px) and (min-height:500px){
+ #holoEditDialog{inset:0 0 0 auto;margin:0;height:100dvh;max-height:none;width:360px;max-width:45vw;border-radius:20px 0 0 20px;align-content:center}
+ #holoDialog.holo-editing #holoStage{margin-bottom:0;margin-right:min(360px,45vw)}
+ #holoDialog.holo-editing .holo-head{margin-right:min(360px,45vw)}
+}

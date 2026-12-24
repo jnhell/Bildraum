@@ -10,6 +10,7 @@
  const rootEntry={id:'root',name:'Meine Ablage'},favKey='bildraum.explorer.favorites.v1',wide=matchMedia('(min-width:768px)');
  let pins=null,tab='favorites',path=[rootEntry],current=null,controller=null,request=0,waiting=false,error='',failedTarget=null,ready=false;
  let warmTimer=0,warmAbort=null,warmed=new Set(),warmBudget=12*1024*1024,albumReturn=null,albumCrumbTarget=null,restoreFrame=0;
+ let albumPathState=null,albumPathController=null,albumNavPath=null;
  const scrolls=new Map(),routeParents=new Map();
  function button(cls,text,onClick,icon=''){
   const b=document.createElement('button');b.type='button';b.className=cls;
@@ -73,7 +74,7 @@
  function setStatus(s){status.textContent=s;status.hidden=!s}
  function abortWarm(){clearTimeout(warmTimer);warmAbort?.abort();warmAbort=null}
  function abortRequest(){++request;controller?.abort();controller=null;waiting=false;failedTarget=null}
- function disconnected(){abortRequest();abortWarm();current=null;error='';warmed.clear();render()}
+ function disconnected(){clearAlbumPath();abortRequest();abortWarm();current=null;error='';warmed.clear();render()}
  function connected(){if(!ready)return;error='';if(tab==='drive')void show(snapshot(),{fresh:true});else{render();queueWarm()}}
  function animate(direction){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -201,30 +202,44 @@
  }
  function resetRoot(){
   window.BildraumHomeSheet?.reset();
-  abortRequest();abortWarm();tab='favorites';path=[rootEntry];current=null;error='';albumReturn=null;albumCrumbTarget=null;
+  abortRequest();abortWarm();tab='favorites';path=[rootEntry];current=null;error='';albumReturn=null;albumCrumbTarget=null;clearAlbumPath();
   render();restoreScroll()
  }
  function beforeAlbum(){if(!albumReturn){saveScroll();albumReturn=snapshot()}abortWarm();abortRequest()}
- function albumCrumbs(){
-  const origin=albumReturn||snapshot();
-  if(origin.tab!=='drive')return [{label:'Favoriten',key:'favorites',index:-1}];
-  const crumbs=[{label:'Google Drive',key:'root',index:0},...origin.path.slice(1).map((f,i)=>({label:f.name,key:f.id,index:i+1}))];
-  // Long Drive paths leave room for the photo and shuffle control. Keep the root
-  // and immediate parent navigable, without inventing a hierarchy for Favorites.
-  return crumbs.length>3?[crumbs[0],{label:'…',key:'ellipsis',index:null},crumbs.at(-1)]:crumbs;
+ function clearAlbumPath(){albumPathController?.abort();albumPathController=null;albumPathState=null;albumNavPath=null}
+ function ensureAlbumPath(record){
+  if(albumPathState?.id===record.id)return;
+  clearAlbumPath();const state=albumPathState={id:record.id,path:null,pending:false};
+  if(!drive.explorerConnected()||drive.explorerOwner()!==record.driveAccount||!navigator.onLine)return;
+  const ctrl=albumPathController=new AbortController();state.pending=true;
+  void drive.resolveCatalogPath(record,ctrl.signal).then(result=>{
+   if(albumPathState===state&&!ctrl.signal.aborted)state.path=result;
+  }).catch(()=>{}).finally(()=>{
+   if(albumPathState!==state||ctrl.signal.aborted)return;
+   state.pending=false;if(!atHome&&currentFolderId===record.id)renderAlbumBreadcrumb();
+  });
  }
+ function albumCrumbs(record){
+  if(!record?.driveId||albumHidden(record.id)){albumNavPath=null;return [{label:'Favoriten',key:'favorites',index:-1}]}
+  ensureAlbumPath(record);
+  const origin=albumReturn||snapshot();
+  const fallback=origin.tab==='drive'&&origin.path.some(f=>f.id===record.driveId)?origin.path.slice(0,origin.path.findIndex(f=>f.id===record.driveId)+1):[rootEntry,{id:record.driveId,name:record.name}];
+  albumNavPath=albumPathState?.path||fallback;
+  return albumNavPath.map((f,i)=>({label:i===0?'Google Drive':f.name,key:f.id,index:i}));
+ }
+ function albumPathPending(){return !!albumPathState?.pending}
+ function albumPathIncomplete(){return !!albumPathState&&!albumPathState.path}
  function openAlbumCrumb(index){
   if(atHome||loading)return;
-  const origin=albumReturn||snapshot();
-  if(origin.tab==='drive'&&Number.isInteger(index)&&index>=0&&index<origin.path.length){
-   albumCrumbTarget={tab:'drive',path:origin.path.slice(0,index+1)};
-  }else if(origin.tab==='favorites'&&index===-1)albumCrumbTarget=null;
+  if(Number.isInteger(index)&&index>=0&&albumNavPath&&index<albumNavPath.length){
+   albumCrumbTarget={tab:'drive',path:albumNavPath.slice(0,index+1)};
+  }else if(index===-1)albumCrumbTarget={tab:'favorites',path:[rootEntry]};
   else return;
   goHome();
  }
  function onHome(){
   if(!ready)return;
-  const next=albumReturn||snapshot(),destination=albumCrumbTarget;albumReturn=null;albumCrumbTarget=null;
+  const next=albumReturn||snapshot(),destination=albumCrumbTarget;albumReturn=null;albumCrumbTarget=null;clearAlbumPath();
   if(destination&&screen(destination)!==screen(next)){
    // First return through the album history step, then jump to a real ancestor.
    if(BildraumHistory.backTo(screen(destination),()=>void show(destination)))return;
@@ -259,6 +274,6 @@
  window.addEventListener('online',()=>{if(atHome&&!loading){if(tab==='drive')void show(snapshot(),{fresh:true});else queueWarm()}});
  navigator.connection?.addEventListener?.('change',()=>{if(!drive.explorerCanWarm())abortWarm();else queueWarm()});
  window.addEventListener('offline',()=>{abortWarm();abortRequest();error='Offline · zuletzt geladener Stand';render()});
- window.BildraumExplorer={adoptCloudFavorites,isFavorite,toggleRecord,connected,disconnected,onHome,albumOpening,beforeAlbum,openFavorite,openFavoriteFolder,resetRoot,render,syncVisibility,albumCrumbs,openAlbumCrumb,isDriveView:()=>tab==='drive',returnScreen:()=>albumReturn?screen(albumReturn):screen()};
+ window.BildraumExplorer={adoptCloudFavorites,isFavorite,toggleRecord,connected,disconnected,onHome,albumOpening,beforeAlbum,openFavorite,openFavoriteFolder,resetRoot,render,syncVisibility,albumCrumbs,albumPathPending,albumPathIncomplete,openAlbumCrumb,isDriveView:()=>tab==='drive',returnScreen:()=>albumReturn?screen(albumReturn):screen()};
  void recentReady.then(()=>{initPins();ready=true;artworkSignature='';renderRecents();render();if(drive.explorerConnected())connected()});
 })();

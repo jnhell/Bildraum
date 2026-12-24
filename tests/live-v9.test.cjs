@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const read=f=>fs.readFileSync(f,'utf8');
 test('live entry uses production metadata, grants, film modules and complete versioned PWA precache',()=>{
  const html=read('index.html'),sw=read('sw.js'),drive=read('drive.js');
- assert.match(html,/content="9\.0\.2"/);assert.match(sw,/VERSION='9\.0\.2'/);
+ assert.match(html,/content="9\.0\.3"/);assert.match(sw,/VERSION='9\.0\.3'/);
  assert.match(html,/rel="manifest"/);assert.match(html,/src="\.\/pwa.js" defer/);
  assert.doesNotMatch(html,/stageBootstrapStatus|data-stage-script|staging-v9\/bootstrap.js|stageMetadataAuth/);
  assert.match(html,/indexedDB\.open\('bildraum-folders',1\)/);

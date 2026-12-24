@@ -102,6 +102,82 @@
  if(ambientOption){ambientOption.checked=ambientChoice();ambientOption.onchange=()=>{setAmbientChoice(ambientOption.checked);$('holoAmbient').hidden=!ambientChoice()};}
  let current=null,currentAlbum=null,src='',opened=false,baseline=null,frame=0,tiltTarget={x:0,y:0},pos={x:0,y:0},pointer=null,swipeStart=null,leaving=false,cardMotion=null,manualUntil=0,permissionGranted=false,sensorSeen=false,travel=null,peaks=[],motion=0,highlightJob=0,rimWidth=0;
  const activePhoto=()=>host?host.photo():photos[index],activeAlbum=()=>host?host.album():currentFolderId,rate=p=>host?host.rating(p):ratingOf(p);
+ const Design=window.BildraumCardDesign,cardHeading=$('holoCardHeading'),emblem=$('holoEmblem'),editDialog=$('holoEditDialog'),editForm=$('holoEditForm');
+ const canEdit=!host&&!!Design&&!!editDialog&&!!editForm;let draft=null,editAlbum=null,editKey=null,saving=false,colorChoices=[];
+ function savedDesign(){return Design.clean(library.albums[currentAlbum]?.cardDesigns?.[current?.key])}
+ function paintDesign(value){
+  if(!canEdit||!current)return;
+  const d=Design.clean(value),title=Design.title(d,current,BildraumTimeline.photoMomentTitle(current));
+  momentHeading.textContent=title;momentHeading.title=title;momentHeading.hidden=false;image.alt=title;
+  emblem.textContent=d.emoji;emblem.hidden=!d.emoji;
+  card.dataset.foil=d.pattern==='auto'?foilPattern(detailKey(current)):d.pattern;
+  card.dataset.tone=d.color==='gold'?'gold':d.color==='silver'?'silver':'color';
+  if(d.color.startsWith('#'))card.style.setProperty('--holo-tint',d.color);else card.style.removeProperty('--holo-tint');
+ }
+ function pictureColors(){
+  if(!image.complete||!image.naturalWidth||!image.naturalHeight)return [];
+  try{
+   const scale=Math.min(1,64/Math.max(image.naturalWidth,image.naturalHeight)),c=document.createElement('canvas');
+   c.width=Math.max(1,Math.round(image.naturalWidth*scale));c.height=Math.max(1,Math.round(image.naturalHeight*scale));
+   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,c.width,c.height);return Design.palette(ctx.getImageData(0,0,c.width,c.height).data);
+  }catch{return []}
+ }
+ function markColors(){for(const b of $('holoColors').children)b.setAttribute('aria-pressed',String(b.dataset.color===draft.color))}
+ function colorButtons(){
+  if(!draft)return;
+  const target=$('holoColors');target.replaceChildren();
+  const options=[['silver','Silber','linear-gradient(135deg,#747b89,#f5f6fb,#b4b8c2)'],['gold','Gold','linear-gradient(135deg,#805d25,#f7e5a0,#b38732)']];
+  const colors=[...colorChoices];if(draft.color.startsWith('#')&&!colors.includes(draft.color))colors.push(draft.color);
+  colors.forEach((v,i)=>options.push([v,'Bildfarbe '+(i+1),v]));
+  for(const [value,label,swatch] of options){
+   const b=document.createElement('button');b.type='button';b.dataset.color=value;b.title=label;b.setAttribute('aria-label',label);
+   const dot=document.createElement('span');dot.className='holo-color-swatch';dot.style.setProperty('--swatch',swatch);
+   const text=document.createElement('span');text.textContent=value==='silver'||value==='gold'?label:String(colors.indexOf(value)+1);
+   b.append(dot,text);b.onclick=()=>{draft.color=value;markColors();paintDesign(draft);size()};target.append(b);
+  }markColors();
+ }
+ function fitEditPreview(){
+  if(!canEdit||!editDialog.open||!opened)return;
+  dialog.classList.add('holo-editing');
+  dialog.style.setProperty('--holo-edit-height',Math.ceil(editDialog.getBoundingClientRect().height)+'px');
+  size();
+ }
+ function openEditor(){
+  if(!canEdit||!opened||!current||editDialog.open)return;
+  draft=savedDesign();editAlbum=currentAlbum;editKey=current.key;colorChoices=pictureColors();
+  $('holoEditName').value=draft.title;$('holoEditName').placeholder=Design.title({},current,BildraumTimeline.photoMomentTitle(current));
+  $('holoEditEmoji').value=draft.emoji;$('holoEditPattern').value=draft.pattern;$('holoEditStatus').textContent='';
+  colorButtons();editDialog.showModal();fitEditPreview();recenter();$('holoEditClose').focus({preventScroll:true});
+ }
+ function previewEdit(){
+  if(!draft)return;
+  draft={...draft,title:$('holoEditName').value,emoji:$('holoEditEmoji').value,pattern:$('holoEditPattern').value};
+  $('holoEditStatus').textContent='';paintDesign(draft);size();
+ }
+ if(canEdit){
+  $('holoEdit').onclick=openEditor;$('holoEditClose').onclick=()=>{if(!saving)editDialog.close()};
+  $('holoEditName').oninput=previewEdit;$('holoEditEmoji').oninput=previewEdit;$('holoEditPattern').onchange=previewEdit;
+  editDialog.addEventListener('cancel',e=>{if(saving)e.preventDefault()});
+  editDialog.addEventListener('close',()=>{
+   draft=null;editAlbum=null;editKey=null;dialog.classList.remove('holo-editing');dialog.style.removeProperty('--holo-edit-height');
+   if(opened&&current){paintDesign(savedDesign());size();$('holoEdit').focus({preventScroll:true})}
+  });
+  if(typeof ResizeObserver==='function')new ResizeObserver(fitEditPreview).observe(editDialog);
+  editForm.onsubmit=async e=>{
+   e.preventDefault();if(saving||!draft||editAlbum!==currentAlbum||editKey!==current?.key)return;
+   previewEdit();const value=Design.clean(draft);
+   if($('holoEditEmoji').value.trim()&&!value.emoji){$('holoEditStatus').textContent='Bitte ein Emoji eingeben oder das Feld leer lassen.';return}
+   const album=editAlbum,key=editKey,old=library.albums[album],map=Design.cleanMap(old?.cardDesigns);map[key]=value;
+   library.albums[album]={...old,cardDesigns:map};
+   saving=true;const submit=editForm.querySelector('[type=submit]');submit.disabled=true;
+   let success=false;try{success=await saveLibrary()}catch{}
+   saving=false;submit.disabled=false;
+   if(!success){if(library.albums[album]?.cardDesigns===map){if(old)library.albums[album]=old;else delete library.albums[album]}$('holoEditStatus').textContent='Die Gestaltung konnte nicht gespeichert werden. Bitte erneut versuchen.';return}
+   if(currentAlbum===album&&current?.key===key)large.alt=value.title||`Bild ${index+1} von ${photos.length}`;
+   if(editDialog.open)editDialog.close();
+  };
+ }
+
  function enabled(){if(host)return host.enabled();return !!currentFolderId&&library.albums[currentFolderId]?.holoEnabled!==false;}
  function normal(){if(host)return host.normal();return !!(active&&!atHome&&!tagMode&&!detailReview&&!slidePlaying&&!window.BildraumPro?.isOpen()&&$('filterPanel').hidden);}
  function photoEligible(){return eligible(rate(activePhoto()),enabled(),normal());}
@@ -255,7 +331,7 @@
  }
  function move(x,y){tiltTarget={x:clamp(x,-1,1),y:clamp(y,-1,1)};if(!frame)frame=requestAnimationFrame(render);}
  function orient(e){
-  if(!opened||choice()!==true||document.hidden||reduce.matches||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+  if(!opened||editDialog?.open||choice()!==true||document.hidden||reduce.matches||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
   if(!baseline){baseline={beta:e.beta,gamma:e.gamma};}
   if(!sensorSeen){sensorSeen=true;hint.textContent='Neigen oder ziehen · Schnell wischen zum Blättern';permission.hidden=true;}
   if(pointer!==null||performance.now()<manualUntil)return;
@@ -318,6 +394,7 @@
   const p=current,album=currentAlbum,core=window.BildraumPhotoMetadata;
   const title=host?host.moment(p):BildraumTimeline.photoMomentTitle(p);
   momentHeading.textContent=title;momentHeading.title=title;momentHeading.hidden=!title;
+  if(canEdit)paintDesign(savedDesign());
   $('holoNumber').textContent=collectorNumber(host?host.collection():allPhotos,p,rate);
   paintCapture(host?host.metadata(p):core?.cached(p));
   if(host||!core)return;
@@ -336,7 +413,7 @@
   // Re-measure wrapped titles and compact two-column specs after narrowing the card.
   for(let pass=0;pass<4;pass++){
    card.style.width=width+'px';card.classList.toggle('holo-compact',width-horizontal<248);
-   const chrome=paddingVertical+momentHeading.offsetHeight+card.querySelector('.holo-stars').offsetHeight+capturePanel.offsetHeight+$('holoMeta').offsetHeight;
+   const chrome=paddingVertical+(cardHeading||momentHeading).offsetHeight+card.querySelector('.holo-stars').offsetHeight+capturePanel.offsetHeight+$('holoMeta').offsetHeight;
    const next=Math.max(1,Math.min(width,Math.max(1,stage.clientHeight-chrome-36)*ratio+horizontal));
    if(width-next<.5||pass===3)break;
    width=next;
@@ -353,7 +430,7 @@
   else show(index+delta);
  }
  function swipeTo(delta){
-  if(!opened||leaving||!delta)return;
+  if(!opened||leaving||!delta||editDialog?.open)return;
   const next=adjacent(delta);if(!next)return;
   // Continue in the actual detail order, not a separate list of five-star images.
   // Normal photos never masquerade as collectible cards.
@@ -397,7 +474,7 @@
  function resize(){size();recenter();}
  function hide(){
   if(!opened)return;
-  opened=false;captureRequest?.abort();captureRequest=null;window.removeEventListener('deviceorientation',orient);window.removeEventListener('resize',resize);screen.orientation?.removeEventListener?.('change',recenter);
+  opened=false;if(editDialog?.open)editDialog.close();dialog.classList.remove('holo-editing');dialog.style.removeProperty('--holo-edit-height');captureRequest?.abort();captureRequest=null;window.removeEventListener('deviceorientation',orient);window.removeEventListener('resize',resize);screen.orientation?.removeEventListener?.('change',recenter);
   cancelAnimationFrame(frame);frame=0;cardMotion?.cancel();cardMotion=null;pointer=null;swipeStart=null;leaving=false;baseline=null;current=null;currentAlbum=null;src='';
   dialog.close();++highlightJob;image.removeAttribute('src');$('holoAmbientImage').removeAttribute('src');glints.replaceChildren();peaks=[];travel=null;motion=0;
   if(!trigger.hidden)trigger.focus({preventScroll:true});
@@ -409,7 +486,7 @@
  });
  trigger.addEventListener('click',()=>open());$('holoClose').addEventListener('click',close);
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
- image.addEventListener('load',()=>{size();scanHighlights();});
+ image.addEventListener('load',()=>{size();scanHighlights();if(canEdit&&editDialog.open){colorChoices=pictureColors();colorButtons();fitEditPreview()}});
  document.addEventListener('visibilitychange',()=>{if(opened)recenter();});
  reduce.addEventListener?.('change',()=>{if(opened){recenter();permission.hidden=reduce.matches||choice()===false||choice()===true&&(motionGranted||typeof window.DeviceOrientationEvent?.requestPermission!=='function');}});
  if(!host){
