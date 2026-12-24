@@ -23,6 +23,7 @@ test('card designs normalize unsafe values, keep a title per image and provide d
  assert.deepEqual(Design.palette(pixels),['#dc461e','#0a82c8']);
  const html=read('index.html'),js=read('holo-card.js');
  assert.match(html,/cardDesigns:BildraumCardDesign.cleanMap/);assert.match(js,/if\(canEdit\)paintDesign\(savedDesign\(\)\)/);assert.match(js,/library.albums\[album\]=\{\.\.\.old,cardDesigns:map\}/);assert.match(js,/await saveLibrary\(\)/);
+ assert.match(read('holo-card.css'),/#holoEditForm input,#holoEditForm select\{display:block/);
  assert.match(html,/id="holoEdit"/);assert.match(html,/id="holoEditPattern"/);assert.match(html,/id="holoEditEmoji"/);
 });
 function fixture(){

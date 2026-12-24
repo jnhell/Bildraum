@@ -86,7 +86,7 @@
 #holoEditDialog::backdrop{background:#0003}
 #holoEditForm{display:grid;gap:12px}
 #holoEditForm label,#holoEditForm .holo-edit-label{font-size:13px;font-weight:500;color:#d9d9dd}
-#holoEditForm input,#holoEditForm select{width:100%;min-height:44px;background:#16171b;border:1px solid #ffffff27;border-radius:9px;color:#fff;font:inherit;padding:9px 11px;box-sizing:border-box;font-size:16px}
+#holoEditForm input,#holoEditForm select{display:block;width:100%;min-height:44px;background:#16171b;border:1px solid #ffffff27;border-radius:9px;color:#fff;font:inherit;padding:9px 11px;box-sizing:border-box;font-size:16px}
 #holoEditForm .holo-edit-row{display:grid;grid-template-columns:1fr 85px;gap:10px}
 #holoEditForm .holo-edit-row>div{display:grid;gap:5px;min-width:0}
 #holoColors{display:flex;flex-wrap:wrap;gap:7px}
