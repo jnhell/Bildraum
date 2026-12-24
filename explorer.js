@@ -19,7 +19,7 @@
  }
  function snapshot(){return {tab,path:path.slice()}}
  function screen(s=snapshot()){return C.routeKey(s.tab,s.path)}
- function scroller(){return wide.matches?$('homeLower'):$('empty')}
+ function scroller(){return wide.matches?$('homeLower'):$('homeSheetContent')}
  function saveScroll(s=snapshot()){if(atHome)C.remember(scrolls,C.scrollKey(s.tab,s.path,wide.matches),scroller().scrollTop)}
  function restoreScroll(s=snapshot(),fallback=0){
   cancelAnimationFrame(restoreFrame);
@@ -28,6 +28,7 @@
  }
  function syncVisibility(){
   const showDrive=tab==='drive';
+  window.BildraumHomeSheet?.setView(tab);
   $('empty').classList.toggle('stage-drive-view',showDrive&&!loading);
   $('homeLibraryHeader').hidden=loading;
   $('homeLibraryNav').hidden=loading;
@@ -199,7 +200,7 @@
   push({tab:'drive',path:[rootEntry,{id:r.driveId,name:r.name}]});
  }
  function resetRoot(){
-  setHomeDockExpanded(false);
+  window.BildraumHomeSheet?.reset();
   abortRequest();abortWarm();tab='favorites';path=[rootEntry];current=null;error='';albumReturn=null;albumCrumbTarget=null;
   render();restoreScroll()
  }
