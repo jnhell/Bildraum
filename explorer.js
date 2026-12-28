@@ -33,7 +33,7 @@
   $('empty').classList.toggle('stage-drive-view',showDrive&&!loading);
   $('homeLibraryHeader').hidden=loading;
   $('homeLibraryNav').hidden=loading;
-  $('entryActions').hidden=loading||showDrive;
+  $('entryActions').hidden=loading;
   $('recentSection').hidden=loading||showDrive;
   $('firstUseHint').hidden=loading||showDrive||recentFolders.some(r=>!albumHidden(r.id)&&isFavorite(r));
   host.hidden=loading||!showDrive;
