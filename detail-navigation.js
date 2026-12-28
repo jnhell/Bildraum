@@ -64,10 +64,6 @@ function returnFromDetail(destination=detailOrigin,fromHistory=false){
  const photo=photos[index];
  const visual=large.classList.contains('is-sharp')?large:$('basePreview');
  const landingSource=toAlbum?captureViewPhoto(visual,photo):null;
- if(!toAlbum&&detailOrigin==='landing'&&collectionFilters?.keys){
-  collectionFilters.keys=null;
-  ratingDirty=true;
- }
  if(!toAlbum&&(destination==='feed')!==singleColumn){
   singleColumn=destination==='feed';
   ratingDirty=true;
