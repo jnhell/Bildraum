@@ -42,6 +42,12 @@ const BildraumHistory=(()=>{
   const root=steps.slice(0,position+1).findLastIndex(step=>step.screen===screen);
   return root>0&&move(root-1,action);
  }
+ // Follow the existing app history without creating a new navigation step.
+ function back(){
+  if(pending)return true;
+  if(position<=0||replaying||history.state?.bildraum!==visit)return false;
+  try{pending={target:position-1,replay:true};history.back();return true;}catch{pending=null;return false;}
+ }
  function includes(screen){
   return steps.slice(0,position+1).some(step=>step.screen===screen);
  }
@@ -52,7 +58,7 @@ const BildraumHistory=(()=>{
   if(event.state?.bildraum!==visit||!Number.isInteger(target)||!steps[target]||target===position)return;
   const origin=position;
   // In-app navigation can jump straight to its destination without opening each intermediate screen.
-  if(request?.target===target){
+  if(request?.target===target&&!request.replay){
    position=target;
    request.action?.();
    return;
@@ -71,5 +77,5 @@ const BildraumHistory=(()=>{
    }
   }finally{replaying=false;}
  });
- return {enter,close,backTo,closeTree,includes};
+ return {enter,close,backTo,closeTree,includes,back};
 })();
