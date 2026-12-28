@@ -26,7 +26,7 @@ function diagnostic(c){
   ...Object.entries(stats).filter(([k])=>k!=='Original-Bytes').map(([k,v])=>k+': '+v),
   'Originaldaten: '+((stats['Original-Bytes']||0)/1048576).toFixed(1)+' MB'].join('\n');
 }
-function progress(c){if(!belongs(c))return;const eligible=allPhotos.filter(p=>backgroundPreview(p,c)),n=eligible.filter(hasPreview).length,total=eligible.length,failed=eligible.filter(p=>p.previewFailed&&!p.thumb).length,el=$('driveCacheProgress');if(el){el.textContent='Vorschauen: '+n+' / '+total+(fallbackJobs?' · Vorschauen erstellen':failed?' · '+failed+' offen':'');el.hidden=!total||n===total;el.title='Bildlade-Diagnose kopieren';}void updateOffline(c);}
+function progress(c){if(!belongs(c))return;const eligible=allPhotos.filter(p=>backgroundPreview(p,c)),n=eligible.filter(hasPreview).length,total=eligible.length,failed=eligible.filter(p=>p.previewFailed&&!p.thumb).length,el=$('driveCacheProgress');if(el){el.textContent='Vorschauen: '+n+' / '+total+(fallbackJobs?' · Vorschauen erstellen':failed?' · '+failed+' offen':'');el.hidden=!total;el.title='Bildlade-Diagnose kopieren';}void updateOffline(c);}
 function copyDiagnostic(){if(!belongs(ctx))return;const summary=diagnostic(ctx);if(navigator.clipboard?.writeText){navigator.clipboard.writeText(summary).then(()=>navNotice('Lade-Diagnose kopiert'),()=>alert(summary));}else alert(summary);}
 $('driveCacheProgress').onclick=$('stageLoadDiagnostic').onclick=copyDiagnostic;
 function cacheControls(){ $('driveCacheBuild').disabled=!online(ctx)||!cacheOn.checked||!canAppData||!!ctx?.cacheBuilding||!!ctx?.cloudSaving||!!ctx?.busy||!ctx?.synced; $('driveCacheDelete').disabled=!online(ctx)||!canAppData||!!ctx?.cacheBuilding||!!ctx?.cloudSaving||!!ctx?.cloudLoading; }
