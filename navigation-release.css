@@ -179,3 +179,63 @@ body.br-timeline #albumTimeline{padding-bottom:calc(24px + env(safe-area-inset-b
  #brContext,#brContext[data-screen=landing],#brContext[data-screen=landing].br-scrolled{background:rgba(25,26,29,.94)}
 }
 @media(prefers-reduced-motion:reduce){body.br-home #navigation{transition:none!important}}
+
+/* 9.1.2 — home controls must never inherit the old full-width import row.
+   Give the dock itself a real intrinsic size and larger, stable touch targets. */
+body.br-home #navigation{
+ --br-home-target:56px;
+ --br-home-icon:26px;
+ --br-home-label-size:13px;
+ --br-home-label-pad:10px;
+}
+body.br-home #navigation #homeLibraryHeader{
+ display:flex;flex:0 0 auto;width:max-content;max-width:none;min-width:0;
+ gap:3px;padding:3px;box-sizing:border-box;align-items:center;
+}
+body.br-home #navigation #homeLibraryNav,
+body.br-home #navigation #entryActions{
+ display:flex;flex:0 0 auto;width:auto;min-width:max-content;max-width:none;
+ gap:3px;align-items:center;justify-content:center;margin:0;padding:0;
+}
+body.br-home #navigation #homeLibraryHeader button{
+ flex:0 0 auto;box-sizing:border-box;width:var(--br-home-target);min-width:var(--br-home-target);
+ height:var(--br-home-target);min-height:var(--br-home-target);padding:0;
+ gap:5px;font-size:var(--br-home-label-size);line-height:1.2;white-space:nowrap;
+}
+body.br-home #navigation #homeLibraryHeader button svg{
+ flex:0 0 var(--br-home-icon);width:var(--br-home-icon);height:var(--br-home-icon);
+ stroke-width:1.8;
+}
+body.br-home #navigation #homeLibraryHeader button[aria-current=page]{
+ width:auto;min-width:var(--br-home-target);padding-inline:var(--br-home-label-pad);
+}
+body.br-home #navigation #homeLibraryHeader button[aria-current=page] span{
+ flex:0 0 auto;font-size:inherit;line-height:1.2;
+}
+body.br-home #navigation #filterBtn{
+ flex:0 0 52px;width:52px;height:52px;min-height:48px;
+}
+@media(max-width:390px){
+ body.br-home #navigation{
+  --br-home-target:52px;--br-home-icon:25px;--br-home-label-size:12px;--br-home-label-pad:8px;
+  --br-dock-gap:4px;
+ }
+ body.br-home #navigation #homeLibraryHeader,
+ body.br-home #navigation #homeLibraryNav,
+ body.br-home #navigation #entryActions{gap:1px}
+ body.br-home #navigation #filterBtn{flex-basis:46px;width:46px;height:46px;min-height:44px}
+}
+@media(max-width:340px){
+ body.br-home #navigation{
+  --br-home-target:50px;--br-home-icon:24px;--br-home-label-size:11px;--br-home-label-pad:6px;--br-dock-gap:3px;
+ }
+ body.br-home #navigation #homeLibraryHeader{padding:2px}
+ body.br-home #navigation #homeLibraryHeader button{gap:4px}
+ body.br-home #navigation #filterBtn{flex-basis:44px;width:44px;height:44px}
+}
+@media(max-width:310px){
+ body.br-home #navigation{display:grid;grid-template-columns:1fr 1fr;justify-items:center;--br-home-target:52px}
+ body.br-home #navigation #homeLibraryHeader{grid-column:1 / -1;grid-row:2}
+ body.br-home #navigation #homeVersion{grid-column:1;grid-row:1;justify-self:start}
+ body.br-home #navigation #filterBtn{grid-column:2;grid-row:1;justify-self:end}
+}
