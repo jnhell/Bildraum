@@ -79,8 +79,6 @@ body.br-gallery #gridTools #gridTags.tags-popover{max-height:calc(100dvh - var(-
 body.br-gallery:not(.viewing) #saveFeedback{top:calc(var(--br-context-height) + 56px)}
 body:is(.picking,.pro-mode,.settings-open) #brContext{visibility:hidden!important;pointer-events:none!important}
 #albumLanding #albumFavoriteActions{flex:0 0 auto}
-#albumLanding #albumFavoriteActions #brAlbumFavorite{background:transparent;filter:drop-shadow(0 1px 3px #000b);border-radius:50%}
-#albumLanding #brAlbumFavorite[aria-pressed=true] svg{fill:#fff;stroke:#fff}
 @media(max-width:350px){
  :root{--br-dock-gap:5px;--br-dock-edge:6px}
  body.br-album #navigation #folderBtn{flex-basis:54px;width:54px}
@@ -92,3 +90,92 @@ body:is(.picking,.pro-mode,.settings-open) #brContext{visibility:hidden!importan
  #brContext #albumBreadcrumbTrail button{font-size:12px;padding:0 1px}
 }
 @media(prefers-reduced-motion:reduce){#brContext,#brContext.nav-hidden,body:is(.br-album,.br-photo) #navigation{transition:none!important}}
+
+/* 9.1.1 — compact frosted navigation, current destination carries the label. */
+:root{--br-dock-gap:6px;--br-dock-edge:8px;--br-nav-surface:rgba(31,32,36,.66);--br-nav-selected:rgba(255,255,255,.16)}
+body:is(.br-home,.br-album,.br-photo) header#navigation{
+ position:fixed;inset:auto max(var(--br-dock-edge),env(safe-area-inset-right,0px)) 0 max(var(--br-dock-edge),env(safe-area-inset-left,0px));
+ width:max-content;max-width:calc(100% - 2 * var(--br-dock-edge));margin-inline:auto;padding:0 0 calc(8px + env(safe-area-inset-bottom,0px));
+ min-height:0;gap:var(--br-dock-gap);justify-content:center;align-items:center;
+ background:transparent!important;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;overflow:visible;
+}
+body.br-home #navigation.nav-hidden{transform:translateY(calc(100% + 24px));pointer-events:none}
+#navigation :is(#brAlbumViews,#brDetailActions,#brDetailViews,#homeLibraryHeader),
+body.br-album #navigation #folderBtn,body.br-home #navigation #filterBtn,body.br-home #navigation #homeVersion{
+ background:var(--br-nav-surface);border:1px solid #ffffff20;box-shadow:0 3px 12px #0004,inset 0 1px 0 #ffffff0b;
+ -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
+}
+#navigation :is(#brAlbumViews,#brDetailActions,#homeLibraryHeader){flex:0 1 auto;width:max-content;min-width:0;padding:2px;gap:0;align-items:center;border-radius:var(--radius-pill)}
+#navigation #homeLibraryHeader{display:flex}
+body:not(.br-home) #navigation #homeLibraryHeader{display:none!important}
+#navigation #homeLibraryNav,#navigation #entryActions{display:flex;align-items:center;gap:0;flex:0 1 auto;min-width:0;margin:0;padding:0}
+#navigation :is(#brAlbumViews,#brDetailActions,#homeLibraryHeader) button{
+ display:flex;flex-direction:row;align-items:center;justify-content:center;flex:0 0 auto;gap:5px;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;
+ font-size:12px;line-height:1;letter-spacing:0;border:0;border-radius:var(--radius-pill);color:#e2e2e6;background:transparent;
+}
+#navigation :is(#brAlbumViews,#brDetailActions,#homeLibraryHeader) button svg{width:21px;height:21px;flex:none}
+#navigation :is(#brAlbumViews,#brDetailActions,#homeLibraryHeader) button span{display:none}
+#navigation :is(#brAlbumViews,#homeLibraryHeader) button[aria-current=page],
+#navigation #brDetailActions button[aria-expanded=true]{
+ width:auto;min-width:44px;padding:0 9px;background:var(--br-nav-selected);color:#fff;font-weight:600;
+}
+#navigation :is(#brAlbumViews,#homeLibraryHeader) button[aria-current=page] span,
+#navigation #brDetailActions button[aria-expanded=true] span{display:block;white-space:nowrap}
+#navigation :is(#brAlbumViews,#brDetailActions,#homeLibraryHeader) button:active{background:#ffffff24}
+#navigation #brAlbumViews button:disabled,#navigation #brDetailActions button:disabled{opacity:.35}
+body.br-album #navigation #folderBtn{flex:0 0 50px;width:50px;height:50px;min-height:44px}
+body:is(.br-album,.br-photo) #navigation :is(.br-home-label,.br-view-label){display:none}
+body.br-photo #navigation #brDetailViews{flex:0 0 auto;padding:2px;gap:0;border-radius:var(--radius-pill)}
+body.br-photo #navigation :is(#viewSwitch,#brViewMenu){height:44px;min-height:44px;width:44px;flex:0 0 44px}
+body.br-photo #navigation #brViewMenu svg{width:16px;height:16px}
+body.br-home #navigation #homeVersion{flex:0 0 auto;margin:0;width:auto;min-width:44px;height:44px;min-height:44px;padding:0 7px;border-radius:var(--radius-pill);font-size:10px;color:#ddd;text-align:center}
+body.br-home #navigation #filterBtn{flex:0 0 48px;width:48px;height:48px;min-height:44px;margin:0;border-radius:50%}
+body.br-home #navigation #navCenter{display:none!important}
+body.br-home #navigation #brDetailViews{display:none!important}
+/* The fixed floating dock replaces the old row of tabs; the Drive folder context stays sticky. */
+body.br-home #homeLower #recentSection{margin-top:0}
+body.br-home #homeLower #driveExplorer{padding-top:0}
+@media(min-width:768px){body.br-home #homeLower #recentSection{padding-top:14px}}
+/* Keep the breadcrumb/back and settings in the top context. Only the single photo
+   keeps its position counter; all folder/loading metrics now live in settings. */
+#brContext{max-width:740px;margin-inline:auto;min-height:var(--br-context-height);background:rgba(25,26,29,.72);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:none}
+#brContext[data-screen=landing],#brContext[data-screen=landing].br-scrolled{background:rgba(25,26,29,.65)}
+#brContext[data-screen=landing] #navCenter,
+#brContext:is([data-screen=grid],[data-screen=feed]) #navCenter{display:none!important}
+#brContext[data-screen=detail] #navCenter{display:grid;min-width:0}
+#brContext[data-screen=detail] #count{font-size:13px;font-variant-numeric:tabular-nums}
+#brContext .album-hero-nav{align-items:center}
+#brContext .album-hero-nav::before{display:none}
+body.br-gallery #gridTagSlot{padding-top:var(--br-context-height)}
+#filterPanel .br-folder-metrics{display:grid;gap:10px;color:#e3e3e6;font-size:13px;border-bottom:1px solid #ffffff12;padding:0 0 12px}
+#filterPanel .br-metric-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#filterPanel .br-metric-row output{font-variant-numeric:tabular-nums;color:#f7f7f7}
+#filterPanel #driveCacheProgress{width:100%;min-height:44px;padding:8px 10px;text-align:left;background:#ffffff0b;border-radius:10px;font-size:13px;color:#e0e0e3}
+body.settings-open #filterPanel #gridProgress:not([hidden]){display:flex!important;position:static;inset:auto;transform:none;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 0;background:none;color:#ccc;font-size:12px;pointer-events:auto}
+body.settings-open #filterPanel #folderStatus:not([hidden]),body.br-gallery #filterPanel #folderStatus:not([hidden]){display:block!important;padding:0;font-size:12px;color:#b9b9be;line-height:1.45;text-align:left}
+body.br-gallery:has(#folderStatus:not([hidden])) #gridTagSlot{padding-top:var(--br-context-height)}
+#filterPanel #syncNavStatus{font-size:12px;color:#b9b9be}
+/* The title and icons are a centred group; buttons track the last text line. */
+#albumLanding .album-title-row{
+ --br-title-size:clamp(25px,6.6vw,64px);--br-title-line:calc(var(--br-title-size) * 1.12);
+ display:flex;align-items:flex-end;justify-content:center;width:100%;gap:3px;min-width:0;
+}
+#albumLanding .album-title-row #albumTitle{flex:0 1 auto;min-width:0;margin:0;font-size:var(--br-title-size);line-height:1.12;text-align:center;text-wrap:pretty;overflow-wrap:anywhere;letter-spacing:-.035em}
+#albumLanding #albumFavoriteActions{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:0;margin-bottom:calc((var(--br-title-line) - 44px) / 2)}
+#albumLanding #albumFavoriteActions :is(#albumHeroShuffle,#albumActionsMenu){display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;color:white;pointer-events:auto;filter:drop-shadow(0 1px 3px #000b)}
+#albumLanding #albumFavoriteActions #albumHeroShuffle:disabled{opacity:.4}
+#albumLanding #albumFavoriteActions :is(#albumHeroShuffle,#albumActionsMenu):active{background:#ffffff1a}
+#albumLanding #albumFavoriteActions :is(#albumHeroShuffle,#albumActionsMenu) svg{width:22px;height:22px}
+#albumLanding #albumHeroActions{justify-self:center}
+body.br-timeline #navigation,body.br-timeline #brContext{display:none!important}
+body.br-timeline #albumTimeline{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+@media(max-width:350px){
+ :root{--br-dock-gap:4px;--br-dock-edge:5px}
+ #navigation :is(#brAlbumViews,#homeLibraryHeader) button[aria-current=page],#navigation #brDetailActions button[aria-expanded=true]{padding:0 7px;font-size:11px;gap:3px}
+ body.br-home #navigation #homeVersion{padding:0 5px}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ :root{--br-nav-surface:rgba(31,32,36,.94)}
+ #brContext,#brContext[data-screen=landing],#brContext[data-screen=landing].br-scrolled{background:rgba(25,26,29,.94)}
+}
+@media(prefers-reduced-motion:reduce){body.br-home #navigation{transition:none!important}}
