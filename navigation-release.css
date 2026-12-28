@@ -1,0 +1,94 @@
+/* 9.1 Album navigation. Only the ordinary album and single-photo contexts
+   opt in; the home, timeline, edit, game and 36er workflows retain their chrome. */
+:root{--br-dock-gap:8px;--br-dock-edge:10px;--br-context-height:calc(52px + env(safe-area-inset-top,0px));--br-nav-surface:rgba(30,31,34,.91);--br-nav-selected:#4a4b4f}
+#navigation .br-home-label,#navigation .br-view-label{display:none}
+#brDetailViews{display:contents}
+body.br-album #brDetailViews,body.br-photo #folderBtn{display:none!important}
+#brAlbumViews,#brDetailActions{display:flex;align-items:center;min-width:0;gap:2px;flex:1;padding:3px;border-radius:var(--radius-pill);background:var(--br-nav-surface);border:1px solid #ffffff15;box-shadow:0 6px 24px #0005}
+body:is(.br-album,.br-photo) header#navigation{
+ inset:auto max(var(--br-dock-edge),env(safe-area-inset-right,0px)) 0 max(var(--br-dock-edge),env(safe-area-inset-left,0px));
+ width:auto;max-width:440px;margin-inline:auto;min-height:0;padding:0 0 calc(10px + env(safe-area-inset-bottom,0px));gap:var(--br-dock-gap);
+ background:transparent!important;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;justify-content:center;align-items:center;overflow:visible;
+}
+body:is(.br-album,.br-photo) #navigation.nav-hidden{transform:translateY(calc(100% + 24px));pointer-events:none}
+body.br-album #navigation.nav-hidden:has(#gridBackTop:not([hidden])){transform:translateY(calc(100% + 64px))}
+body.br-album #navigation #folderBtn{
+ display:flex;flex-direction:column;justify-content:center;align-items:center;flex:0 0 58px;width:58px;height:58px;min-height:44px;gap:3px;background:var(--br-nav-surface);border:1px solid #ffffff15;border-radius:var(--radius-pill);box-shadow:0 6px 24px #0005;
+}
+body.br-album #navigation .br-home-label,body.br-photo #navigation .br-view-label{display:block;font-size:11px;line-height:1.1;color:inherit;font-weight:500;white-space:nowrap}
+#navigation :is(#brAlbumViews,#brDetailActions) button{width:auto;min-width:0;flex:1 1 0;height:50px;min-height:44px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:var(--radius-pill);font-size:11px;line-height:1.1;color:#c5c6ca;white-space:nowrap}
+#navigation :is(#brAlbumViews,#brDetailActions) button svg{width:21px;height:21px;flex:none}
+#navigation #brAlbumViews button[aria-current=page]{background:var(--br-nav-selected);color:#fff;font-weight:600}
+#navigation :is(#brAlbumViews,#brDetailActions) button:disabled{opacity:.35}
+#navigation #brAlbumViews button[aria-current=page]:active,#navigation #brDetailActions button:active{background:#626367}
+body.br-photo #brDetailViews{display:flex;align-items:center;flex:0 0 auto;gap:0;min-width:0;border:1px solid #ffffff15;border-radius:var(--radius-pill);padding:3px;background:var(--br-nav-surface);box-shadow:0 6px 24px #0005}
+body.br-photo #navigation #viewSwitch{width:48px;height:50px;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:var(--radius-pill)}
+body.br-photo #navigation #brViewMenu{width:44px;height:50px;min-height:44px;border-radius:var(--radius-pill)}
+body.br-photo #navigation #brViewMenu svg{width:18px;height:18px}
+body.br-photo #detailDestinations{left:max(var(--br-dock-edge),calc(50vw - 220px),env(safe-area-inset-left,0px));border-radius:18px}
+body.br-photo:not(.br-detail-tools-open) #viewer.active #ratingPanel{visibility:hidden!important;pointer-events:none!important}
+body.br-photo.br-detail-tools-open #viewer.active #ratingPanel{width:max-content;max-width:calc(100% - 24px);gap:4px}
+body.br-photo.br-detail-tools-open #ratingPanel #tagToggle,body.br-photo.br-detail-tools-open #ratingPanel #proModeToggle{display:none!important}
+body.br-photo.br-detail-tools-open #ratingPanel .rating-tools{flex:0 1 auto}
+body.br-photo.br-detail-tools-open #ratingPanel .rating-tools:not(:has(#stackDetailToggle:not([hidden]))){display:none}
+body.br-album #navigation #gridBackTop{right:0;bottom:calc(100% + 6px)}
+/* The edit workspace owns its navigation; no ordinary view/home buttons. */
+body.tag-mode #navigation #folderBtn,body.tag-mode #navigation #brDetailViews,body.tag-mode #navigation #navFullscreen{display:none!important}
+body.tag-mode #navigation #navCenter{text-align:center}
+/* Top context/utility bar reuses the actual original controls and status output. */
+#brContext{
+ position:fixed;inset:0 0 auto;z-index:109;display:flex;align-items:center;gap:4px;min-height:var(--br-context-height);
+ padding:env(safe-area-inset-top,0px) max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px));
+ background:var(--chrome-panel);color:var(--ui-ink);transition:transform var(--menu-motion),visibility 0s;background-clip:padding-box;
+}
+#brContext.nav-hidden{transform:translateY(-110%);visibility:hidden;pointer-events:none;transition:transform var(--menu-motion),visibility 0s var(--menu-duration)}
+#brContextUtilities{display:flex;align-items:center;justify-content:flex-end;gap:1px;flex:1;min-width:0}
+#brContext button{display:grid;place-items:center;flex:0 0 44px;width:44px;height:48px;min-height:44px;padding:0;background:transparent;border:0;border-radius:var(--radius-button);color:inherit}
+#brContext button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#brContext button:active,#brContext button[aria-expanded=true]{background:#ffffff20}
+#brContext button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+#brContextName{font-size:15px;line-height:1.2;font-weight:500;max-width:40%;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#brContext #navCenter{min-width:38px;flex:1 1 0;max-width:100%;text-align:center;justify-items:center;gap:1px}
+#brContext #count{width:100%;padding:0 2px;color:#ddd;font-size:11px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:1.2}
+#brContext #gridProgress{position:static;inset:auto;transform:none!important;display:flex;align-items:center;justify-content:center;min-width:0;width:100%;padding:0 2px;margin:0;border:0;background:none;box-shadow:none;backdrop-filter:none;pointer-events:none;font-size:11px;line-height:1.3;text-align:center;color:#e5e5e5}
+#brContext #driveCacheProgress{width:auto;max-width:100%;min-height:18px;height:auto;padding:2px;margin:0;font-size:10px;white-space:nowrap}
+#brContext[data-screen=landing]{background:linear-gradient(180deg,#000a,transparent);box-shadow:none;color:white}
+#brContext[data-screen=landing].br-scrolled{background:var(--chrome-panel)}
+#brContext[data-screen=landing] #brContextUtilities{flex:0 0 auto}
+#brContext[data-screen=landing] #navCenter{display:none}
+#brContext[data-screen=landing] #navCenter:has(#gridProgress:not([hidden]),#syncNavStatus:not([hidden]),#driveCacheProgress:not([hidden])){display:grid;position:absolute;top:100%;right:max(12px,env(safe-area-inset-right,0px));min-width:65px;max-width:180px;background:#1e1f22e8;border-radius:10px;padding:5px 8px}
+#brContext[data-screen=landing] #navCenter #count{display:none}
+#brHeroSlot{min-width:0;flex:1;display:flex;align-items:center}
+#brContext .album-hero-nav{position:static;inset:auto;width:100%;min-width:0;gap:2px;pointer-events:auto}
+#brContext #albumBreadcrumb{display:flex;align-items:center;min-width:0;flex:1;gap:2px}
+#brContext #albumBreadcrumbTrail{display:flex;align-items:center;min-width:0;max-width:100%;gap:3px;overflow:hidden}
+#brContext #albumBreadcrumbTrail button{display:block;width:auto;min-width:0;max-width:clamp(58px,22vw,220px);height:44px;flex:0 1 auto;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:500;text-shadow:0 1px 5px #000b}
+#brContext #albumBreadcrumbTrail .album-crumb-sep{font-size:14px;color:#ddd;flex:none}
+#brContext #albumBreadcrumbTrail .album-crumb-ellipsis{width:30px;flex:0 0 30px;padding:0;font-size:17px}
+#brContext #albumBreadcrumbTrail button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+#brContext[data-screen=detail] #brContextUtilities{flex:1}
+/* Holo stays independently accessible at the right edge, even when the menus are hidden. */
+body.br-photo:has(#holoTrigger:not([hidden])) #brContext{padding-right:calc(54px + env(safe-area-inset-right,0px))}
+body.br-photo #holoTrigger{z-index:110}
+body.br-gallery #gridTagSlot{padding-top:var(--br-context-height)}
+body.br-gallery #folderStatus:not([hidden]){padding-top:var(--br-context-height)}
+body.br-gallery:has(#folderStatus:not([hidden])) #gridTagSlot{padding-top:0}
+body.br-gallery #gridTools{top:var(--br-context-height);padding-top:0;min-height:48px;max-height:calc(100dvh - var(--br-context-height) - var(--header-height,66px));transform:translateY(calc(-100% - var(--br-context-height)))}
+body.br-gallery #gridTools.tools-visible{transform:translateY(0)}
+body.br-gallery #gridTools #gridTags.tags-popover{max-height:calc(100dvh - var(--br-context-height) - 48px - var(--header-height,66px))}
+body.br-gallery:not(.viewing) #saveFeedback{top:calc(var(--br-context-height) + 56px)}
+body:is(.picking,.pro-mode,.settings-open) #brContext{visibility:hidden!important;pointer-events:none!important}
+#albumLanding #albumFavoriteActions{flex:0 0 auto}
+#albumLanding #albumFavoriteActions #brAlbumFavorite{background:transparent;filter:drop-shadow(0 1px 3px #000b);border-radius:50%}
+#albumLanding #brAlbumFavorite[aria-pressed=true] svg{fill:#fff;stroke:#fff}
+@media(max-width:350px){
+ :root{--br-dock-gap:5px;--br-dock-edge:6px}
+ body.br-album #navigation #folderBtn{flex-basis:54px;width:54px}
+ #navigation :is(#brAlbumViews,#brDetailActions) button{font-size:10px}
+ body.br-photo #navigation #viewSwitch{width:44px}
+ body.br-photo #navigation #brViewMenu{width:44px}
+ #brContext{gap:1px;padding-inline:4px}
+ #brContextName{max-width:34%;font-size:13px}
+ #brContext #albumBreadcrumbTrail button{font-size:12px;padding:0 1px}
+}
+@media(prefers-reduced-motion:reduce){#brContext,#brContext.nav-hidden,body:is(.br-album,.br-photo) #navigation{transition:none!important}}
