@@ -423,7 +423,7 @@
   panel.append(status);
  }
 
- function openMenu(photo, origin) {
+ function openMenu(photo, origin, showFiles=false) {
   if (gridTilePointer) window.getSelection()?.removeAllRanges();
   start(origin);
   const run = state;
@@ -505,7 +505,7 @@
   fileActions(photo,files.actions);
   panel.append(files.section);
   files.section.addEventListener('toggle',()=>{if(files.section.open)void files.actions.prepareFile();});
-  files.section.open=false;
+  files.section.open=showFiles;
   void photoTone(photo).then(value => {
    if (!current()) return;
    run.color=value;
@@ -810,7 +810,7 @@
   const origin = state?.origin;
   state = null;
   body.replaceChildren();
-  if (origin?.isConnected && !selecting && (!active || strip.contains(origin))) origin.focus({preventScroll:true});
+  if (origin?.isConnected && !selecting && (!active || strip.contains(origin)||origin===$('brShare'))) origin.focus({preventScroll:true});
   pruneFull();
  });
  window.addEventListener('storage', event => {
@@ -819,7 +819,7 @@
 
   }
  });
- window.BildraumStacks = {entries, tileControl, renderGrid, renderDetail, closeStrip, resetSelection, refreshLayer:photo => {
+ window.BildraumStacks = {openCurrentFiles:origin=>{if(!detailEnabled())return;stopSlideshow();resetFade();clearGestures();openMenu(photos[index],origin,true);},entries, tileControl, renderGrid, renderDetail, closeStrip, resetSelection, refreshLayer:photo => {
   const thumb=thumbs.children[stripPhotos.indexOf(photo)]?.querySelector('img');
   if (thumb) thumb.src=photo.url;
   const img=layerImages.get(photo);
