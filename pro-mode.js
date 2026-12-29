@@ -101,7 +101,7 @@
   if(!active||tagMode||detailReview||settling||open)return;
   stopSlideshow();hideRating();resetFade();resetZoom();open=true;panel.hidden=false;document.body.classList.add('pro-mode');
   if(!replay)BildraumHistory.enter('photo-pro',hide,()=>start(true));
-  size();update();$('proClose').focus({preventScroll:true});
+  setMenu(true);size();update();$('proClose').focus({preventScroll:true});
  }
  $('proModeToggle').onclick=()=>start();$('proClose').onclick=close;
  toggle.onclick=()=>{focusVisible=!focusVisible;paint()};
