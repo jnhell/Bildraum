@@ -1,5 +1,5 @@
 'use strict';
-/* 9.1.3 — the navigation chrome uses the existing screen and view commands.
+/* 9.1.4 — the navigation chrome uses the existing screen and view commands.
    No album data, filters, or history are duplicated here. */
 const BildraumNavigation=(()=>{
  const el=id=>document.getElementById(id),bar=el('navigation'),context=el('brContext');
@@ -8,6 +8,8 @@ const BildraumNavigation=(()=>{
  hero.before(heroAnchor);
  const utilityIds=['navCenter','filterBtn'];
  const homeDock=el('homeLibraryHeader'),homeVersion=el('homeVersion');
+ const doneSlot=el('brWorkDoneSlot'),tagDone=el('tagModeDone'),proDone=el('proClose');
+ const tagDoneParent=tagDone.parentNode,proDoneParent=proDone.parentNode;
  let homeAnchor=0;
  const tabs=el('brAlbumViews'),detailActions=el('brDetailActions'),more=el('brDetailMore'),viewMenu=el('brViewMenu');
  let mode='legacy';
@@ -15,7 +17,12 @@ const BildraumNavigation=(()=>{
   if(loading||document.body.classList.contains('picking'))return 'legacy';
   if(atHome)return 'home';
   if(BildraumTimeline.isOpen())return 'timeline';
-  if(active)return tagMode||detailReview||gameDetail?'legacy':'detail';
+  if(active){
+   if(detailReview||gameDetail)return 'legacy';
+   if(tagMode)return 'edit';
+   if(document.body.classList.contains('pro-mode'))return 'pro';
+   return 'detail';
+  }
   return albumLanding?'landing':singleColumn?'feed':'grid';
  }
  function closeTools(){
@@ -36,12 +43,19 @@ const BildraumNavigation=(()=>{
    else bar.insertBefore(homeVersion,el('folderBtn'));
   }
  }
+ function moveDone(next){
+  const tagParent=next==='edit'?doneSlot:tagDoneParent,proParent=next==='pro'?doneSlot:proDoneParent;
+  if(tagDone.parentNode!==tagParent)tagParent.append(tagDone);
+  if(proDone.parentNode!==proParent)proParent.append(proDone);
+  doneSlot.hidden=next!=='edit'&&next!=='pro';
+ }
  function sync(){
-  const next=screen(),album=['landing','grid','feed'].includes(next),detail=next==='detail',landing=next==='landing',home=next==='home',timeline=next==='timeline',showContext=album||detail||home;
+  const next=screen(),album=['landing','grid','feed'].includes(next),detail=next==='detail',landing=next==='landing',home=next==='home',timeline=next==='timeline',work=next==='edit'||next==='pro',showContext=album||detail||home||work;
   if(next!==mode){closeTools();mode=next;if(home)homeAnchor=homeScroller().scrollTop;}
   document.body.classList.toggle('br-home',home);
   document.body.classList.toggle('br-timeline',timeline);
-  bar.hidden=timeline;
+  document.body.classList.toggle('br-work',work);
+  bar.hidden=timeline||work;
   homeDock.hidden=!home;
   document.body.classList.toggle('br-album',album);
   document.body.classList.toggle('br-gallery',album&&!landing);
@@ -49,11 +63,12 @@ const BildraumNavigation=(()=>{
   document.body.classList.toggle('br-photo',detail);
   context.dataset.screen=next;
   moveUtilities(showContext,home);
+  moveDone(next);
   if(landing&&hero.parentNode!==heroSlot)heroSlot.append(hero);
   else if(!landing&&hero.parentNode===heroSlot)heroAnchor.after(hero);
   heroSlot.hidden=!landing;
-  el('brContextBack').hidden=landing||home;
-  el('brContextName').hidden=landing||detail||home;
+  el('brContextBack').hidden=landing||home||work;
+  el('brContextName').hidden=landing||detail||home||work;
   if(album&&!landing){
    const record=currentAlbumRecord();
    const name=record?(record.driveId&&!stageFavorite(record)?record.name:albumName(record)):'Album';
@@ -81,12 +96,12 @@ const BildraumNavigation=(()=>{
   context.classList.toggle('nav-hidden',!menuVisible);
   context.classList.toggle('br-scrolled',window.scrollY>24);
   context.inert=!showContext||obstructed;
-  bar.inert=timeline||obstructed;
+  bar.inert=timeline||work||obstructed;
   if(!menuVisible){closeTools();if(context.contains(document.activeElement))document.activeElement.blur();}
   queueIndicators();
  }
  function focusCurrent(){
-  const button=(mode==='home'&&homeDock.querySelector('[aria-current="page"]'))||(!tabs.hidden&&tabs.querySelector('[aria-current="page"]'))||el('viewSwitch');
+  const button=(mode==='edit'&&tagDone)||(mode==='pro'&&proDone)||(mode==='home'&&homeDock.querySelector('[aria-current="page"]'))||(!tabs.hidden&&tabs.querySelector('[aria-current="page"]'))||el('viewSwitch');
   if(button&&!button.disabled&&!button.hidden)button.focus({preventScroll:true});
  }
  function galleryTop(){return 0;}
