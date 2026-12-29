@@ -443,3 +443,43 @@ body.br-gallery #navigation.nav-hidden:has(#gridBackTop:not([hidden])){transform
 #albumTagCreate button{flex:0 0 46px;min-height:46px;border-radius:9px;background:#ffffff15;padding:0;font-size:24px}
 #albumTagChoices{margin:12px 0;max-height:min(35dvh,300px);overflow:auto;align-content:flex-start;overscroll-behavior:contain}
 #albumTagSave{margin-top:12px;min-height:48px;width:100%;background:#ededee;color:#171719;border-radius:9px}
+
+/* 9.1.6 — colour is a subtle tint on the shared graphite card surface. */
+#albumSpectrum .spectrum-teasers button,
+#albumSpectrum .spectrum-teasers button.light-tone{
+ background:#292929;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--spectrum-color,#292929) 38%,#292929) 0%,color-mix(in srgb,var(--spectrum-color,#292929) 16%,#292929) 24%,#292929 75%,#292929 100%);
+ color:#f2f2f2;
+}
+#albumSpectrum .spectrum-teasers button span,
+#albumSpectrum .spectrum-teasers button.light-tone span{color:inherit;text-shadow:none}
+.album-tag-chips .album-tag-chip,#empty .album-tag-chips .album-tag-chip{
+ background:rgba(255,255,255,.10);border-color:transparent;border-radius:18px;color:#ddd;
+ padding:6px 11px;font-size:14px;
+}
+.album-tag-chips button.album-tag-chip[aria-pressed=true],
+#empty .album-tag-chips button.album-tag-chip[aria-pressed=true]{
+ background:#e8e8e8;color:#161616;border-color:transparent;
+}
+.album-tag-chips button[aria-pressed=true]::before{content:none;margin:0}
+#albumFolderTags .album-tag-chip{min-height:38px}
+#albumFolderTags #albumFolderTagsEdit{
+ gap:4px;padding:6px 11px;min-height:44px;background:rgba(255,255,255,.10);
+ border:1px solid transparent;border-radius:18px;font-size:14px;color:#ddd;
+}
+#albumFolderTags #albumFolderTagsEdit:active{background:#ffffff24}
+#albumFolderTags #albumFolderTagsEdit svg{width:15px;height:15px}
+#albumGlobalTagList{display:grid;gap:6px;min-width:0}
+#albumGlobalTagList .tag-manage-row{margin:0;gap:6px}
+#albumGlobalTagList .tag-manage-row input{min-height:44px;font-size:16px}
+#filterPanel #albumGlobalTagList button{display:grid;place-items:center;min-height:44px;width:44px;flex:0 0 44px;padding:0}
+#albumGlobalTagList button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#albumGlobalTagList .delete-tag{color:#e9a6a6}
+#albumGlobalTagNote:empty{display:none}
+
+/* Lower the independent dock by 11px: its existing 7px gap disappears
+   and only 4px of the actual pill crosses the black context row. */
+:root{--br-dock-drop:11px}
+body:is(.br-home,.br-album,.br-photo) header#navigation{
+ bottom:calc(var(--br-context-height) - var(--br-dock-drop));
+}
