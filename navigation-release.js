@@ -1,5 +1,5 @@
 'use strict';
-/* 9.1.4 — the navigation chrome uses the existing screen and view commands.
+/* 9.1.5 — the navigation chrome uses the existing screen and view commands.
    No album data, filters, or history are duplicated here. */
 const BildraumNavigation=(()=>{
  const el=id=>document.getElementById(id),bar=el('navigation'),context=el('brContext');
@@ -29,14 +29,17 @@ const BildraumNavigation=(()=>{
   document.body.classList.remove('br-detail-tools-open');
   more.setAttribute('aria-expanded','false');
  }
- function moveUtilities(toContext,home){
+ function moveUtilities(toContext,home,gallery){
+  const backTop=el('gridBackTop');
+  if(!gallery&&backTop.parentNode!==bar)bar.append(backTop);
   for(const id of utilityIds){
    const node=el(id),parent=toContext?utilities:bar;
    if(node.parentNode!==parent){
     if(toContext)parent.append(node);
-    else parent.insertBefore(node,el('gridBackTop'));
+    else parent.insertBefore(node,backTop);
    }
   }
+  if(gallery&&backTop.parentNode!==utilities)utilities.insertBefore(backTop,el('filterBtn'));
   const versionParent=home?context:bar;
   if(homeVersion.parentNode!==versionParent){
    if(home)context.insertBefore(homeVersion,utilities);
@@ -62,7 +65,7 @@ const BildraumNavigation=(()=>{
   document.body.classList.toggle('br-landing',landing);
   document.body.classList.toggle('br-photo',detail);
   context.dataset.screen=next;
-  moveUtilities(showContext,home);
+  moveUtilities(showContext,home,album&&!landing);
   moveDone(next);
   if(landing&&hero.parentNode!==heroSlot)heroSlot.append(hero);
   else if(!landing&&hero.parentNode===heroSlot)heroAnchor.after(hero);
