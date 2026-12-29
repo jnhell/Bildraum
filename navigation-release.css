@@ -398,3 +398,48 @@ body.br-home #empty,body.br-home #empty.stage-drive-view{padding-bottom:var(--br
   left:calc(100% - var(--side-panel-width));right:0;
  }
 }
+
+/* 9.1.5: consistent section links and an actual visible inline rename field. */
+#albumRenameDialog #albumRenameInput{
+ display:block;visibility:visible;opacity:1;font-size:16px;user-select:text;-webkit-user-select:text;touch-action:manipulation;
+}
+#albumRenameDialog #albumRenameInput:focus-visible{outline:2px solid #ddd;outline-offset:1px}
+#albumTimelineOpen.album-section-link{
+ font-size:13px;font-weight:400;color:#c5c6c9;min-height:44px;padding:0 2px;gap:4px;
+}
+#albumTimelineOpen.album-section-link svg{width:17px;height:17px}
+#brContext #gridBackTop{position:static;inset:auto;transform:none;border:0;border-radius:var(--radius-button);box-shadow:none;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+#brContext #gridBackTop:active{background:#ffffff20}
+body.br-gallery #navigation.nav-hidden:has(#gridBackTop:not([hidden])){transform:translateY(calc(100% + var(--br-context-height) + 10px))}
+
+/* Global album search. Results use the existing album rows (and open actions). */
+#empty #albumSearch{display:grid;gap:8px;margin:4px 0 12px;min-width:0}
+#albumSearch .album-search-row{display:flex;align-items:center;gap:6px;min-width:0}
+#albumSearch .album-search-field{display:flex;align-items:center;gap:6px;min-width:0;flex:1;background:#ffffff0b;border:1px solid #ffffff22;border-radius:12px;padding-left:9px}
+#albumSearch .album-search-field:focus-within{border-color:#ffffff72}
+#albumSearch input,#albumTagDialog input{display:block;min-width:0;min-height:46px;color:#fff;font:inherit;font-size:16px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#albumSearch input{width:100%;flex:1;background:transparent;border:0;outline:none;padding:0 2px}
+#albumSearch input::-webkit-search-cancel-button{display:none}
+#albumSearch input::placeholder,#albumTagDialog input::placeholder{color:#a7a7ac}
+#albumSearch svg,#albumFolderTags svg,#albumTagDialogClose svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#empty #albumSearchClear,#empty #albumSearchTagsToggle{display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 10px;gap:5px;border:0;box-shadow:none;border-radius:10px;background:#ffffff0a;color:#ddd;white-space:nowrap;font-size:13px;width:auto;flex:none}
+#empty #albumSearchClear{background:transparent;padding:0;width:38px;min-width:38px}
+#empty #albumSearchTagsToggle[aria-expanded=true]{background:#ffffff22;color:#fff}
+#albumSearchStatus{margin:0 2px;color:#b9b9be;font-size:12px}
+.album-tag-chips{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.album-tag-chips .album-tag-chip,#empty .album-tag-chips .album-tag-chip{display:inline-flex;align-items:center;justify-content:center;width:auto;max-width:100%;min-height:35px;padding:6px 12px;border:1px solid #ffffff23;border-radius:999px;background:#ffffff09;color:#ddd;box-shadow:none;font-size:13px;overflow-wrap:anywhere;white-space:normal}
+.album-tag-chips button.album-tag-chip,#empty .album-tag-chips button.album-tag-chip{min-height:44px}
+.album-tag-chips button.album-tag-chip[aria-pressed=true],#empty .album-tag-chips button.album-tag-chip[aria-pressed=true]{color:#fff;background:#ffffff24;border-color:#ffffff60}
+.album-tag-chips button[aria-pressed=true]::before{content:"✓";margin-right:5px;font-size:13px}
+#recentList .recent-album-tags{display:block;font-size:12px;color:#b2b2b8;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#albumFolderTags{max-width:1450px;margin:0 auto;padding:10px var(--album-inset,16px) 0;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#albumFolderTags .album-tag-chips:empty{display:none}
+#albumFolderTagsEdit{display:inline-flex;align-items:center;gap:5px;padding:0 9px;min-height:44px;color:#bfc0c4;font-size:13px;background:transparent;border:0;border-radius:9px}
+#albumFolderTagsEdit:active{background:#ffffff14}
+#albumTagDialog .library-dialog-head{display:grid;grid-template-columns:minmax(0,1fr) 44px}
+#albumTagDialogClose{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:#ddd}
+#albumTagDialog .album-tag-create{display:flex;gap:6px;margin:14px 0}
+#albumTagDialog input{flex:1;background:#141518;border:1px solid #ffffff29;border-radius:9px;padding:10px 12px;width:100%}
+#albumTagCreate button{flex:0 0 46px;min-height:46px;border-radius:9px;background:#ffffff15;padding:0;font-size:24px}
+#albumTagChoices{margin:12px 0;max-height:min(35dvh,300px);overflow:auto;align-content:flex-start;overscroll-behavior:contain}
+#albumTagSave{margin-top:12px;min-height:48px;width:100%;background:#ededee;color:#171719;border-radius:9px}
