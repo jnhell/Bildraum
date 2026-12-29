@@ -738,6 +738,7 @@ async function registerCatalog(folder){
  if(folder.virtual||folder.id==='shared-with-me'||!connected()||folder.owner!==account||!explorerCore.canBrowse(account,folder.id,albumHidden))throw Error('Ordner nicht verfügbar.');
  await recentReady;
  const id=explorerCore.folderKey(account,folder.id);
+ if(Array.isArray(folder.pictures))BildraumAlbumTags.rememberNames(id,folder.pictures.map(p=>p.name));
  const existing=recentFolders.find(r=>r.id===id);
  if(existing)return existing;
  const rec={id,name:folder.name,driveId:folder.id,driveAccount:account,handle:null,prefs:null,count:folder.length??null};
