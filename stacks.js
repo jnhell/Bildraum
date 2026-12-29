@@ -819,7 +819,7 @@
 
   }
  });
- window.BildraumStacks = {openCurrentFiles:origin=>{if(!detailEnabled())return;stopSlideshow();resetFade();clearGestures();openMenu(photos[index],origin,true);},entries, tileControl, renderGrid, renderDetail, closeStrip, resetSelection, refreshLayer:photo => {
+ window.BildraumStacks = {openCurrentFiles:origin=>{if(!detailEnabled())return;stopSlideshow();resetFade();clearGestures();openMenu(photos[index],origin);},entries, tileControl, renderGrid, renderDetail, closeStrip, resetSelection, refreshLayer:photo => {
   const thumb=thumbs.children[stripPhotos.indexOf(photo)]?.querySelector('img');
   if (thumb) thumb.src=photo.url;
   const img=layerImages.get(photo);
