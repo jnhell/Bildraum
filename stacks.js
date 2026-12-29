@@ -301,43 +301,43 @@
  }
 
  async function fileFor(photo) {
-  const name=photo.name||'Bild.jpg';
-  if(BildraumRaw.isRaw(name)){
-   const src=await resolveScreen(photo)||photo.url;let blob;try{if(src){const r=await fetch(src);if(r.ok)blob=await r.blob();}}catch{}
-   if(!blob?.size)blob=photo.thumb;if(!blob?.size||!blob.type.startsWith('image/'))throw Error('RAW-Vorschau fehlt');
-   const ext=blob.type.split('/')[1]?.replace('jpeg','jpg')||'jpg';return new File([blob],name.replace(/\.[^.]+$/,'')+'-Vorschau.'+ext,{type:blob.type});
-  }
-  if(photo.file instanceof Blob)return photo.file instanceof File?photo.file:new File([photo.file],name,{type:photo.file.type});
-  if(window.BildraumHeic?.isHeic(name)){
-   // The display URL contains a JPEG conversion, never label it as an HEIC original.
-   try{const stored=await window.BildraumPrivate?.get(currentFolderId,photo);const original=stored||await window.BildraumDrive?.privateOriginal(photo);if(original instanceof Blob&&original.size)return new File([original],name,{type:original.type||'image/heic'});}catch{}
-   const src=await resolveScreen(photo).catch(()=>null)||photo.url;let blob;
-   try{if(src){const r=await fetch(src);if(r.ok)blob=await r.blob();}}catch{}
-   if(!blob?.size)blob=photo.thumb;if(!blob?.size||!blob.type.startsWith('image/')||blob.type==='image/svg+xml')throw Error('HEIC-Vorschau fehlt');
-   const ext=blob.type.split('/')[1]?.replace('jpeg','jpg')||'jpg';return new File([blob],name.replace(/\.[^.]+$/,'')+'-Vorschau.'+ext,{type:blob.type});
-  }
-  let blob=null;
-  try {
-   const url=await resolveOriginal(photo);
-   if(photo.file instanceof Blob)blob=photo.file;
-   else if(url){const response=await fetch(url);if(response.ok)blob=await response.blob();}
-  }catch{}
-  if(blob?.size)return new File([blob],name,{type:blob.type});
-  // Offline galleries may have only a screen image or thumbnail.
-  for(const url of [photo.screenUrl,photo.url]){
+  const name=photo.name||'Bild.jpg',folder=currentFolderId,epoch=selectionEpoch;
+  const valid=()=>epoch===selectionEpoch&&folder===currentFolderId&&allPhotos.includes(photo);
+  const asFile=blob=>new File([blob],name,{type:blob.type||'application/octet-stream'});
+  let blob=null,reason='';
+  // Never obtain an export through a display URL. It may be a resized
+  // JPEG/HEIC/RAW preview, even if it is the image currently on screen.
+  try{
+   if(photo.file instanceof Blob&&photo.file.size)blob=photo.file;
+   if(!blob)try{blob=await window.BildraumPrivate?.get(folder,photo);}catch(e){reason=e.message||'';}
+   if(!blob?.size&&photo.driveId)blob=await window.BildraumDrive.privateOriginal(photo);
+   if(!blob?.size&&!photo.driveId&&folderHandle&&sourceMode==='live'){
+    const f=await (await folderHandle.getFileHandle(name)).getFile();
+    if(fileKey(f)!==photo.key)throw Error('Datei geändert · Ordner aktualisieren.');
+    blob=f;
+   }
+   if(!valid())throw Error('Album gewechselt.');
+   if(blob instanceof Blob&&blob.size)return {file:asFile(blob),original:true};
+  }catch(e){reason=e.message||'';}
+  if(!valid())throw Error('Album gewechselt.');
+  // Make a fallback explicit, never rename it to the original filename.
+  blob=null;
+  for(const url of [photo.fullUrl,photo.screenUrl,photo.url]){
    if(!url)continue;
-   try{const response=await fetch(url);if(response.ok){blob=await response.blob();if(blob.size)break;}}catch{}
+   try{const response=await fetch(url);if(response.ok){const candidate=await response.blob();if(candidate.size&&candidate.type.startsWith('image/')&&candidate.type!=='image/svg+xml'){blob=candidate;break;}}}catch{}
   }
-  if(!blob?.size&&photo.thumb instanceof Blob)blob=photo.thumb;
-  if(!blob?.size)throw Error('Bilddatei fehlt');
+  if(!blob?.size&&photo.thumb instanceof Blob&&photo.thumb.type.startsWith('image/')&&photo.thumb.type!=='image/svg+xml')blob=photo.thumb;
+  if(!valid()||!blob?.size)throw Error(reason||'Bilddatei fehlt.');
   const ext=blob.type.split('/')[1]?.replace('jpeg','jpg')||'jpg';
-  return new File([blob],name.replace(/\.[^.]+$/,'')+'-Vorschau.'+ext,{type:blob.type});
+  return {file:new File([blob],name.replace(/\.[^.]+$/,'')+'-Vorschau.'+ext,{type:blob.type}),original:false,reason};
  }
 
  async function asPng(blob) {
   if (blob.type === 'image/png') return blob;
-  if(window.BildraumHeic?.isHeic(blob.name,blob))blob=await window.BildraumHeic.display(blob,blob.name,4096);
-  const bitmap = await createImageBitmap(blob);
+  if(BildraumRaw.isRaw(blob.name)){blob=await BildraumRaw.preview(blob);if(!blob)throw Error('RAW-Vorschau fehlt');}
+  let bitmap;
+  if(window.BildraumHeic?.isHeic(blob.name,blob)){try{bitmap=await createImageBitmap(blob);}catch{blob=await window.BildraumHeic.display(blob,blob.name,4096);}}
+  bitmap ||= await createImageBitmap(blob);
   try {
    const canvas = document.createElement('canvas');
    canvas.width = bitmap.width;
@@ -364,18 +364,20 @@
 
  function fileActions(photo,panel) {
   const status=note('','status');
-  let file=null,loadingFile=false;
+  let file=null,loadingFile=false,original=false;
   const canCopy=!!navigator.clipboard?.write&&typeof ClipboardItem==='function';
   const canShare=!!navigator.share&&!!navigator.canShare;
+  const shareSupported=()=>{try{return !!file&&canShare&&navigator.canShare({files:[file]});}catch{return false;}};
   const fail=action=>{status.textContent=action+' ist in diesem Browser gerade nicht möglich.';};
+  const retry=button('Original erneut laden',()=>{file=null;void prepare();},'stack-action');retry.hidden=true;
   const copy=button('Kopieren',async()=>{
    if(!file)return;
    try{
     await navigator.clipboard.write([new ClipboardItem({'image/png':asPng(file)})]);
-    status.textContent='Bild kopiert.';
+    status.textContent=original&&!BildraumRaw.isRaw(photo.name)?'Bild kopiert.':'Vorschau kopiert.';
    }catch{fail('Kopieren');}
   },'stack-action');
-  const download=button(BildraumRaw.isRaw(photo.name)?'Vorschau herunterladen':'Herunterladen',()=>{
+  const download=button('Herunterladen',()=>{
    if(!file)return;
    const url=URL.createObjectURL(file);
    const link=document.createElement('a');
@@ -388,20 +390,29 @@
    try{await navigator.share({files:[file]});}
    catch(error){if(error.name!=='AbortError')fail('Teilen');}
   },'stack-action');
+  function setActionLabel(b,label){const span=b.querySelector('span');if(span)span.textContent=label;else{for(const n of [...b.childNodes])if(n.nodeType===3)n.remove();b.append(document.createTextNode(label));}}
   function ready(){
    copy.disabled=!file||!canCopy;
    download.disabled=!file;
-   share.disabled=!file||!canShare||!navigator.canShare({files:[file]});
+   share.disabled=!shareSupported();
+   retry.disabled=loadingFile;
   }
   ready();
   const prepare=async()=>{
    if(file||loadingFile)return;
-   loadingFile=true;status.textContent='Bild wird vorbereitet …';
+   loadingFile=true;retry.hidden=true;status.textContent='Originaldatei wird geladen …';ready();
    try{
-    file=await fileFor(photo);
-    status.textContent=file.name.includes('-Vorschau.')?'Nur eine gespeicherte Vorschau verfügbar.':'';
-    if(!canCopy||!canShare||!navigator.canShare({files:[file]}))status.textContent+=(status.textContent?' ':'')+'Nicht alle Dateiaktionen werden vom Browser unterstützt.';
-   }catch{status.textContent='Bild nicht verfügbar. Öffne den Ordner online und versuche es erneut.';}
+    const result=await fileFor(photo);file=result.file;original=result.original;
+    const raw=BildraumRaw.isRaw(photo.name);
+    setActionLabel(copy,original&&!raw?'Kopieren':'Vorschau kopieren');
+    setActionLabel(download,original?'Original herunterladen':'Vorschau herunterladen');
+    setActionLabel(share,original?'Original teilen':'Vorschau teilen');
+    status.textContent=original?'Originaldatei · '+(file.size/1048576).toLocaleString('de-DE',{maximumFractionDigits:2})+' MB':'Original konnte nicht geladen werden. Nur die Vorschau ist verfügbar.'+(result.reason?' '+result.reason:' Öffne den Ordner online oder gib die lokalen Dateien erneut frei.');
+    if(original&&raw)status.textContent+=' Kopieren verwendet die eingebettete RAW-Vorschau.';
+    else if(original&&window.BildraumHeic?.isHeic(photo.name))status.textContent+=' Kopieren erstellt ein PNG aus HEIC (je nach Browser ggf. verkleinert).';
+    retry.hidden=original;
+    if(!canCopy||!shareSupported())status.textContent+=' Nicht alle Dateiaktionen werden vom Browser unterstützt.';
+   }catch(e){retry.hidden=false;status.textContent='Original nicht verfügbar. '+(e.message||'')+' Ordner online öffnen oder erneut freigeben.';}
    finally{loadingFile=false;ready();}
   };
   // Resolve before any share/download click, so browser user activation is retained.
@@ -411,7 +422,7 @@
   download.insertAdjacentHTML('afterbegin',controlIcon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>'));
   share.insertAdjacentHTML('afterbegin',controlIcon('<circle cx="6" cy="12" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="m8 11 8-4m-8 6 8 4"/>'));
   panel.append(copy,download,share);
-  if(BildraumRaw.hasRaw(photo)&&library.albums[currentFolderId]?.rawDownload!==false){
+  if(BildraumRaw.hasRaw(photo)&&!BildraumRaw.isRaw(photo.name)&&library.albums[currentFolderId]?.rawDownload!==false){
    const rawDownload=button('RAW-Original herunterladen',async()=>{
     rawDownload.disabled=true;status.textContent='RAW-Original wird geladen …';
     try{const item=await BildraumRaw.original(photo);const url=URL.createObjectURL(item),link=document.createElement('a');link.href=url;link.download=item.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent='RAW-Original bereit.';}
@@ -420,7 +431,7 @@
    rawDownload.insertAdjacentHTML('afterbegin',controlIcon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>'));
    panel.append(rawDownload);
   }
-  panel.append(status);
+  panel.append(retry,status);
  }
 
  function openMenu(photo, origin, showFiles=false) {
