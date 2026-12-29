@@ -1,5 +1,5 @@
 'use strict';
-/* 9.1.1 — the navigation chrome uses the existing screen and view commands.
+/* 9.1.3 — the navigation chrome uses the existing screen and view commands.
    No album data, filters, or history are duplicated here. */
 const BildraumNavigation=(()=>{
  const el=id=>document.getElementById(id),bar=el('navigation'),context=el('brContext');
@@ -7,7 +7,7 @@ const BildraumNavigation=(()=>{
  const heroAnchor=document.createComment('Album hero navigation');
  hero.before(heroAnchor);
  const utilityIds=['navCenter','filterBtn'];
- const homeDock=el('homeLibraryHeader');
+ const homeDock=el('homeLibraryHeader'),homeVersion=el('homeVersion');
  let homeAnchor=0;
  const tabs=el('brAlbumViews'),detailActions=el('brDetailActions'),more=el('brDetailMore'),viewMenu=el('brViewMenu');
  let mode='legacy';
@@ -22,7 +22,7 @@ const BildraumNavigation=(()=>{
   document.body.classList.remove('br-detail-tools-open');
   more.setAttribute('aria-expanded','false');
  }
- function moveUtilities(toContext){
+ function moveUtilities(toContext,home){
   for(const id of utilityIds){
    const node=el(id),parent=toContext?utilities:bar;
    if(node.parentNode!==parent){
@@ -30,9 +30,14 @@ const BildraumNavigation=(()=>{
     else parent.insertBefore(node,el('gridBackTop'));
    }
   }
+  const versionParent=home?context:bar;
+  if(homeVersion.parentNode!==versionParent){
+   if(home)context.insertBefore(homeVersion,utilities);
+   else bar.insertBefore(homeVersion,el('folderBtn'));
+  }
  }
  function sync(){
-  const next=screen(),album=['landing','grid','feed'].includes(next),detail=next==='detail',landing=next==='landing',home=next==='home',timeline=next==='timeline',showContext=album||detail;
+  const next=screen(),album=['landing','grid','feed'].includes(next),detail=next==='detail',landing=next==='landing',home=next==='home',timeline=next==='timeline',showContext=album||detail||home;
   if(next!==mode){closeTools();mode=next;if(home)homeAnchor=homeScroller().scrollTop;}
   document.body.classList.toggle('br-home',home);
   document.body.classList.toggle('br-timeline',timeline);
@@ -43,12 +48,12 @@ const BildraumNavigation=(()=>{
   document.body.classList.toggle('br-landing',landing);
   document.body.classList.toggle('br-photo',detail);
   context.dataset.screen=next;
-  moveUtilities(showContext);
+  moveUtilities(showContext,home);
   if(landing&&hero.parentNode!==heroSlot)heroSlot.append(hero);
   else if(!landing&&hero.parentNode===heroSlot)heroAnchor.after(hero);
   heroSlot.hidden=!landing;
-  el('brContextBack').hidden=landing;
-  el('brContextName').hidden=landing||detail;
+  el('brContextBack').hidden=landing||home;
+  el('brContextName').hidden=landing||detail||home;
   if(album&&!landing){
    const record=currentAlbumRecord();
    const name=record?(record.driveId&&!stageFavorite(record)?record.name:albumName(record)):'Album';
@@ -63,7 +68,7 @@ const BildraumNavigation=(()=>{
    const target=button.dataset.albumView;
    button.hidden=target==='landing'&&!albumHasLanding(currentFolderId);
    button.disabled=target!=='landing'&&!allPhotos.length;
-   if(target===current)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+   if(target===current){if(button.getAttribute('aria-current')!=='page')button.setAttribute('aria-current','page');}else if(button.hasAttribute('aria-current'))button.removeAttribute('aria-current');
   }
   if(detail){
    // Explicit Grid shortcut, independent from Back (which returns to origin).
@@ -78,12 +83,13 @@ const BildraumNavigation=(()=>{
   context.inert=!showContext||obstructed;
   bar.inert=timeline||obstructed;
   if(!menuVisible){closeTools();if(context.contains(document.activeElement))document.activeElement.blur();}
+  queueIndicators();
  }
  function focusCurrent(){
   const button=(mode==='home'&&homeDock.querySelector('[aria-current="page"]'))||(!tabs.hidden&&tabs.querySelector('[aria-current="page"]'))||el('viewSwitch');
   if(button&&!button.disabled&&!button.hidden)button.focus({preventScroll:true});
  }
- function galleryTop(){return document.body.classList.contains('br-gallery')?context.getBoundingClientRect().height||0:0;}
+ function galleryTop(){return 0;}
  function back(){
   if(active){returnFromDetail();return;}
   if(BildraumTimeline.isOpen()){BildraumTimeline.close();return;}
@@ -106,6 +112,55 @@ const BildraumNavigation=(()=>{
   more.setAttribute('aria-expanded',String(open));
   if(open){ratingPanel.hidden=false;updateRatingPanel();}
  });
+ // Animate one real highlight per dock instead of swapping button backgrounds.
+ const docks=[tabs,homeDock,detailActions].map(panel=>{
+  const indicator=document.createElement('span');
+  indicator.className='br-nav-indicator';indicator.setAttribute('aria-hidden','true');indicator.hidden=true;
+  panel.append(indicator);
+  return {panel,indicator,last:null,animation:null};
+ });
+ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+ let indicatorFrame=0;
+ function positionIndicators(){
+  indicatorFrame=0;
+  for(const item of docks){
+   const {panel,indicator}=item;
+   const selected=panel.querySelector('[aria-current="page"],button[aria-expanded="true"]');
+   const p=panel.getBoundingClientRect(),b=selected?.getBoundingClientRect();
+   if(panel.hidden||!p.width||!b?.width||selected.hidden){
+    item.animation?.cancel();item.animation=null;item.last=null;if(!indicator.hidden)indicator.hidden=true;
+    panel.classList.remove('br-indicator-ready');continue;
+   }
+   const x=b.left-p.left-panel.clientLeft,y=b.top-p.top-panel.clientTop,w=b.width,h=b.height;
+   const prev=item.last;
+   if(prev&&prev.selected===selected&&prev.x===x&&prev.y===y&&prev.w===w&&prev.h===h&&prev.left===p.left)continue;
+   const v=prev&&!indicator.hidden?indicator.getBoundingClientRect():null;
+   const fromX=v?v.left-p.left-panel.clientLeft+(prev.left-p.left):x;
+   const fromY=v?v.top-p.top-panel.clientTop:y;
+   item.animation?.cancel();item.animation=null;
+   const translate=(left,top)=>'translate3d('+left+'px,'+top+'px,0)';
+   if(indicator.hidden)indicator.hidden=false;
+   indicator.style.transform=translate(x,y);indicator.style.width=w+'px';indicator.style.height=h+'px';
+   panel.classList.add('br-indicator-ready');
+   if(prev&&prev.selected!==selected&&v?.width&&!reducedMotion.matches&&typeof indicator.animate==='function'){
+    item.animation=indicator.animate([
+     {transform:translate(fromX,fromY),width:v.width+'px',height:v.height+'px'},
+     {transform:translate(x,y),width:w+'px',height:h+'px'}
+    ],{duration:280,easing:'cubic-bezier(.22,.75,.22,1)'});
+   }
+   item.last={selected,x,y,w,h,left:p.left};
+  }
+ }
+ function queueIndicators(){if(!indicatorFrame)indicatorFrame=requestAnimationFrame(positionIndicators);}
+ if(typeof MutationObserver==='function'){
+  const observer=new MutationObserver(queueIndicators);
+  for(const {panel} of docks)observer.observe(panel,{subtree:true,attributes:true,attributeFilter:['aria-current','aria-expanded','hidden']});
+ }
+ if(typeof ResizeObserver==='function'){
+  const observer=new ResizeObserver(queueIndicators);
+  for(const {panel} of docks)observer.observe(panel);
+ }
+ window.addEventListener('resize',queueIndicators,{passive:true});
  function homeScroller(){return matchMedia('(min-width:768px)').matches?el('homeLower'):el('homeSheetContent');}
  function onHomeScroll(event){
   if(mode!=='home'||event.currentTarget!==homeScroller()||!el('filterPanel').hidden)return;
