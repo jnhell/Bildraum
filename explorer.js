@@ -34,9 +34,11 @@
   $('homeLibraryHeader').hidden=loading;
   $('homeLibraryNav').hidden=loading;
   $('entryActions').hidden=loading;
-  $('recentSection').hidden=loading||showDrive;
-  $('firstUseHint').hidden=loading||showDrive||recentFolders.some(r=>!albumHidden(r.id)&&isFavorite(r));
-  host.hidden=loading||!showDrive;
+  const searching=BildraumAlbumTags.active();
+  $('recentSection').hidden=loading||showDrive&&!searching;
+  $('firstUseHint').hidden=loading||showDrive||searching||recentFolders.some(r=>!albumHidden(r.id)&&isFavorite(r));
+  host.hidden=loading||!showDrive||searching;
+  $('albumSearch').hidden=loading;
   $('homeFavoritesTab').toggleAttribute('aria-current',!showDrive);
   $('homeDriveTab').toggleAttribute('aria-current',showDrive);
   (showDrive?$('homeDriveTab'):$('homeFavoritesTab')).setAttribute('aria-current','page');
@@ -152,8 +154,9 @@
   BildraumHistory.enter(screen(next),()=>void show(old),()=>void show(next));
   void show(next)
  }
- function chooseDrive(){if(tab==='drive'||loading||!atHome)return;push({tab:'drive',path:[rootEntry]})}
+ function chooseDrive(){BildraumAlbumTags.clear();if(tab==='drive'||loading||!atHome)return;push({tab:'drive',path:[rootEntry]})}
  function chooseFavorites(){
+  BildraumAlbumTags.clear();
   if(tab==='favorites'||loading||!atHome)return;
   saveScroll();const next={tab:'favorites',path:[rootEntry]};
   if(BildraumHistory.backTo('home',()=>void show(next)))return;
