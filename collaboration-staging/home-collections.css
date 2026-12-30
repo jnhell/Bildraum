@@ -1,0 +1,44 @@
+/* Staging-only: the landing-page rail/card language on the library sheet. */
+#brHomeCollections[hidden]{display:none!important}
+#brHomeCollections{--home-rail-height:clamp(116px,32vw,165px);min-width:0;width:100%;padding:0 0 16px}
+#brHomeCollections .br-home-section{padding:10px 0 17px;margin:0;max-width:none;min-width:0}
+#brHomeCollections .album-section-head{margin:0 0 8px;gap:8px}
+#brHomeCollections .album-section-head h2{color:#f4f4f4;font-size:clamp(17px,2.4vw,20px);line-height:1.25;font-weight:650;letter-spacing:-.02em}
+#brHomeCollections .br-home-rail{align-items:flex-start;gap:9px;padding:2px 2px 9px;margin:0 -2px;scroll-padding-inline:2px;touch-action:pan-x pan-y;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin}
+#brHomeCollections .br-home-rail:focus-visible{outline:2px solid #fff;outline-offset:-2px;border-radius:12px}
+#brHomeCollections .br-home-card{--br-card-ratio:1.35;flex:0 0 auto;min-width:104px;width:clamp(104px,calc(var(--home-rail-height) * var(--br-card-ratio)),260px);max-width:76%;border-radius:var(--radius-image,12px);background:#292929;text-align:left;overflow:hidden;white-space:normal;scroll-snap-align:start}
+#brHomeCollections .br-home-card-art{display:flex;align-items:center;justify-content:center;width:100%;height:var(--home-rail-height);background:#202020;overflow:hidden}
+#brHomeCollections .br-home-card-art img{width:auto;height:auto;max-height:100%;max-width:100%;object-fit:contain;display:block;background:transparent}
+#brHomeCollections .br-home-placeholder{color:#b6b6b6;background:linear-gradient(155deg,#383838,#242424)}
+#brHomeCollections .br-home-placeholder svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+#brHomeCollections .album-card-copy{gap:4px;padding:9px 10px 10px;display:grid;min-width:0}
+#brHomeCollections .album-card-copy strong{color:#f4f4f4;font-size:14px;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+#brHomeCollections .album-card-copy small{color:#c3c3c3;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+#brHomeCollections .br-home-stars{color:#f8e5a9;font-size:12px;letter-spacing:.065em;line-height:1}
+#brHomeCollections .br-home-empty{padding:6px 0 12px;color:#c5c6c9;display:grid;gap:2px}
+#brHomeCollections .br-home-empty p{margin:0 0 7px;font-size:14px;line-height:1.5}
+#brHomeCollections .br-home-empty button{justify-self:start}
+#brHomeCollections .br-home-status{font-size:12px;margin:8px 0 0;color:#c5c6c9}
+body.home #empty.stage-home-collections-view #collabHomeEntry{display:none!important}
+#homeWatchFolder[hidden]{display:none!important}
+#homeWatchFolder svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#homeCollectionSettings .br-home-setting{display:grid;gap:9px;padding:8px 0 15px}
+#homeCollectionSettings .br-home-setting h3{margin:0;font-size:15px}
+#homeCollectionSettings .br-home-setting p{margin:0;font-size:12px;line-height:1.45}
+#homeSectionOrder{display:grid;gap:4px;padding:0;margin:0;list-style:none}
+#homeSectionOrder li{display:flex;align-items:center;gap:5px;min-height:var(--touch-size,44px);background:#ffffff09;border-radius:10px;padding:0 6px;transition:transform 150ms cubic-bezier(.2,.7,.2,1)}
+#homeSectionOrder li span{flex:1;font-size:13px;line-height:1.3}
+#homeSectionOrder button{min-width:36px;min-height:40px;padding:0;font-size:19px;border-radius:var(--radius-image,10px)}
+#homeSectionOrder li.order-placeholder{background:#ffffff07;outline:1px dashed #ffffff60}
+#homeSectionOrder li.order-placeholder>*{opacity:0}
+#homeSectionOrder input[type=checkbox]{display:block;flex:none}
+.br-home-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#homeCollectionSettings .br-home-setting-button{min-height:44px;background:#ffffff0b;border-radius:10px;text-align:left;padding:8px 12px;font-size:14px}
+#homeCollectionSettings .br-home-setting-button[hidden]{display:none!important}
+#homeSelectedTags{display:flex;gap:6px;flex-wrap:wrap}
+#homeSelectedTags .album-tag-chip[aria-pressed=true]{background:#fff;color:#111;border-color:#fff}
+/* Four icon targets and an active label fit compactly on phones. */
+@media(max-width:410px){body.br-home #navigation{--br-home-target:46px;--br-home-icon:23px;--br-home-label-pad:7px;--br-home-label-size:12px}}
+@media(max-width:335px){body.br-home #navigation{--br-home-target:44px;--br-home-icon:22px;--br-home-label-size:11px;--br-home-label-pad:5px}}
+@media(min-width:768px){#brHomeCollections{--home-rail-height:136px}#brHomeCollections .br-home-card{max-width:84%}}
+@media(prefers-reduced-motion:reduce){#homeSectionOrder li{transition:none}}
