@@ -20,7 +20,7 @@
  }
  function snapshot(){return {tab,path:path.slice()}}
  function screen(s=snapshot()){return s.tab==='favorites'?'home-favorites':C.routeKey(s.tab,s.path)}
- function scroller(){return wide.matches?$('homeLower'):$('homeSheetContent')}
+ function scroller(){return $('homeSheetContent')}
  function saveScroll(s=snapshot()){if(atHome)C.remember(scrolls,(wide.matches?'rail:':'phone:')+screen(s),scroller().scrollTop)}
  function restoreScroll(s=snapshot(),fallback=0){
   cancelAnimationFrame(restoreFrame);
@@ -30,19 +30,19 @@
  function syncVisibility(){
   const showDrive=tab==='drive';
   $('empty').classList.toggle('stage-home-collections-view',tab==='home');
-  window.BildraumHomeSheet?.setView(tab);
   $('empty').classList.toggle('stage-drive-view',showDrive&&!loading);
   $('homeLibraryHeader').hidden=loading;
   $('homeLibraryNav').hidden=loading;
   $('entryActions').hidden=loading;
   const searching=BildraumAlbumTags.active();
+  $('homeListTitle').textContent=searching?'Suchergebnisse':'Favoriten';
   $('recentSection').hidden=loading||(!searching&&tab!=='favorites');
   const collections=$('brHomeCollections');collections.hidden=loading||searching||tab!=='home';
   window.BildraumHomeCollections?.queue();
   $('firstUseHint').hidden=loading||tab!=='favorites'||searching||recentFolders.some(r=>!albumHidden(r.id)&&isFavorite(r));
   host.hidden=loading||!showDrive||searching;
   $('albumSearch').hidden=loading;
-  for(const [id,value] of [['homeDiscoverTab','home'],['homeFavoritesTab','favorites'],['homeDriveTab','drive']]){const b=$(id);if(tab===value)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
+  for(const [id,value] of [['homeDiscoverTab','home'],['homeDriveTab','drive']]){const b=$(id);if((showDrive?'drive':'home')===value)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
   const watch=document.getElementById('homeWatchFolder');if(watch)watch.hidden=!showDrive||!drive.explorerConnected()||!current||current.virtual;
 
  }
@@ -274,7 +274,11 @@
  }
  function albumOpening(){abortWarm();abortRequest()}
  rootButton.onclick=()=>drive.connectExplorer();
- $('homeDiscoverTab').onclick=chooseHome;$('homeFavoritesTab').onclick=chooseFavorites;$('homeDriveTab').onclick=chooseDrive;
+ const searchToggle=$('homeSearchToggle');
+ function closeSearch(){document.body.classList.remove('br-home-search-open');searchToggle.setAttribute('aria-expanded','false');BildraumAlbumTags.clear()}
+ function toggleSearch(){const open=!document.body.classList.contains('br-home-search-open');if(!open){closeSearch();return}document.body.classList.add('br-home-search-open');searchToggle.setAttribute('aria-expanded','true');scroller().scrollTop=0;$('albumSearchInput').focus({preventScroll:true})}
+ searchToggle.onclick=toggleSearch;
+ $('homeDiscoverTab').onclick=()=>{closeSearch();chooseHome()};$('homeDriveTab').onclick=()=>{closeSearch();chooseDrive()};
  $('explorerBack').innerHTML=backIcon;$('explorerBack').onclick=()=>{saveScroll();const parent=routeParents.get(screen());if(parent&&BildraumHistory.close(screen(),()=>void show(parent)))return;jump(path.length-2)};
  folderFav.innerHTML=star;folderFav.onclick=()=>current&&toggleFolder(current);
  refresh.onclick=()=>{saveScroll();void show(snapshot(),{fresh:true})};
