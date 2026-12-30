@@ -1,266 +1,408 @@
 'use strict';
 (()=>{
- const MARK='bildraum-collab-staging-v1', FOLDER='application/vnd.google-apps.folder';
+ const MARK='bildraum-collab-staging-v1', FOLDER='application/vnd.google-apps.folder', V2='bildraum-shared-registers-v2';
  const validId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,200}$/.test(s);
  const clean=s=>String(s??'').trim().slice(0,160);
- const cleanTags=s=>[...new Set((Array.isArray(s)?s:[]).map(clean).filter(Boolean))].slice(0,40);
  const email=s=>String(s||'').trim().toLowerCase();
  const isWriter=p=>['writer','owner','organizer','fileOrganizer'].includes(p?.role);
  const isReader=p=>p?.role==='reader'||p?.role==='commenter';
- const date=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s));
- function normalOp(key,value){
-  if(key==='album.name')return typeof value==='string'&&clean(value)?clean(value):undefined;
-  if(key==='album.tags')return Array.isArray(value)?cleanTags(value):undefined;
-  const [type,id,field,...extra]=key.split('.');
-  if(extra.length||!validId(id))return;
-  if(type==='photo'&&field==='rating')return Number.isInteger(value)&&value>=0&&value<=5?value:undefined;
-  if(type==='photo'&&field==='tags')return Array.isArray(value)?cleanTags(value):undefined;
-  if(type==='moment'&&!field){if(value===null)return null;if(value&&clean(value.name)&&date(value.from)&&date(value.to)&&value.from<=value.to)return {name:clean(value.name),from:value.from,to:value.to}}
- }
- function merge(events,source){
-  const values=Object.create(null),sorted=events.slice().sort((a,b)=>a.createdTime.localeCompare(b.createdTime)||a.id.localeCompare(b.id));
-  for(const e of sorted){if(e.data?.format!==MARK||e.data.source!==source||typeof e.data.key!=='string')continue;const val=normalOp(e.data.key,e.data.value);if(val!==undefined)values[e.data.key]=val}
-  return values;
- }
+ const map=()=>Object.create(null), own=(o,k)=>Object.hasOwn(o,k), key=(...x)=>JSON.stringify(x), eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const sameMap=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>own(b,k)&&eq(a[k],b[k]));
+ const timelineFields={timeNote:'timeNotes',timeRange:'timeCollections',timeDeletion:'deletedTimeEvents'};
  function invitePlan(perms,target){
   const who=email(target);
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(who))throw Error('Bitte eine gültige Google-E-Mail-Adresse eingeben.');
-  if(perms.some(p=>!p.deleted&&p.type!=='user'&&isWriter(p)))throw Error('Der Originalordner hat eine Gruppen-, Domain- oder öffentliche Schreibfreigabe. Bitte zuerst in Google Drive prüfen.');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(who))throw Error('Bitte eine gültige E-Mail-Adresse eingeben.');
+  if(perms.some(p=>!p.deleted&&p.type!=='user'&&isWriter(p)))throw Error('Der Fotoordner hat eine Gruppen- oder öffentliche Schreibfreigabe. Bitte zuerst in Google Drive prüfen.');
   const matching=perms.filter(p=>!p.deleted&&p.type==='user'&&email(p.emailAddress)===who);
-  if(matching.some(isWriter))throw Error('Diese Person hat bereits Schreibrechte an den Originalen. Bestehende Rechte werden nicht automatisch verändert.');
+  if(matching.some(isWriter))throw Error('Diese Person darf die Originale bereits bearbeiten. Bitte ändere die bestehende Freigabe in Google Drive auf Betrachter.');
   return {who,reader:matching.find(isReader)||null};
  }
- if(typeof module==='object'&&module.exports){module.exports={normalOp,merge,invitePlan,validId};return}
+ function photoId(k,account){
+  try{const p=JSON.parse(k),pre='drive:'+account+':';return typeof p[0]==='string'&&p[0].startsWith(pre)&&validId(p[0].slice(pre.length))?p[0].slice(pre.length):null}catch{return null}
+ }
+ const localPhotoKey=(account,id)=>key('drive:'+account+':'+id,0,0);
+ function validEntry(k,v){
+  let p;try{p=JSON.parse(k)}catch{return false}
+  if(!Array.isArray(p)||p.some(x=>typeof x!=='string'||!x||x.length>4096))return false;
+  const [kind,a,b]=p,n=p.length;
+  if(kind==='name')return n===1&&(v===null||typeof v==='string'&&v.length<=160);
+  if(kind==='albumTags')return n===1&&(v===null||Array.isArray(v)&&v.length<=40&&v.every(s=>typeof s==='string'&&s.length<=60));
+  if(kind==='rating')return n===2&&validId(a)&&(v===null||Number.isInteger(v)&&v>=0&&v<=5);
+  if(kind==='tag')return n===2&&(v===null||typeof v==='string'&&v.length<=80&&!!v.trim());
+  if(kind==='group')return n===2&&(v===null||v&&typeof v.name==='string'&&v.name.length<=80&&Number.isSafeInteger(v.order)&&v.order>=0);
+  if(kind==='groupOf')return n===2&&(v===null||typeof v==='string'&&!!v&&v.length<=4096);
+  if(kind==='assign')return n===3&&validId(a)&&(v===null||v===true);
+  if(own(timelineFields,kind))return n===2&&(v===null||v&&v.id===a&&a.length<=150&&JSON.stringify(v).length<=65536);
+  return false;
+ }
+ function delta(before,after){
+  const out=map();for(const k of new Set([...Object.keys(before||{}),...Object.keys(after||{})])){
+   if(!own(after,k)){if(own(before||{},k))out[k]=null}
+   else if(!own(before||{},k)||!eq(before[k],after[k]))out[k]=after[k];
+  }return out
+ }
+ function applyDelta(base,changes){
+  const out=Object.assign(map(),base);
+  for(const [k,v] of Object.entries(changes||{}))if(validEntry(k,v)){if(v===null||JSON.parse(k)[0]==='rating'&&v===0||JSON.parse(k)[0]==='albumTags'&&v.length===0||JSON.parse(k)[0]==='name'&&!v)delete out[k];else out[k]=v}
+  return out
+ }
+ function mergeEvents(events,source){
+  let result=map();
+  for(const event of events.slice().sort((a,b)=>a.createdTime.localeCompare(b.createdTime)||a.id.localeCompare(b.id))){
+   const d=event.data;if(d?.source!==source)continue;
+   if(d.format===V2&&d.entries&&typeof d.entries==='object'&&!Array.isArray(d.entries))result=applyDelta(result,d.entries);
+   // Preserve the ratings/name/album-tags from the first test version. Old
+   // isolated photo tag strings and custom moments are migrated below.
+   if(d.format===MARK){
+    const p=String(d.key||'').split('.'),v=d.value,entries=map();
+    if(d.key==='album.name')entries[key('name')]=v;
+    else if(d.key==='album.tags')entries[key('albumTags')]=v;
+    else if(p[0]==='photo'&&validId(p[1])&&p[2]==='rating')entries[key('rating',p[1])]=v;
+    else if(p[0]==='photo'&&validId(p[1])&&p[2]==='tags'&&Array.isArray(v)){
+     for(const k of Object.keys(result)){const a=JSON.parse(k);if(a[0]==='assign'&&a[1]===p[1])entries[k]=null}
+     for(const name of v.filter(s=>typeof s==='string'&&s.trim()).slice(0,40)){const label=name.trim().slice(0,80),id='legacy:'+label.toLocaleLowerCase('de');entries[key('tag',id)]=label;entries[key('assign',p[1],id)]=true}
+    }else if(p[0]==='moment'&&validId(p[1])){
+     const id='legacy:'+p[1];if(v===null)entries[key('timeRange',id)]=null;
+     else if(v&&typeof v.name==='string'&&Number.isFinite(Date.parse(v.from))&&Number.isFinite(Date.parse(v.to))&&v.from<=v.to)entries[key('timeRange',id)]={id,title:v.name.slice(0,80),start:Date.parse(v.from+'T00:00:00Z'),end:Date.parse(v.to+'T23:59:59.999Z')};
+    }
+    result=applyDelta(result,entries);
+   }
+  }return result
+ }
+ if(typeof module==='object'&&module.exports){module.exports={invitePlan,validId,validEntry,delta,applyDelta,mergeEvents,photoId,localPhotoKey,key};return}
  if(!window.BildraumCollabStage)return;
- const $c=id=>document.getElementById(id);
- const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m8-8a4 4 0 0 1 0 8"/></svg>';
- const entry=document.createElement('button');entry.type='button';entry.id='collabEntry';entry.hidden=true;entry.innerHTML=icon+'<span><strong>Gemeinsam</strong><small>Personen einladen · Gemeinsame Metadaten</small></span><span class="collab-arrow">›</span>';
- $c('albumFolderTags').after(entry);
- const action=document.createElement('button');action.type='button';action.id='collabAlbumAction';action.innerHTML=icon+'<span>Zugriff & Zusammenarbeit</span>';$c('albumActionsList').append(action);
- const detail=document.createElement('button');detail.type='button';detail.id='collabDetailEntry';detail.textContent='Gemeinsame Bewertung';detail.hidden=true;$c('tagWorkPanel').querySelector('.tag-work-rating').after(detail);
- const home=document.createElement('button');home.type='button';home.id='collabHomeEntry';home.textContent='Gemeinsamen Ordner öffnen';home.style.cssText='display:block;width:100%;margin:12px 0;padding:12px;background:#28282b;border:1px solid #444;color:#eee;border-radius:10px';$c('firstUseHint').after(home);
+ const $c=id=>document.getElementById(id),api=()=>window.BildraumDrive,session=()=>api()?.syncSession(), current=()=>currentAlbumRecord();
+ const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m8-8a4 4 0 1 0 0 8"/></svg>';
+ const entry=document.createElement('button');entry.type='button';entry.id='collabEntry';entry.hidden=true;entry.innerHTML=icon+'<span><strong>Teilen</strong><small>Personen einladen</small></span><span class="collab-arrow">›</span>';$c('albumFolderTags').after(entry);
+ const action=document.createElement('button');action.type='button';action.id='collabAlbumAction';action.innerHTML=icon+'<span>Teilen</span>';$c('albumActionsList').append(action);
+ const home=document.createElement('button');home.type='button';home.id='collabHomeEntry';home.textContent='Mit mir geteilt';$c('firstUseHint').after(home);
+ const indicator=document.createElement('button');indicator.type='button';indicator.id='collabSyncNotice';indicator.hidden=true;indicator.setAttribute('aria-live','polite');document.body.append(indicator);
  const dialog=document.createElement('dialog');dialog.id='collabDialog';dialog.setAttribute('aria-labelledby','collabTitle');
  dialog.innerHTML=`
- <div class="collab-head"><h2 id="collabTitle">Gemeinsam</h2><button id="collabClose" type="button" aria-label="Schließen">×</button></div>
+ <div class="collab-head"><h2 id="collabTitle">Teilen</h2><button id="collabClose" type="button" aria-label="Schließen">×</button></div>
  <p id="collabContext"></p>
- <div id="collabConnectPanel" hidden><button type="button" class="primary" id="collabConnect">Mit Google verbinden</button><p>Nutze dein eigenes Google-Konto.</p></div>
- <div id="collabJoinPanel" hidden><label for="collabInviteInput">Bildraum-Einladungslink</label><input id="collabInviteInput" type="url" placeholder="Einladungslink einfügen"><button id="collabJoin" class="primary">Freigabe prüfen und öffnen</button></div>
- <div id="collabSetupPanel" hidden><h3>Gemeinsamen Bereich einrichten</h3><p>Die Originale bleiben im bisherigen Google-Drive-Ordner. Gemeinsame Metadaten werden in einem getrennten Testordner in deinem Drive gespeichert.</p><button id="collabAuthorize" class="primary">Zusätzliche Google-Freigabe erlauben</button><button id="collabCreate" class="primary">Gemeinsamen Bereich erstellen</button></div>
- <div id="collabPickerPanel" hidden class="collab-section"><h3>Google-Ordner für Bildraum freigeben</h3><p id="collabPickerHint"></p><label for="collabPickerKey">Google-Picker-API-Key (nur wenn erforderlich)</label><input id="collabPickerKey" type="password" autocomplete="off" placeholder="API-Key aus Google Cloud"><button id="collabPicker">Ordner im Google Picker auswählen</button><p><a id="collabDriveLink" target="_blank" rel="noopener noreferrer">In Google Drive öffnen</a></p></div>
- <div id="collabReadyPanel" hidden>
-  <div class="collab-row"><button id="collabRefresh">Aktualisieren</button><button id="collabCopy">Einladungslink kopieren</button><button id="collabAuthAgain">Google-Schreibfreigabe</button></div>
-  <div id="collabOwnerPanel" class="collab-section" hidden><h3>Personen einladen</h3><p>Originale: Betrachter · gemeinsame Metadaten: Bearbeiter. Bestehende Freigaben werden nicht herabgestuft.</p><label for="collabEmail">Google-Konto der Person</label><div class="collab-row"><input id="collabEmail" type="email" placeholder="name@gmail.com"><button class="primary" id="collabInvite">Einladen</button></div><div id="collabPerms" class="collab-perms"></div><p><a id="collabSourceLink" target="_blank" rel="noopener noreferrer">Originalfreigaben in Google Drive verwalten</a></p></div>
-  <div class="collab-section"><h3>Gemeinsames Album</h3><label for="collabName">Gemeinsamer Name</label><div class="collab-row"><input id="collabName" maxlength="160"><button id="collabSaveName">Speichern</button></div><label for="collabAlbumTags">Gemeinsame Ordner-Tags (Komma-getrennt)</label><div class="collab-row"><input id="collabAlbumTags" placeholder="Urlaube, Ausflüge"><button id="collabSaveAlbumTags">Speichern</button></div></div>
-  <div class="collab-section"><h3>Fotos einordnen</h3><label for="collabPhoto">Foto</label><select id="collabPhoto"></select><p id="collabPersonal">Deine Bewertung: –</p><label>Gemeinsame Bewertung</label><div class="collab-stars" id="collabStars"></div><button id="collabClearRating">Gemeinsame Bewertung entfernen</button><label for="collabPhotoTags" style="margin-top:12px">Gemeinsame Bild-Tags (Komma-getrennt)</label><div class="collab-row"><input id="collabPhotoTags" placeholder="Strand, Sonnenuntergang"><button id="collabSavePhotoTags">Speichern</button></div></div>
-  <div class="collab-section"><h3>Gemeinsame Momente</h3><ul id="collabMoments"></ul><label for="collabMomentName">Name eines Moments</label><input id="collabMomentName" maxlength="160" placeholder="Ankunft am Meer"><div class="collab-row"><div style="flex:1"><label for="collabMomentFrom">Von</label><input id="collabMomentFrom" type="date"></div><div style="flex:1"><label for="collabMomentTo">Bis einschließlich</label><input id="collabMomentTo" type="date"></div></div><button id="collabAddMoment">Moment speichern</button></div>
- </div><p id="collabStatus" role="status" aria-live="polite"></p>`;
+ <div id="collabConnectPanel" hidden><button type="button" class="primary" id="collabConnect">Mit Google verbinden</button></div>
+ <div id="collabSharePanel" hidden>
+  <form id="collabShareForm"><label for="collabEmail">Person hinzufügen</label><input id="collabEmail" type="email" placeholder="E-Mail-Adresse" autocomplete="email" required><p class="collab-role">Kann Sterne, Tags und Momente bearbeiten. Originalfotos bleiben geschützt.</p><p id="collabConsentHint" hidden>Beim ersten Teilen fragt Google nach Zugriff auf deine Drive-Dateien. Bildraum verwendet diese Freigabe hier nur für die Zugriffsverwaltung und Albumdaten.</p><button class="primary collab-full" id="collabInvite" type="submit">Teilen</button></form>
+  <div class="collab-section" id="collabPeople"><h3>Personen mit Zugriff</h3><div id="collabPerms" class="collab-perms"></div></div>
+ </div>
+ <div id="collabParticipantPanel" hidden><p>Alle sehen und bearbeiten dieselben Sterne, Tags und Momente.</p></div>
+ <div id="collabSharedPanel" hidden><div id="collabSharedList"></div><button id="collabRefreshShared" type="button">Aktualisieren</button></div>
+ <div id="collabJoinPanel" hidden><button id="collabJoin" class="primary collab-full" type="button">Album öffnen</button></div>
+ <p id="collabStatus" role="status" aria-live="polite"></p>`;
  document.body.append(dialog);
- let source=null,meta=null,state=Object.create(null),sourceInfo=null,metaInfo=null,owner=false,writeTarget=null,busy=false,selectPhoto='',joinMode=false,invite=null;
- const api=()=>window.BildraumDrive, session=()=>api()?.syncSession(), status=s=>$c('collabStatus').textContent=s;
- const get=(path,params={})=>{if(!session())throw Error('Google Drive bitte verbinden.');return api().syncRequest(path,params)};
- const write=(path,params,options)=>{if(!session()||!api().filmReady())throw Error('Bitte zuerst die zusätzliche Google-Schreibfreigabe erlauben.');return api().collaborationRequest(path,params,options)};
+ let dialogMode='share',dialogRecord=null,sourceInfo=null,shareMeta=null,invite=null,busy=false,applying=false,discoverySerial=0,reconcileTimer=0,sharedList=[];
+ const contexts=new Map(),preferredMeta=new Map(),eventCache=new Map(),storage='bildraum.collab.contexts.v2';
+ const status=s=>$c('collabStatus').textContent=s;
+ const get=(path,params={})=>{if(!session())throw Error('Bitte Google Drive verbinden.');return api().syncRequest(path,params)};
+ const write=(ctx,path,params,options)=>api().collaborationRequest(path,params,options,{source:ctx.source,meta:ctx.meta});
  const json=(method,body)=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const info=id=>get('files/'+id,{fields:'id,name,mimeType,trashed,ownedByMe,driveId,appProperties,capabilities(canEdit,canShare,canAddChildren)'});
  const hasMeta=(m,s)=>m?.id!==s&&m?.mimeType===FOLDER&&!m.trashed&&m.appProperties?.bildraumCollab===MARK&&m.appProperties?.source===s;
- async function list(q,fields,max=1200){
-  let items=[],pageToken;
-  do{const r=await get('files',{q,fields:'nextPageToken,files('+fields+')',pageSize:1000,spaces:'drive',...(pageToken?{pageToken}:{})});items.push(...(r.files||[]));pageToken=r.nextPageToken;if(items.length>max)throw Error('Dieses Staging-Albumspektrum ist zu groß. Bitte einen kleinen Testordner verwenden.')}while(pageToken);
-  return items;
+ function loadContexts(){
+  try{const raw=JSON.parse(localStorage.getItem(storage)||'[]');
+   for(const c of raw){if(!validId(c.source)||!validId(c.meta)||!validId(c.account)||!c.id||!Array.isArray(c.photos))continue;contexts.set(c.id,{...c,base:applyDelta(map(),c.base),pending:Object.fromEntries(Object.entries(c.pending||{}).filter(([k,v])=>validEntry(k,v))),ready:true,active:false,running:false,notice:'',broad:false})}
+  }catch{}
+ }
+ function persistContexts(){
+  try{localStorage.setItem(storage,JSON.stringify([...contexts.values()].filter(c=>c.ready).map(({id,source,meta,account,photos,base,pending,owned})=>({id,source,meta,account,photos,base,pending,owned}))))}
+  catch{navNotice('Gemeinsame Änderungen konnten nicht lokal vorgemerkt werden.')}
+ }
+ loadContexts();
+ async function list(q,fields,max=3000){
+  let items=[],pageToken;do{const r=await get('files',{q,fields:'nextPageToken,files('+fields+')',pageSize:1000,spaces:'drive',...(pageToken?{pageToken}:{})});items.push(...(r.files||[]));pageToken=r.nextPageToken;if(items.length>max)throw Error('Bitte einen kleinen Testordner verwenden.')}while(pageToken);return items
  }
  async function permissions(id){
-  const rows=[];let pageToken;
-  do{const r=await get('files/'+id+'/permissions',{fields:'nextPageToken,permissions(id,type,role,emailAddress,displayName,deleted)',pageSize:100,...(pageToken?{pageToken}:{})});rows.push(...(r.permissions||[]));pageToken=r.nextPageToken}while(pageToken);
-  return rows;
+  const rows=[];let pageToken;do{const r=await get('files/'+id+'/permissions',{fields:'nextPageToken,permissions(id,type,role,emailAddress,displayName,deleted)',pageSize:100,...(pageToken?{pageToken}:{})});rows.push(...(r.permissions||[]));pageToken=r.nextPageToken}while(pageToken);return rows
  }
  async function verifySource(id){
   if(!validId(id))throw Error('Ungültiger Ordner.');
   const m=await info(id);
-  if(m.mimeType!==FOLDER||m.trashed||m.driveId||m.appProperties?.bildraumCollab)throw Error('Nur normale Google-Drive-Fotoordner werden im Staging unterstützt.');
-  return m;
+  if(m.mimeType!==FOLDER||m.trashed||m.driveId||m.appProperties?.bildraumCollab)throw Error('Bitte einen normalen Google-Drive-Fotoordner auswählen.');
+  return m
  }
- async function inspectMeta(id){
-  if(!validId(id)||id===source)throw Error('Ungültiger Metadatenordner.');
-  const m=await info(id);if(!hasMeta(m,source))throw Error('Einladungslink passt nicht zu diesem Fotoordner.');return m;
+ async function inspectMeta(ctx){const m=await info(ctx.meta);if(!hasMeta(m,ctx.source))throw Error('Der gemeinsame Bereich ist nicht mehr verfügbar.');return m}
+ const markerQuery="trashed = false and mimeType = '"+FOLDER+"' and appProperties has { key='bildraumCollab' and value='"+MARK+"' }";
+ async function discover(source){
+  const rows=await list(markerQuery+" and appProperties has { key='source' and value='"+source+"' }",'id,name,mimeType,trashed,appProperties,ownedByMe',25);
+  const found=rows.filter(m=>hasMeta(m,source));if(found.length>1)throw Error('Mehrere Freigaben für dieses Album. Bitte den ursprünglichen Einladungslink verwenden.');return found[0]?.id||null
  }
- async function discover(){
-  const rows=await list("trashed = false and mimeType = '"+FOLDER+"' and appProperties has { key='bildraumCollab' and value='"+MARK+"' } and appProperties has { key='source' and value='"+source+"' }",'id,name,mimeType,trashed,appProperties,ownedByMe',25);
-  const found=rows.filter(m=>hasMeta(m,source));if(found.length>1)throw Error('Mehrere gemeinsame Testordner gefunden. Bitte den konkreten Einladungslink verwenden.');return found[0]?.id||null;
+ function cleanTimeline(kind,value){
+  if(kind==='timeNote')return BildraumTimeline.cleanNotes(value);
+  if(kind==='timeRange')return normalizeTimeCollections(value);
+  return BildraumTimeline.cleanDeletedEvents(value)
  }
- async function ensureWritable(){
-  metaInfo=await inspectMeta(meta);
-  if(!metaInfo.capabilities?.canAddChildren)throw Error('Du hast keine Schreibfreigabe für gemeinsame Metadaten.');
-  try{await write('files/'+meta,{fields:'id,appProperties,capabilities(canAddChildren)'});writeTarget=null;$c('collabPickerPanel').hidden=true;}
-  catch(e){if([403,404].includes(e.httpStatus)){offerPicker(meta,'Wähle den getrennten Metadatenordner im Google Picker aus.');}throw e}
+ function snapshot(c){
+  const out=map(),r=folderTags[metadataFolder(c.id)],a=library.albums[c.id]||{};
+  for(const t of r?.tags||[])out[key('tag',t.id)]=t.name;
+  for(const [order,g] of (r?.tagGroups||[]).entries())out[key('group',g.id)]={name:g.name,order};
+  for(const [t,g] of Object.entries(r?.tagGroupOf||{}))out[key('groupOf',t)]=g;
+  const photoSet=new Set(c.photos);
+  for(const [k,ts] of Object.entries(r?.images||{})){
+   const id=photoId(k,c.account);if(id&&photoSet.has(id))for(const t of ts)out[key('assign',id,t)]=true;
+  }
+  for(const id of photoSet){const p=localPhotoKey(c.account,id),n=r?.identity&&own(r.ratingStates,p)?r.ratingStates[p]:ratings[p]||r?.ratingStates?.[p]||0;if(n>0)out[key('rating',id)]=n}
+  // A linked local record may use aliases. Resolve them on initial sharing
+  // without publishing account-specific keys or unrelated folder metadata.
+  if(c.id===currentFolderId&&r?.identity)for(const p of allPhotos){
+   if(!validId(p.driveId)||!photoSet.has(p.driveId))continue;
+   for(const t of tagsOf(p))out[key('assign',p.driveId,t)]=true;
+   const n=ratingOf(p);if(n)out[key('rating',p.driveId)]=n;
+  }
+  if(a.name)out[key('name')]=a.name;
+  if(a.albumTags?.length)out[key('albumTags')]=BildraumAlbumTags.clean(a.albumTags);
+  for(const [kind,field] of Object.entries(timelineFields))for(const value of cleanTimeline(kind,a[field])){
+   // Notes can reference an account-specific photo key; use the actual Drive ID.
+   const v={...value};if(kind==='timeNote'&&v.anchor){const id=photoId(v.anchor,c.account);v.anchor=id?'drive-photo:'+id:''}
+   out[key(kind,v.id)]=v
+  }
+  return applyDelta(map(),out)
  }
- async function refresh(){
-  metaInfo=await inspectMeta(meta);
-  sourceInfo=await verifySource(source);
-  if(!sourceInfo.ownedByMe&&(sourceInfo.capabilities?.canEdit||sourceInfo.capabilities?.canAddChildren))throw Error('Dieses Google-Konto besitzt bereits Schreibrechte am Fotoordner. Der Schutz der Originale kann so nicht zugesichert werden.');
-  owner=!!sourceInfo.ownedByMe&&!!metaInfo.ownedByMe&&!!sourceInfo.capabilities?.canShare&&!!metaInfo.capabilities?.canShare;
-  const rows=await list("'"+meta+"' in parents and trashed = false and appProperties has { key='bildraumCollabEvent' and value='"+MARK+"' }",'id,createdTime,size,appProperties');
+ function capture(c){
+  if(!c.ready||applying)return;
+  const next=snapshot(c),changes=delta(c.base,next);
+  if(!Object.keys(changes).length)return;
+  c.pending={...c.pending,...changes};c.base=next;persistContexts();c.notice='Änderungen werden synchronisiert …';paintNotice();
+ }
+ function captureAll(){if(applying)return;for(const c of contexts.values())if(c.ready&&recentFolders.some(r=>r.id===c.id))capture(c);schedule()}
+ // The regular tag editor, rating controls, and timeline all write through
+ // these existing storage APIs. No separate collaboration editor exists.
+ const originalWrite=Metadata.write;
+ Metadata.write=function(...args){const suppress=applying,p=originalWrite.apply(this,args);if(!suppress)void p.then(ok=>{if(ok)captureAll()});return p};
+ const originalSave=saveLibrary;
+ saveLibrary=function(...args){const suppress=applying,p=originalSave(...args);if(!suppress)void p.then(ok=>{if(ok)captureAll()});return p};
+ function schedule(){clearTimeout(reconcileTimer);reconcileTimer=setTimeout(()=>{for(const c of contexts.values())if(c.ready&&c.account===session()?.owner&&Object.keys(c.pending).length)void reconcile(c)},650)}
+ function project(c,values){
+  const local=folderTags[c.id]||{},raw={...local,tags:[],tagGroups:[],tagGroupOf:map(),images:map(),ratingStates:map()};
+  delete raw.linkedTo;delete raw.identity;
+  const album={...library.albums[c.id],name:'',albumTags:[],timeNotes:[],timeCollections:[],deletedTimeEvents:[]},groups=[];
+  // A duplicate tag name can be created concurrently. Use the same canonical
+  // ID on every device, and fold assignments into that ID.
+  const aliases=new Map(),names=new Map(),tags=Object.entries(values).filter(([k])=>JSON.parse(k)[0]==='tag').sort((a,b)=>JSON.parse(a[0])[1].localeCompare(JSON.parse(b[0])[1]));
+  for(const [k,name] of tags){const id=JSON.parse(k)[1],norm=String(name).toLocaleLowerCase('de');if(names.has(norm))aliases.set(id,names.get(norm));else{names.set(norm,id);raw.tags.push({id,name})}}
+  const known=new Set(c.photos);
+  for(const [k,v] of Object.entries(values)){
+   const [kind,a,b]=JSON.parse(k);
+   if(kind==='group')groups.push({id:a,name:v.name,order:v.order});
+   else if(kind==='groupOf')raw.tagGroupOf[aliases.get(a)||a]=v;
+   else if(kind==='assign'&&known.has(a)){const pk=localPhotoKey(c.account,a),t=aliases.get(b)||b;(raw.images[pk]??=[]).push(t)}
+   else if(kind==='rating'&&known.has(a))raw.ratingStates[localPhotoKey(c.account,a)]=v;
+   else if(kind==='name')album.name=v;
+   else if(kind==='albumTags')album.albumTags=BildraumAlbumTags.clean(v);
+   else if(own(timelineFields,kind)){
+    const row={...v};if(kind==='timeNote'&&typeof row.anchor==='string'&&row.anchor.startsWith('drive-photo:'))row.anchor=localPhotoKey(c.account,row.anchor.slice(12));
+    album[timelineFields[kind]].push(row)
+   }
+  }
+  raw.tagGroups=groups.sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id)).map(({id,name})=>({id,name}));
+  for(const [kind,field] of Object.entries(timelineFields))album[field]=cleanTimeline(kind,album[field]);
+  raw.updatedAt=Date.now();folderTags[c.id]=cleanTagRecord(raw);
+  for(const id of known){const pk=localPhotoKey(c.account,id),n=values[key('rating',id)]||0;if(n)ratings[pk]=n;else delete ratings[pk]}
+  library.albums[c.id]=album;library.albumTagCatalog=BildraumAlbumTags.clean([...library.albumTagCatalog,...album.albumTags],500);
+ }
+ async function loadRemote(c){
+  const m=await inspectMeta(c);if(!m.capabilities?.canAddChildren)throw Error('Du hast keine Bearbeitungsfreigabe mehr.');
+  const src=await verifySource(c.source);
+  if(!src.ownedByMe&&(src.capabilities?.canEdit||src.capabilities?.canAddChildren))throw Error('Die Originale sind für dieses Konto nicht schreibgeschützt. Bitte Freigaben in Google Drive prüfen.');
+  const rows=await list("'"+c.meta+"' in parents and trashed = false and appProperties has { key='bildraumCollabEvent' and value='"+MARK+"' }",'id,createdTime,modifiedTime,size,appProperties');
   const events=[];
   for(let i=0;i<rows.length;i+=8){
-   const chunk=await Promise.all(rows.slice(i,i+8).filter(r=>validId(r.id)&&r.createdTime&&Number(r.size)<=32768&&r.appProperties?.source===source).map(async r=>({id:r.id,createdTime:r.createdTime,data:await get('files/'+r.id,{alt:'media'})})));
-   events.push(...chunk);
+   const chunk=await Promise.all(rows.slice(i,i+8).filter(r=>validId(r.id)&&r.createdTime&&Number(r.size)<=262144&&r.appProperties?.source===c.source).map(async r=>{
+    const k=c.account+':'+r.id,old=eventCache.get(k);if(old&&old.modified===r.modifiedTime)return old.event;
+    const event={id:r.id,createdTime:r.createdTime,data:await get('files/'+r.id,{alt:'media'})};eventCache.set(k,{modified:r.modifiedTime,event});return event
+   }));
+   events.push(...chunk)
   }
-  state=merge(events,source);
-  renderReady();
-  if(owner)await renderPerms();
+  c.hasV2=events.some(e=>e.data?.format===V2);return mergeEvents(events,c.source)
  }
- function offerPicker(id,message){
-  writeTarget=id;$c('collabPickerPanel').hidden=false;$c('collabPickerHint').textContent=message;
-  $c('collabDriveLink').href='https://drive.google.com/drive/folders/'+id;
- }
- function invitation(){
-  const url=new URL(location.href);url.search='';url.hash='';url.hash='collab='+source+'.'+meta;return url.href;
- }
- function parseInvite(raw){
-  const url=new URL(raw,location.href);
-  if(url.origin!==location.origin||url.pathname!==location.pathname)throw Error('Bitte einen Einladungslink dieses Staging verwenden.');
-  const m=url.hash.match(/^#collab=([A-Za-z0-9_-]{1,200})\.([A-Za-z0-9_-]{1,200})$/);
-  if(!m||m[1]===m[2])throw Error('Der Einladungslink ist ungültig.');return {source:m[1],meta:m[2]};
- }
- function current(){return currentAlbumRecord()}
- function showPanels(){
-  $c('collabConnectPanel').hidden=!!session();$c('collabJoinPanel').hidden=!joinMode;
-  $c('collabSetupPanel').hidden=joinMode||!source||!!meta||!session()||!sourceInfo?.ownedByMe;
-  $c('collabReadyPanel').hidden=!meta||!metaInfo||joinMode;
-  $c('collabAuthorize').hidden=!!api()?.filmReady();$c('collabCreate').disabled=!api()?.filmReady();
-  $c('collabContext').textContent=joinMode?'Einladung für einen bestehenden Google-Drive-Ordner':sourceInfo?.name||current()?.name||'Google Drive';
- }
- function renderReady(){
-  showPanels();
-  $c('collabOwnerPanel').hidden=!owner;
-  $c('collabSourceLink').href='https://drive.google.com/drive/folders/'+source;
-  $c('collabName').value=state['album.name']||sourceInfo.name;
-  $c('collabAlbumTags').value=(state['album.tags']||[]).join(', ');
-  const p=$c('collabPhoto');p.replaceChildren();const photosHere=current()?.driveId===source?allPhotos.filter(p=>validId(p.driveId)):[];
-  for(const photo of photosHere){const o=document.createElement('option');o.value=photo.driveId;o.textContent=photo.name;p.append(o)}
-  if(photosHere.some(p=>p.driveId===selectPhoto))p.value=selectPhoto;selectPhoto=p.value;renderPhoto();
-  const moments=$c('collabMoments');moments.replaceChildren();
-  for(const [k,v] of Object.entries(state).filter(([k,v])=>k.startsWith('moment.')&&v).sort((a,b)=>a[1].from.localeCompare(b[1].from))){
-   const li=document.createElement('li'),label=document.createElement('span'),del=document.createElement('button');label.textContent=v.name+' · '+v.from+' – '+v.to;del.textContent='Entfernen';del.style.marginLeft='8px';del.onclick=()=>{if(confirm('Gemeinsamen Moment entfernen?'))void run(()=>append(k,null))};li.append(label,del);moments.append(li);
+ async function send(c,changes){
+  const items=Object.entries(changes),batches=[];let batch=map(),bytes=0;
+  for(const [k,v] of items){const size=new Blob([JSON.stringify([k,v])]).size;if(size>200000)throw Error('Eine Änderung ist zu groß.');if(bytes+size>120000&&Object.keys(batch).length){batches.push(batch);batch=map();bytes=0}batch[k]=v;bytes+=size}
+  if(Object.keys(batch).length)batches.push(batch);
+  for(const entries of batches){
+   const boundary='bildraum_'+crypto.randomUUID().replaceAll('-',''),event={format:V2,source:c.source,entries};
+   const file={name:'Bildraum-Ereignis-'+crypto.randomUUID()+'.json',mimeType:'application/json',parents:[c.meta],appProperties:{bildraumCollabEvent:MARK,source:c.source}};
+   const body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(file)+'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(event)+'\r\n--'+boundary+'--';
+   await write(c,'https://www.googleapis.com/upload/drive/v3/files',{uploadType:'multipart',fields:'id'},{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
+   // Only clear entries that were not changed while the upload was running.
+   for(const [k,v] of Object.entries(entries))if(own(c.pending,k)&&eq(c.pending[k],v))delete c.pending[k];
+   persistContexts()
   }
-  if(!moments.children.length){const li=document.createElement('li');li.textContent='Noch keine gemeinsamen Momente';moments.append(li)}
  }
- function renderPhoto(){
-  const id=$c('collabPhoto').value,photo=allPhotos.find(p=>p.driveId===id),rating=state['photo.'+id+'.rating']||0;
-  $c('collabPersonal').textContent='Deine Bewertung: '+(photo?ratingOf(photo)+' von 5 (nur persönlich)':'–');
-  const stars=$c('collabStars');stars.replaceChildren();
-  for(let n=1;n<=5;n++){const b=document.createElement('button');b.type='button';b.textContent=n<=rating?'★':'☆';b.disabled=!id;b.setAttribute('aria-label',n+' gemeinsame Sterne');b.setAttribute('aria-pressed',String(n<=rating));b.onclick=()=>void run(()=>append('photo.'+id+'.rating',n));stars.append(b)}
-  $c('collabPhotoTags').value=(state['photo.'+id+'.tags']||[]).join(', ');$c('collabClearRating').disabled=!id;$c('collabSavePhotoTags').disabled=!id;
- }
- async function renderPerms(){
-  const [original,shared]=await Promise.all([permissions(source),permissions(meta)]);
-  const el=$c('collabPerms');el.replaceChildren();const ul=document.createElement('ul');
-  for(const p of shared.filter(p=>p.type==='user'&&p.role!=='owner'&&!p.deleted)){
-   const existing=original.filter(a=>a.type==='user'&&a.id===p.id&&!a.deleted);
-   const li=document.createElement('li'),span=document.createElement('span');
-   const label=existing.some(isWriter)?'Achtung: Original-Schreibrecht vorhanden':existing.some(isReader)?'Originale: Betrachter':'Originalzugriff nicht direkt bestätigt';
-   span.textContent=(p.emailAddress||p.displayName||'Google-Nutzer')+' · '+label+' · Metadaten: '+(p.role==='writer'?'Bearbeiter':'Betrachter');li.append(span);
-   if(p.role==='writer'&&validId(p.id)){
-    const b=document.createElement('button');b.textContent='Metadaten-Zugriff entfernen';b.style.marginTop='5px';b.onclick=()=>{if(confirm('Metadaten-Zugriff entfernen? Bereits vorhandener Zugriff auf Originale bleibt unverändert.'))void run(async()=>{await inspectMeta(meta);if(!owner)throw Error('Nur Eigentümer darf Freigaben verwalten.');await write('files/'+meta+'/permissions/'+p.id,{}, {method:'DELETE'});await refresh();status('Metadaten-Zugriff entfernt. Originalfreigabe bei Bedarf separat in Drive entfernen.')})};li.append(b);
-   }ul.append(li);
-  }
-  if(!ul.children.length){const li=document.createElement('li');li.textContent='Noch niemand eingeladen';ul.append(li)}el.append(ul);
- }
- async function append(key,value){
-  if(!meta||!source||normalOp(key,value)===undefined)throw Error('Bitte gültige Angaben machen.');
-  if(key.startsWith('photo.')&&!allPhotos.some(p=>p.driveId===key.split('.')[1])||current()?.driveId!==source)throw Error('Bitte den zugehörigen Fotoordner öffnen.');
-  await ensureWritable();
-  const event={format:MARK,source,key,value:normalOp(key,value)},boundary='bildraum_'+crypto.randomUUID().replaceAll('-','');
-  const file={name:'Bildraum-Ereignis-'+crypto.randomUUID()+'.json',mimeType:'application/json',parents:[meta],appProperties:{bildraumCollabEvent:MARK,source}};
-  const body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(file)+'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(event)+'\r\n--'+boundary+'--';
-  await write('https://www.googleapis.com/upload/drive/v3/files',{uploadType:'multipart',fields:'id'}, {method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
-  await refresh();status('Gemeinsame Änderung gespeichert.');
- }
- async function authorize(){
-  if(!session())throw Error('Bitte zuerst mit Google verbinden.');
-  if(!window.google?.accounts?.oauth2){await api().prepareFilmAuth();status('Google ist bereit. Bitte noch einmal auf die Freigabe tippen.');return}
-  await api().authorizeFilm();if(!api().filmReady())throw Error('Schreibfreigabe fehlt.');showPanels();status('Separate Google-Freigabe ist aktiv.');
- }
- async function create(){
-  sourceInfo=await verifySource(source);
-  const root=await get('files/root',{fields:'id'});
-  if(!sourceInfo.ownedByMe||source===root.id||!sourceInfo.capabilities?.canShare)throw Error('Bitte einen eigenen Foto-Unterordner auswählen, nicht die Drive-Hauptebene.');
-  const existing=await discover();if(existing){meta=existing;await refresh();return}
-  if(!confirm('Einen getrennten gemeinsamen Testordner in deinem Google Drive erstellen? Es wird kein Original verändert.'))return;
-  const m=await write('files',{fields:'id,appProperties,mimeType'},json('POST',{name:'Bildraum Staging – '+clean(sourceInfo.name),mimeType:FOLDER,writersCanShare:false,appProperties:{bildraumCollab:MARK,source}}));
-  if(!validId(m.id)||m.id===source)throw Error('Metadatenordner konnte nicht bestätigt werden.');
-  meta=m.id;await refresh();status('Gemeinsamer Testbereich erstellt. Nun kannst du eine Person einladen.');
- }
- async function invitePerson(){
-  if(!owner)throw Error('Nur der Eigentümer kann Personen einladen.');
-  sourceInfo=await verifySource(source);metaInfo=await inspectMeta(meta);
-  if(!sourceInfo.ownedByMe||!metaInfo.ownedByMe||!sourceInfo.capabilities?.canShare||!metaInfo.capabilities?.canShare||source===(await get('files/root',{fields:'id'})).id)throw Error('Freigaberechte fehlen oder Drive-Hauptebene ausgewählt.');
-  const plan=invitePlan(await permissions(source),$c('collabEmail').value);
-  if(!confirm('Einladen: '+plan.who+'\nOriginalordner: Betrachter · Metadatenordner: Bearbeiter. Die Person erhält Google-Freigaben.'))return;
-  // Check metadata authorisation before mutating any ACL.
-  await ensureWritable();
-  let created=null;
+ async function reconcile(c,initial=false){
+  if(c.running||c.account!==session()?.owner)return;c.running=true;
   try{
-   if(!plan.reader){
-    try{created=await write('files/'+source+'/permissions',{fields:'id,role',sendNotificationEmail:true},json('POST',{type:'user',role:'reader',emailAddress:plan.who}))}
-    catch(e){if([403,404].includes(e.httpStatus)){offerPicker(source,'Google erlaubt die Freigabe dieses bestehenden Fotoordners noch nicht. Wähle genau diesen Ordner im Picker aus oder gib in Drive manuell nur Betrachter-Zugriff, dann erneut einladen.');throw Error('Google verlangt die Autorisierung des Fotoordners. Keine Metadatenfreigabe erteilt.')}throw e}
+   const initialLocal=!c.ready?snapshot(c):null;
+   if(c.ready)capture(c);
+   let remote=await loadRemote(c);if(session()?.owner!==c.account)throw Error('Google-Konto gewechselt.');
+   if(c.ready)capture(c);
+   else if(initialLocal&&c.owned&&!c.hasV2){for(const [k,v] of Object.entries(initialLocal))if(!own(remote,k))c.pending[k]=v}
+   if(Object.keys(c.pending).length&&api().collaborationReady()){
+    try{const sent={...c.pending};await send(c,sent);remote=await loadRemote(c);c.broad=false}
+    catch(e){if([403,404].includes(e.httpStatus)&&!api().collaborationReady(true)){c.broad=true;c.notice='Google-Freigabe ergänzen';remote=await loadRemote(c);}else throw e}
    }
-   const shared=await permissions(meta);
-   const old=shared.find(p=>p.type==='user'&&!p.deleted&&email(p.emailAddress)===plan.who);
-   if(old?.role!=='writer'){
-    if(old)throw Error('Für diese Person besteht bereits eine andere Metadatenfreigabe. Bitte in Google Drive überprüfen.');
-    await write('files/'+meta+'/permissions',{fields:'id,role',sendNotificationEmail:true,emailMessage:'Öffne Bildraum Staging: '+invitation()},json('POST',{type:'user',role:'writer',emailAddress:plan.who}));
+   if(c.ready)capture(c);
+   else if(initialLocal){const d=delta(initialLocal,snapshot(c));c.pending={...c.pending,...d};}
+   const desired=applyDelta(remote,c.pending);
+   // Changes made while the network was pending are captured above, not overwritten.
+   const before=snapshot(c);
+   if(c.ready&&sameMap(before,desired)&&!folderTags[c.id]?.identity&&!folderTags[c.id]?.linkedTo){c.base=before;persistContexts();c.notice=Object.keys(c.pending).length?(c.broad?'Google-Freigabe ergänzen':api().collaborationReady()?'Änderungen werden synchronisiert …':'Gemeinsame Änderungen sichern'):'';return}
+   let saved;applying=true;
+   try{project(c,desired);c.base=snapshot(c);c.ready=true;persistContexts();saved=Promise.all([originalWrite.call(Metadata,'both',false),originalSave(false)])}finally{applying=false}
+   await saved;
+   if(c.id===currentFolderId&&!atHome&&!loading&&!sameMap(before,c.base)){
+    albumCardsSignature='';renderGridTags();renderTagSettings();applyFilter(false,true);
+    if(active)updateRatingPanel();if(BildraumTimeline.isOpen())BildraumTimeline.render();
    }
-  }catch(e){
-   if(created?.id&&validId(created.id)){
-    try{await write('files/'+source+'/permissions/'+created.id,{}, {method:'DELETE'})}catch{throw Error('Einladung nicht vollständig. Original-Betrachterfreigabe wurde bereits erstellt und konnte nicht zurückgenommen werden. Bitte in Google Drive prüfen.')}
-   }
-   throw e;
-  }
-  await refresh();const verifiedSource=invitePlan(await permissions(source),plan.who),verifiedMeta=(await permissions(meta)).find(p=>p.type==='user'&&!p.deleted&&email(p.emailAddress)===plan.who&&p.role==='writer');if(!verifiedSource.reader||!verifiedMeta)throw Error('Freigaben wurden noch nicht vollständig bestätigt. Bitte in Google Drive prüfen und aktualisieren.');status('Freigaben eingerichtet und bestätigt. Kopiere den Einladungslink und sende ihn der Person.');
+   c.notice=Object.keys(c.pending).length?(c.broad?'Google-Freigabe ergänzen':api().collaborationReady()?'Änderungen werden synchronisiert …':'Gemeinsame Änderungen sichern'):'';
+  }catch(e){c.notice=e.message||'Synchronisation fehlgeschlagen';if(initial)throw e}
+  finally{c.running=false;paintNotice();if(Object.keys(c.pending).length&&api().collaborationReady()&&!c.broad&&c.notice==='Änderungen werden synchronisiert …')schedule()}
  }
- async function openAlbum(photoId){
-  const r=current();if(!r?.driveId||!validId(r.driveId))return;
-  joinMode=false;source=r.driveId;meta=null;metaInfo=null;sourceInfo=null;state=Object.create(null);selectPhoto=photoId||'';owner=false;writeTarget=null;
-  $c('collabPickerPanel').hidden=true;$c('collabReadyPanel').hidden=true;showPanels();if(!dialog.open)dialog.showModal();
-  await run(async()=>{sourceInfo=await verifySource(source);meta=await discover();if(meta)await refresh();else{showPanels();if(!sourceInfo.ownedByMe)status('Noch kein gemeinsamer Bereich vorhanden oder du benötigst den Einladungslink.');else status('Gemeinsamen Bereich für diesen Testordner einrichten.')}});
+ async function albumOpened(record,items){
+  if(record.driveAccount!==session()?.owner)return;
+  const run=++discoverySerial,old=contexts.get(record.id);
+  if(old){old.photos=[...new Set([...old.photos,...items.map(p=>p.driveId).filter(validId)])];old.active=true;paintNotice()}
+  try{
+   const id=preferredMeta.get(record.id)||old?.meta||await discover(record.driveId);if(run!==discoverySerial||record.id!==currentFolderId)return;
+   if(!id){updateVisibility();return}
+   const m=await verifySource(record.driveId);
+   if(run!==discoverySerial||record.id!==currentFolderId)return;
+   const c=old&&old.meta===id?old:{id:record.id,source:record.driveId,meta:id,account:record.driveAccount,owned:!!m.ownedByMe,base:map(),pending:map(),ready:false,running:false};
+   preferredMeta.delete(record.id);c.photos=[...new Set([...(c.photos||[]),...items.map(p=>p.driveId).filter(validId)])];c.active=true;c.notice='Album wird synchronisiert …';contexts.set(c.id,c);paintNotice();updateVisibility();
+   await reconcile(c,true)
+  }catch(e){const c=contexts.get(record.id);if(c){c.notice=e.message;paintNotice()}else if(record.id===currentFolderId)console.warn('Bildraum Zusammenarbeit:',e.message)}
  }
- function openJoin(raw=''){
-  joinMode=true;source=null;meta=null;metaInfo=null;sourceInfo=null;owner=false;$c('collabPickerPanel').hidden=true;$c('collabInviteInput').value=raw;showPanels();if(!dialog.open)dialog.showModal();status('Google-Zugriff und Metadatenfreigabe werden beim Öffnen geprüft.');
+ function paintNotice(){
+  const c=contexts.get(currentFolderId);indicator.hidden=!c||atHome||!c.notice;indicator.textContent=c?.notice||'';
+  if(!indicator.hidden)indicator.setAttribute('aria-label',c.notice+' · Synchronisieren');
  }
- async function join(){
-  const link=parseInvite($c('collabInviteInput').value);source=link.source;meta=link.meta;await refresh();
-  if(!atHome)throw Error('Bitte zuerst zur Startseite zurückkehren.');
-  if(!metaInfo?.capabilities?.canAddChildren)throw Error('Du hast noch keine Bearbeitungsfreigabe für gemeinsame Metadaten.');
-  const s=session();if(!s)throw Error('Google bitte verbinden.');
-  const folder={id:source,name:sourceInfo.name,owner:s.owner};
-  // register/open uses the recipient’s own local album and photo keys.
-  dialog.close();joinMode=false;await api().openCatalog(folder);
-  history.replaceState(history.state,'',location.pathname+location.search);
+ indicator.onclick=()=>{const c=contexts.get(currentFolderId);if(!c||c.running)return;void (async()=>{try{
+  if(!api().collaborationReady()||c.broad){if(c.broad&&!confirm('Google benötigt für diesen gemeinsam genutzten Ordner eine weitergehende Drive-Freigabe. Bildraum nutzt sie nur für Albumdaten und Zugriffsverwaltung. Fortfahren?'))return;await api().authorizeCollaboration(!!c.broad||!!c.owned)}
+  await reconcile(c)
+ }catch(e){c.notice=e.message;paintNotice()}})()};
+ function inviteUrl(ctx){const u=new URL(location.href);u.search='';u.hash='collab='+ctx.source+'.'+ctx.meta;return u.href}
+ function parseInvite(raw){const u=new URL(raw,location.href);if(u.origin!==location.origin||u.pathname!==location.pathname)return null;const p=u.hash.match(/^#collab=([A-Za-z0-9_-]{1,200})\.([A-Za-z0-9_-]{1,200})$/);return p&&p[1]!==p[2]?{source:p[1],meta:p[2]}:null}
+ function showPanels(){
+  const connected=!!session();$c('collabConnectPanel').hidden=connected;
+  $c('collabSharePanel').hidden=dialogMode!=='share'||!connected||!sourceInfo?.ownedByMe||!sourceInfo?.capabilities?.canShare;
+  $c('collabParticipantPanel').hidden=dialogMode!=='share'||!connected||!sourceInfo||sourceInfo.ownedByMe;
+  $c('collabSharedPanel').hidden=dialogMode!=='shared'||!connected;
+  $c('collabJoinPanel').hidden=dialogMode!=='join'||!connected;
+  $c('collabConsentHint').hidden=api()?.collaborationReady(true)||!sourceInfo?.ownedByMe;
+  $c('collabTitle').textContent=dialogMode==='shared'?'Mit mir geteilt':dialogMode==='join'?'Geteiltes Album':'Teilen';
+  $c('collabContext').textContent=dialogMode==='share'?(sourceInfo?.name||dialogRecord?.name||''):dialogMode==='join'?'Du wurdest zu einem Album eingeladen.':'';
  }
  async function run(fn){
-  if(busy)return;busy=true;const buttons=[...dialog.querySelectorAll('button:not(#collabClose)')];buttons.forEach(b=>{b.dataset.wasDisabled=String(b.disabled);b.disabled=true});status('Wird verarbeitet …');
-  try{await fn()}catch(e){status(e.message||'Aktion fehlgeschlagen.');}
-  finally{busy=false;for(const b of buttons){b.disabled=b.dataset.wasDisabled==='true';delete b.dataset.wasDisabled}showPanels();if(metaInfo&&!joinMode)renderPhoto()}
+  if(busy)return;busy=true;const buttons=[...dialog.querySelectorAll('button:not(#collabClose)')];buttons.forEach(b=>b.disabled=true);
+  status('Wird verarbeitet …');
+  try{await fn()}catch(e){status(e.message||'Aktion fehlgeschlagen.')}
+  finally{busy=false;buttons.forEach(b=>b.disabled=false);showPanels()}
  }
+ function show(mode){dialogMode=mode;sourceInfo=null;shareMeta=null;status('');showPanels();if(!dialog.open)dialog.showModal()}
+ async function renderPerms(){
+  const el=$c('collabPerms');el.replaceChildren();if(!shareMeta){el.textContent='Nur du';return}
+  const [original,shared]=await Promise.all([permissions(dialogRecord.driveId),permissions(shareMeta)]),ul=document.createElement('ul');
+  for(const p of shared.filter(p=>p.type==='user'&&p.role!=='owner'&&!p.deleted)){
+   const existing=original.filter(a=>a.type==='user'&&a.id===p.id&&!a.deleted);
+   const li=document.createElement('li'),span=document.createElement('span');span.textContent=(p.emailAddress||p.displayName||'Google-Nutzer')+' · '+(existing.some(isWriter)?'Original-Schreibrecht prüfen':p.role==='writer'?'Kann bearbeiten':'Kann ansehen');li.append(span);
+   if(p.role==='writer'&&validId(p.id)){
+    const b=document.createElement('button');b.type='button';b.textContent='Bearbeitung entziehen';b.onclick=()=>void run(async()=>{
+     if(!confirm('Gemeinsame Bearbeitung für diese Person entfernen? Bestehende reine Google-Drive-Freigaben bleiben erhalten.')){status('');return}
+     if(!api().collaborationReady(true))await api().authorizeCollaboration(true);
+     const ctx={source:dialogRecord.driveId,meta:shareMeta};const s=await verifySource(ctx.source),m=await inspectMeta(ctx);
+     if(!s.ownedByMe||!m.ownedByMe)throw Error('Nur der Eigentümer kann den Zugriff verwalten.');
+     await write(ctx,'files/'+ctx.meta+'/permissions/'+p.id,{}, {method:'DELETE'});await renderPerms();status('Bearbeitungszugriff entfernt.')
+    });li.append(b)
+   }ul.append(li)
+  }
+  if(!ul.children.length)el.textContent='Nur du';else el.append(ul)
+ }
+ async function openShare(){
+  dialogRecord=current();if(!dialogRecord?.driveId)return;show('share');$c('collabEmail').value='';
+  if(!session())return;
+  await run(async()=>{sourceInfo=await verifySource(dialogRecord.driveId);shareMeta=contexts.get(dialogRecord.id)?.meta||await discover(dialogRecord.driveId);showPanels();if(sourceInfo.ownedByMe)await renderPerms();status('')})
+ }
+ async function initShared(record){
+  const src=await verifySource(record.driveId),root=await get('files/root',{fields:'id'});
+  if(!src.ownedByMe||!src.capabilities?.canShare||src.id===root.id||record.driveId===root.id)throw Error('Bitte einen eigenen Foto-Unterordner auswählen.');
+  let meta=await discover(record.driveId),fresh=!meta;
+  const c={id:record.id,source:record.driveId,meta,account:record.driveAccount,owned:true,photos:allPhotos.map(p=>p.driveId).filter(validId),base:map(),pending:map(),ready:false,running:false,notice:''};
+  if(fresh){
+   const m=await write(c,'files',{fields:'id,appProperties,mimeType'},json('POST',{name:'Bildraum Staging – '+clean(src.name),mimeType:FOLDER,writersCanShare:false,appProperties:{bildraumCollab:MARK,source:c.source}}));
+   if(!validId(m.id)||m.id===c.source)throw Error('Gemeinsamer Bereich konnte nicht angelegt werden.');c.meta=m.id;
+   // Publish all existing album data BEFORE granting the recipient access.
+   c.base=snapshot(c);c.pending={...c.base};c.ready=true;contexts.set(c.id,c);persistContexts();await send(c,c.pending);
+  }else if(contexts.has(c.id)){const existing=contexts.get(c.id);await reconcile(existing,true);return existing}
+  else {contexts.set(c.id,c);await reconcile(c,true)}
+  c.ready=true;contexts.set(c.id,c);persistContexts();return c
+ }
+ async function invitePerson(target){
+  const record=dialogRecord;if(!record||record.id!==currentFolderId)throw Error('Bitte das Album öffnen.');if(loading||syncing)throw Error('Die Fotos werden noch geladen. Bitte gleich erneut teilen.');
+  const who=email(target);if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(who))throw Error('Bitte eine gültige E-Mail-Adresse eingeben.');
+  // Clicking Teilen is the one user gesture; launch Google consent immediately
+  // rather than requiring a separate setup button or API key.
+  if(!api().collaborationReady(true))await api().authorizeCollaboration(true);
+  const src=await verifySource(record.driveId);if(!src.ownedByMe)throw Error('Nur der Eigentümer kann einladen.');
+  const plan=invitePlan(await permissions(record.driveId),who);
+  const c=await initShared(record);shareMeta=c.meta;
+  const m=await inspectMeta(c);if(!m.ownedByMe||!m.capabilities?.canShare)throw Error('Freigaberechte fehlen.');
+  if(Object.keys(c.pending).length){await send(c,c.pending);if(Object.keys(c.pending).length)throw Error('Änderungen noch nicht vollständig gesichert. Bitte erneut versuchen.')}
+  let created=null,notified=false;
+  try{
+   // Only the metadata invitation sends a Google email, with the direct album link.
+   if(!plan.reader)created=await write(c,'files/'+c.source+'/permissions',{fields:'id,role',sendNotificationEmail:false},json('POST',{type:'user',role:'reader',emailAddress:who}));
+   const old=(await permissions(c.meta)).find(p=>p.type==='user'&&!p.deleted&&email(p.emailAddress)===who);
+   if(old?.role!=='writer'){
+    if(old)throw Error('Diese Person hat bereits eine abweichende Freigabe. Bitte in Google Drive prüfen.');
+    await write(c,'files/'+c.meta+'/permissions',{fields:'id,role',sendNotificationEmail:true,emailMessage:'Du wurdest zu einem Bildraum-Album eingeladen. Öffne es hier: '+inviteUrl(c)},json('POST',{type:'user',role:'writer',emailAddress:who}));notified=true;
+   }
+  }catch(e){
+   if(created?.id&&validId(created.id))try{await write(c,'files/'+c.source+'/permissions/'+created.id,{}, {method:'DELETE'})}catch{throw Error('Einladung nicht vollständig. Bitte die Betrachter-Freigabe in Google Drive prüfen.')}
+   throw e
+  }
+  const confirmed=invitePlan(await permissions(c.source),who),shared=(await permissions(c.meta)).some(p=>p.type==='user'&&!p.deleted&&email(p.emailAddress)===who&&p.role==='writer');
+  if(!confirmed.reader||!shared)throw Error('Google hat beide Freigaben noch nicht bestätigt. Bitte erneut prüfen.');
+  $c('collabEmail').value='';await renderPerms();updateVisibility();status(notified?'Mit '+who+' geteilt. Die Einladung wurde per E-Mail verschickt.':who+' hat bereits Zugriff.');
+ }
+ async function sharedAlbums(){
+  const rows=await list(markerQuery+" and sharedWithMe = true",'id,name,mimeType,trashed,appProperties,ownedByMe',500),result=[];
+  for(const m of rows){
+   const id=m.appProperties?.source;if(!validId(id)||!hasMeta(m,id))continue;
+   try{const s=await verifySource(id);if(!s.ownedByMe&&!s.capabilities?.canEdit)result.push({source:id,meta:m.id,name:s.name})}catch{}
+  }return result
+ }
+ async function renderShared(){
+  sharedList=await sharedAlbums();const el=$c('collabSharedList');el.replaceChildren();
+  for(const item of sharedList){const b=document.createElement('button');b.type='button';b.className='collab-shared-row';b.textContent=item.name+' ›';b.onclick=()=>void run(()=>openInvited(item));el.append(b)}
+  if(!el.children.length)el.textContent='Noch keine geteilten Alben.';status('');
+ }
+ async function openInvited(item){
+  if(!atHome)throw Error('Bitte zuerst zur Startseite zurückkehren.');
+  const s=await verifySource(item.source),m=await inspectMeta(item);
+  if(!m.capabilities?.canAddChildren||!s.ownedByMe&&s.capabilities?.canEdit)throw Error('Die Freigabe ist nicht verfügbar oder die Originale sind nicht geschützt.');
+  const owner=session()?.owner;if(!owner)throw Error('Bitte Google verbinden.');
+  dialog.close();invite=null;history.replaceState(history.state,'',location.pathname+location.search);
+  preferredMeta.set('drive:'+owner+':'+item.source,item.meta);await api().openCatalog({id:item.source,name:s.name,owner});
+ }
+ function openShared(){dialogRecord=null;show('shared');if(session())void run(renderShared)}
+ function openJoin(){dialogRecord=null;show('join');if(session()&&invite)void run(()=>openInvited(invite))}
  $c('collabClose').onclick=()=>{if(!busy)dialog.close()};
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
- entry.onclick=()=>void openAlbum();action.onclick=()=>{$c('albumActionsDialog').close();void openAlbum()};detail.onclick=()=>void openAlbum(photos[index]?.driveId);
- home.onclick=()=>openJoin(invite||'');
- $c('collabConnect').onclick=()=>{dialog.close();api().connectExplorer();status('Bitte nach Google-Anmeldung erneut öffnen.');};
- $c('collabJoin').onclick=()=>void run(join);
- $c('collabAuthorize').onclick=$c('collabAuthAgain').onclick=()=>void run(authorize);
- $c('collabCreate').onclick=()=>void run(create);
- $c('collabInvite').onclick=()=>void run(invitePerson);
- $c('collabRefresh').onclick=()=>void run(async()=>{await refresh();status('Gemeinsame Metadaten aktualisiert.')});
- $c('collabCopy').onclick=()=>void run(async()=>{if(!meta||!source)throw Error('Kein Einladungslink verfügbar.');await navigator.clipboard.writeText(invitation());status('Einladungslink kopiert. Der Link ersetzt keine Google-Freigabe.')});
- $c('collabPicker').onclick=()=>void run(async()=>{if(!writeTarget)throw Error('Kein Ordner zur Auswahl.');await api().collaborationPickFolder(writeTarget,$c('collabPickerKey').value);$c('collabPickerPanel').hidden=true;writeTarget=null;status('Ordner autorisiert. Bitte die gewünschte Aktion erneut ausführen.')});
- $c('collabPhoto').onchange=()=>{selectPhoto=$c('collabPhoto').value;renderPhoto()};
- const comma=id=>cleanTags($c(id).value.split(','));
- $c('collabSaveName').onclick=()=>void run(()=>append('album.name',$c('collabName').value));
- $c('collabSaveAlbumTags').onclick=()=>void run(()=>append('album.tags',comma('collabAlbumTags')));
- $c('collabClearRating').onclick=()=>void run(()=>append('photo.'+selectPhoto+'.rating',0));
- $c('collabSavePhotoTags').onclick=()=>void run(()=>append('photo.'+selectPhoto+'.tags',comma('collabPhotoTags')));
- $c('collabAddMoment').onclick=()=>void run(()=>append('moment.'+crypto.randomUUID(),{name:$c('collabMomentName').value,from:$c('collabMomentFrom').value,to:$c('collabMomentTo').value}));
- function updateVisibility(){const r=current();entry.hidden=!r?.driveId;detail.hidden=!r?.driveId;action.hidden=!r?.driveId;home.hidden=!atHome}
- const observe=new MutationObserver(updateVisibility);observe.observe(document.body,{attributes:true,attributeFilter:['class']});observe.observe($c('albumTitle'),{childList:true});updateVisibility();
- if(location.hash.startsWith('#collab=')){invite=location.href;openJoin(invite);}
+ entry.onclick=()=>void openShare();action.onclick=()=>{$c('albumActionsDialog').close();void openShare()};home.onclick=openShared;
+ $c('collabConnect').onclick=()=>{dialog.close();api().connectExplorer()};
+ $c('collabRefreshShared').onclick=()=>void run(renderShared);$c('collabJoin').onclick=()=>void run(()=>openInvited(invite));
+ $c('collabShareForm').onsubmit=e=>{e.preventDefault();const value=$c('collabEmail').value;void run(()=>invitePerson(value))};
+ function updateVisibility(){
+  const r=current(),c=r&&contexts.get(r.id);entry.hidden=!r?.driveId;action.hidden=!r?.driveId;home.hidden=!atHome;
+  entry.querySelector('small').textContent=c?'Sterne, Tags und Momente gemeinsam':'Personen einladen';paintNotice()
+ }
+ function connected(){eventCache.clear();if(invite&&atHome)openJoin();else if(dialogMode==='shared'&&atHome)openShared();else if(dialogMode==='share'&&!atHome&&current()?.driveId)void openShare()}
+ function disconnected(){eventCache.clear();if(dialog.open)dialog.close();paintNotice()}
+ window.BildraumCollab={albumOpened,connected,disconnected};
+ const observe=new MutationObserver(updateVisibility);observe.observe(document.body,{attributes:true,attributeFilter:['class']});observe.observe($c('albumTitle'),{childList:true});
+ window.addEventListener('online',()=>{const c=contexts.get(currentFolderId);if(c)void reconcile(c)});
+ window.addEventListener('focus',()=>{const c=contexts.get(currentFolderId);if(c&&!document.hidden)void reconcile(c)});
+ setInterval(()=>{const c=contexts.get(currentFolderId);if(c&&!document.hidden&&!atHome)void reconcile(c)},15000);
+ updateVisibility();
+ if(location.hash.startsWith('#collab=')){invite=parseInvite(location.href);if(invite)openJoin()}
 })();
