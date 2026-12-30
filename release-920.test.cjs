@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync(__dirname+'/index.html','utf8'),drive=fs.readFileSync(__dirname+'/drive.js','utf8'),sw=fs.readFileSync(__dirname+'/sw.js','utf8'),sync=fs.readFileSync(__dirname+'/sync.js','utf8'),collab=fs.readFileSync(__dirname+'/collaboration.js','utf8');
+assert(html.includes('name="bildraum-version" content="9.2.0"'));assert(html.includes('rel="manifest"'));assert(html.includes('src="./pwa.js" defer'));assert(!html.includes('collaboration-staging/'));assert(!html.includes('data-stage-script'));assert(!html.includes('BildraumCollabStage'));
+assert(drive.includes("scope:scope+' '+appScope"));assert(drive.includes('canAppData=google.accounts.oauth2.hasGrantedAllScopes(r,appScope)'));assert(drive.includes("async function filmRequest(path,params={},options={})"));assert(!drive.includes('Filmfreigaben sind auf diesem Staging deaktiviert'));assert(drive.includes("google.accounts.oauth2.revoke(old"));
+assert(drive.includes('bildraum-collab-live-v1'));assert(collab.includes('bildraum-collab-live-v1'));assert(!collab.includes('bildraum-collab-staging-v1'));assert(collab.includes('ensureUnlinked'));assert(collab.includes('personalSyncProtection'));assert(collab.includes("id=\"collabEmail\" name=\"email\" type=\"email\" inputmode=\"email\""));assert(drive.includes("v.role===(path==='files/'+source+'/permissions'?'reader':'writer')"));
+assert(sw.includes("VERSION='9.2.0'"));for(const path of ['collaboration.js','collaboration.css','home-collections.js','home-collections.css'])assert(sw.includes("'"+path+"'"));
+const helper=sync.slice(sync.indexOf('function personalRegisterFilter('),sync.indexOf('function changes('));
+const f=vm.runInNewContext(helper+';personalRegisterFilter');
+const key=(...x)=>JSON.stringify(x),shared='drive:account:shared',normal='drive:account:private',photo='["drive:account:photo",0,0]',other='["drive:account:other",0,0]',alias='["bildraum:alias",0,0]';
+const regs={[key('rating',shared,photo)]:{v:2,t:1},[key('direct',photo)]:{v:4,t:2},[key('alias',shared,photo)]:{v:alias,t:1},[key('direct',alias)]:{v:1,t:1},[key('tag',shared,'tag')]:{v:'tag'},[key('timeRange',shared,'event')]:{v:{id:'event'}},[key('folder',shared)]:{v:null},[key('rating',normal,other)]:{v:5,t:1},[key('direct',other)]:{v:5,t:1}};
+const filter=f({folders:new Set([shared]),photos:new Set()},regs);
+assert.deepEqual(Object.keys(filter(regs)),[key('rating',normal,other),key('direct',other)]);
+assert.deepEqual(Object.keys(f(undefined,regs)(regs)),Object.keys(regs));
+assert(sync.includes('apply(owner,privateRegisters)'));assert(sync.includes('changes(priorBase,initial'));assert(sync.includes('normalizeDuplicates(owner,personal(registers)'));assert(sync.includes('const legacy=Object.fromEntries(Object.entries(registers)'));
+assert.equal(require('./home-collections.js').AREAS.length,8);
+console.log('PASS: 9.2.0 production storage/manifest, original appData OAuth and film routes, isolated cloud namespace, shared/private register filtering without tombstones, 8 home collections and offline precache.');
