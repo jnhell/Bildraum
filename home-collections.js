@@ -1,18 +1,22 @@
 'use strict';
 (()=>{
  const AREAS=[
-  ['recent','Zuletzt angesehen'],['tags','Ausgewählte Tags'],['shared','Geteilte Ordner'],['activity','Neue Aktivitäten'],
+  ['recent','Zuletzt angesehen'],['favorites','Favoriten'],['tags','Ausgewählte Tags'],['shared','Geteilte Ordner'],['activity','Neue Aktivitäten'],
   ['top','Top bewertete Bilder'],['forgotten','Lange nicht geöffnet'],['new','Neue Unterordner'],['frequent','Häufig besucht']
  ];
  const DAY=86400000,MAX=16,IDS=AREAS.map(a=>a[0]);
  const fold=s=>String(s??'').normalize('NFC').trim().toLocaleLowerCase('de');
- const order=values=>[...new Set([...(Array.isArray(values)?values.filter(id=>IDS.includes(id)):[]),...IDS])];
+ const order=values=>{
+  const saved=Array.isArray(values)?[...new Set(values.filter(id=>IDS.includes(id)))]:[];
+  if(saved.length&&!saved.includes('favorites'))saved.splice(saved.indexOf('recent')+1,0,'favorites');
+  return [...new Set([...saved,...IDS])]
+ };
  const prefs=raw=>({order:order(raw?.order),hidden:Array.isArray(raw?.hidden)?[...new Set(raw.hidden.filter(id=>IDS.includes(id)))]:[],tags:Array.isArray(raw?.tags)?[...new Set(raw.tags.filter(x=>typeof x==='string'&&x.trim()).map(fold))].slice(0,24):[],parent:raw?.parent&&/^[\w-]{1,200}$/.test(raw.parent.id)&&/^[\w-]{1,200}$/.test(raw.parent.owner)&&typeof raw.parent.name==='string'?{id:raw.parent.id,owner:raw.parent.owner,name:raw.parent.name.slice(0,200)}:null});
  function recordVisit(visits,id,now){const old=visits[id];visits[id]={last:now,count:Math.max(0,Number(old?.count)||0)+1};return visits[id]}
  function collections(records,visits,settings,now=Date.now()){
   const byTime=(a,b)=>(visits[b.id]?.last||0)-(visits[a.id]?.last||0);
   const known=records.filter(r=>visits[r.id]?.last>0),prior=records.filter(r=>!visits[r.id]?.last&&r.prefs?.last);
-  return {recent:[...known.slice().sort(byTime),...prior].slice(0,MAX),frequent:known.filter(r=>visits[r.id].count>=2).sort((a,b)=>visits[b.id].count-visits[a.id].count||byTime(a,b)).slice(0,MAX),forgotten:known.filter(r=>now-visits[r.id].last>=30*DAY).sort((a,b)=>visits[a.id].last-visits[b.id].last).slice(0,MAX),tags:settings.tags.map(tag=>({tag,items:records.filter(r=>r.tags?.some(t=>fold(t)===tag)).sort(byTime).slice(0,MAX)})).filter(x=>x.items.length)}
+  return {favorites:records.filter(r=>r.favorite).sort(byTime).slice(0,MAX),recent:[...known.slice().sort(byTime),...prior].slice(0,MAX),frequent:known.filter(r=>visits[r.id].count>=2).sort((a,b)=>visits[b.id].count-visits[a.id].count||byTime(a,b)).slice(0,MAX),forgotten:known.filter(r=>now-visits[r.id].last>=30*DAY).sort((a,b)=>visits[a.id].last-visits[b.id].last).slice(0,MAX),tags:settings.tags.map(tag=>({tag,items:records.filter(r=>r.tags?.some(t=>fold(t)===tag)).sort(byTime).slice(0,MAX)})).filter(x=>x.items.length)}
  }
  function ratingFor(p,record,ratings){const key=record?.identity?.aliases?.[p.key]||p.key;return record?.identity&&Object.hasOwn(record.ratingStates||{},key)?record.ratingStates[key]:ratings[key]||0}
  function remoteActivity(rows,visits){return rows.filter(r=>r.latest>(visits[r.id]?.last||0))}
@@ -26,7 +30,7 @@
  const account=()=>window.BildraumDrive?.syncSession()?.owner||null;
  const visible=()=>ready&&atHome&&!loading&&window.BildraumExplorer?.view?.()==='home'&&!BildraumAlbumTags.active();
  const eligible=r=>r&&!albumHidden(r.id)&&(!r.driveId||!account()||r.driveAccount===account());
- const known=()=>recentFolders.filter(eligible).map(r=>({...r,label:albumName(r),tags:BildraumAlbumTags.tags(r.id)}));
+ const known=()=>recentFolders.filter(eligible).map(r=>({...r,label:albumName(r),favorite:stageFavorite(r),tags:BildraumAlbumTags.tags(r.id)}));
  const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{navNotice('Startseiten-Einstellung konnte nicht gespeichert werden.');return false}};
  function saveConfig(){save(key,config);renderSignature='';scanSignature='';queue()}
  function screenChanged(){
@@ -62,18 +66,24 @@
  function dateLabel(time){return time?new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short',...(new Date(time).getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})}).format(time):''}
  function recordFrom(r){const existing=recentFolders.find(x=>x.id===r.id);return {...r,driveId:r.source||r.driveId,driveAccount:r.owner||r.driveAccount,label:existing?albumName(existing):r.label||r.name,count:existing?.count??r.count??null}}
  const coverData=r=>covers.get(r.id);
- function card(r,meta='',photo=null){
-  const data=photo||coverData(r),button=document.createElement('button');button.type='button';button.className='album-card br-home-card'+(photo?' br-home-photo':'');button.dataset.folderId=r.id;
+ function card(r,meta='',photo=null,kind='recent',size='large'){
+  const data=photo||coverData(r),button=document.createElement('button');button.type='button';button.className='album-card br-home-card'+(photo?' br-home-photo':'');button.dataset.folderId=r.id;button.dataset.kind=kind;button.dataset.size=size;
   const art=document.createElement('span');art.className='album-card-art br-home-card-art';
   if(data?.thumb instanceof Blob&&data.thumb.size){
    const image=document.createElement('img'),urlKey=data.thumb;let url=urls.get(urlKey);
    if(!url){url=URL.createObjectURL(data.thumb);urls.set(urlKey,url)}
    image.src=url;image.alt='';image.loading='lazy';image.decoding='async';image.draggable=false;
-   button.style.setProperty('--br-card-ratio',String(Math.max(.30,Math.min(3.2,Number(data.ratio)||1))));
+   button.style.setProperty('--br-card-ratio',String(Math.max(.15,Math.min(7,Number(data.ratio)||1))));
    image.onerror=()=>{image.remove();art.innerHTML=icon;art.classList.add('br-home-placeholder')};
-   art.append(image)
+   art.append(image);image.onload=()=>{if(image.naturalWidth&&image.naturalHeight)button.style.setProperty('--br-card-ratio',String(image.naturalWidth/image.naturalHeight))}
   }else{art.classList.add('br-home-placeholder');art.innerHTML=icon}
-  const copy=document.createElement('span');copy.className='album-card-copy';const title=document.createElement('strong');title.textContent=photo?photo.name:r.label||r.name;copy.append(title);
+  const copy=document.createElement('span');copy.className='album-card-copy';
+  if(kind==='favorites'||kind==='shared'||kind==='activity'||kind==='new'||kind==='frequent'){
+   const mark=document.createElement('span');mark.className='br-card-mark';mark.setAttribute('aria-hidden','true');
+   mark.innerHTML=({favorites:'<svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg>',shared:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m1-14a3 3 0 0 1 0 6m2 2c2 1 3 2 3 4v2"/></svg>',activity:'<span></span>',new:icon,frequent:'<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>'})[kind];
+   art.append(mark)
+  }
+  const title=document.createElement('strong');title.textContent=photo?photo.name:r.label||r.name;copy.append(title);
   if(meta){const small=document.createElement('small');small.textContent=meta;copy.append(small)}
   if(photo){const stars=document.createElement('span');stars.className='br-home-stars';stars.textContent='★★★★★';stars.setAttribute('aria-label','5 Sterne');copy.prepend(stars)}
   button.append(art,copy);button.onclick=()=>choose(r,photo);return button
@@ -82,6 +92,7 @@
   if(!visible())return;
   const records=known(),byId=new Map(records.map(r=>[r.id,r])),groups=collections(records,visits,config);
   const sets={recent:[{title:'Zuletzt angesehen',items:groups.recent.map(r=>[r,dateLabel(visits[r.id]?.last)||'Bereits angesehen'])}],
+   favorites:[{title:'Favoriten',items:groups.favorites.map(r=>[r,countLabel(r)])}],
    tags:groups.tags.map(g=>({title:records.flatMap(r=>r.tags).find(t=>fold(t)===g.tag)||g.tag,items:g.items.map(r=>[r,countLabel(r)])})),
    shared:[{title:'Geteilte Ordner',items:remoteData.folders.filter(eligible).slice(0,MAX).map(recordFrom).map(r=>[r,r.owned?'Von dir geteilt':'Mit dir geteilt'])}],
    activity:[{title:'Neue Aktivitäten',items:remoteActivity(remoteData.activity,visits).filter(eligible).slice(0,MAX).map(recordFrom).map(r=>[r,'Neue gemeinsame Änderungen · '+dateLabel(r.latest)])}],
@@ -90,17 +101,19 @@
    new:[{title:'Neue Unterordner',items:remoteData.children.filter(eligible).slice(0,MAX).map(recordFrom).map(r=>[r,dateLabel(r.created)])}],
    frequent:[{title:'Häufig besucht',items:groups.frequent.map(r=>[r,visits[r.id].count+' Besuche'])}]
   };
-  const display=config.order.filter(id=>!config.hidden.includes(id)).flatMap(id=>(sets[id]||[]).filter(g=>g.items.length).map(g=>({...g,id:id==='tags'?'tag:'+fold(g.title):id})));
+  const display=config.order.filter(id=>!config.hidden.includes(id)).flatMap(id=>(sets[id]||[]).filter(g=>g.items.length).map(g=>({...g,kind:id,id:id==='tags'?'tag:'+fold(g.title):id})));
   const signature=JSON.stringify([display.map(s=>[s.id,s.title,s.items.map(([r,m,p])=>[r.id,r.label||r.name,m,p?.key||coverData(r)?.key,!!(p||coverData(r))])]),remoteError,remoteBusy,config.hidden.length,config.tags.length,config.parent?.id,paintVersion]);
   if(signature===renderSignature)return;renderSignature=signature;
   // Preserve each rail's horizontal position when previews or remote items arrive.
   const positions=new Map([...host.querySelectorAll('.br-home-rail')].map(e=>[e.dataset.section,e.scrollLeft]));
   const oldUrls=new Map(urls);const used=new Set();for(const section of display)for(const [r,,p] of section.items){const thumb=(p||coverData(r))?.thumb;if(thumb)used.add(thumb)}const fragment=document.createDocumentFragment();
-  for(const g of display){
-   const section=document.createElement('section');section.className='album-section br-home-section';const head=document.createElement('div');head.className='album-section-head';
-   const heading=document.createElement('h2');heading.textContent=g.title;head.append(heading);section.append(head);
+  for(const [sectionIndex,g] of display.entries()){
+   const section=document.createElement('section');section.className='album-section br-home-section';section.dataset.kind=g.kind;const head=document.createElement('div');head.className='album-section-head';
+   const heading=document.createElement('h2');heading.textContent=g.title;head.append(heading);
+   if(g.kind==='favorites'){const all=document.createElement('button');all.type='button';all.className='album-section-link';all.textContent='Alle Favoriten';all.onclick=()=>window.BildraumExplorer?.chooseFavorites();head.append(all)}
+   section.append(head);
    const rail=document.createElement('div');rail.className='album-rail br-home-rail';rail.dataset.section=g.id;rail.tabIndex=0;rail.setAttribute('aria-label',g.title);
-   for(const [r,m,p] of g.items)rail.append(card(r,m,p));section.append(rail);fragment.append(section)
+   for(const [i,[r,m,p]] of g.items.entries())rail.append(card(r,m,p,g.kind,(i+sectionIndex)%2===0?'large':'small'));section.append(rail);fragment.append(section)
   }
   if(!display.length){const empty=document.createElement('div');empty.className='br-home-empty';const p=document.createElement('p');p.textContent=config.hidden.length===IDS.length?'Alle Startseiten-Sections sind ausgeblendet.':remoteBusy?'Sammlungen werden geladen …':'Sobald du Alben öffnest, finden deine Erinnerungen hier ihren Platz.';empty.append(p);
    if(config.hidden.length!==IDS.length){const b=document.createElement('button');b.type='button';b.className='album-section-link';b.textContent='Zu deinen Favoriten';b.onclick=()=>window.BildraumExplorer?.chooseFavorites();empty.append(b);const d=document.createElement('button');d.type='button';d.className='album-section-link';d.textContent='Google Drive öffnen';d.onclick=()=>window.BildraumExplorer?.chooseDrive();empty.append(d)}
@@ -116,14 +129,14 @@
  }
  function countLabel(r){return Number.isSafeInteger(r.count)?r.count.toLocaleString('de-DE')+' '+(r.count===1?'Bild':'Bilder'):''}
  function scheduleScan(){
-  const records=known(),signature=JSON.stringify([records.map(r=>[r.id,r.count]),cacheRevision,Object.keys(ratings).length,visits,config.tags,config.hidden,Math.floor(Date.now()/60000)]);
+  const records=known(),signature=JSON.stringify([records.map(r=>[r.id,r.count,r.favorite]),cacheRevision,Object.keys(ratings).length,visits,config.tags,config.hidden,Math.floor(Date.now()/60000)]);
   if(signature===scanSignature)return;scanSignature=signature;
   clearTimeout(scanTimer);const serial=++scanSerial;scanTimer=setTimeout(()=>void scan(records,serial),180)
  }
  async function scan(records,serial){
   const alive=()=>visible()&&serial===scanSerial,scored=[];
   const selected=collections(records,visits,config);
-  const needed=new Set([...selected.recent,...selected.frequent,...selected.forgotten,...selected.tags.flatMap(t=>t.items),...remoteData.folders,...remoteData.children].map(r=>r.id));
+  const needed=new Set([...selected.favorites,...selected.recent,...selected.frequent,...selected.forgotten,...selected.tags.flatMap(t=>t.items),...remoteData.folders,...remoteData.children].map(r=>r.id));
   const ratingsEnabled=!config.hidden.includes('top')&&(Object.keys(ratings).length>0||Object.values(folderTags).some(r=>Object.values(r.ratingStates||{}).includes(5)));
   const candidates=records.filter(r=>needed.has(r.id)||ratingsEnabled);
   candidates.sort((a,b)=>Number(needed.has(b.id))-Number(needed.has(a.id))||(visits[b.id]?.last||0)-(visits[a.id]?.last||0));
@@ -197,6 +210,7 @@
   el('homeRemoveParent').hidden=!config.parent
  }
  function watchParent(parent){const normalized=prefs({parent}).parent;if(!normalized||normalized.owner!==account())return;config.parent=normalized;saveConfig();invalidateRemote();renderSettings();navNotice('Neue Unterordner von „'+parent.name+'“ werden auf der Startseite angezeigt.')}
+ el('homeManageFavorites').onclick=()=>{setSettings(false);let tries=0;const go=()=>{if(el('filterPanel').hidden){window.BildraumExplorer?.chooseFavorites();return}if(++tries<30)setTimeout(go,60)};go()};
  el('homeRemoveParent').onclick=()=>{config.parent=null;saveConfig();invalidateRemote();renderSettings()};
  el('homeChooseParent').onclick=()=>{
   const body=libraryModal('Überordner auswählen'),owner=account();
