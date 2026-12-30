@@ -1,20 +1,75 @@
-/* Staging-only: the landing-page rail/card language on the library sheet. */
+/* 9.2.1: a full-page photo collection home; no hero or draggable sheet. */
+body.home #homeArtwork,body.home #homeIdentity,body.home #homeSpace,body.home #empty #homeSheetHandle{display:none!important}
+body.home,body.home #empty,body.home #empty.stage-drive-view{background:#16171b}
+body.home #empty,body.home #empty.stage-drive-view{
+ display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+ width:100%;max-width:none;min-height:0;height:100dvh;max-height:100dvh;
+ margin:0;padding:0 0 var(--br-context-height);overflow:hidden;
+}
+body.home:has(#storageWarning:not([hidden])) #empty{height:calc(100dvh - var(--storage-warning-height,0px))}
+body.home #empty #homeLower,body.home #empty.stage-drive-view #homeLower{
+ display:flex;flex-direction:column;flex:1 1 0;min-height:0;max-height:none;height:auto;width:100%;
+ padding:0;gap:0;overflow:hidden;border:0;border-radius:0;box-shadow:none;background:#16171b;transition:none
+}
+body.home #homeSheetContent{
+ display:block;flex:1 1 0;min-height:0;min-width:0;width:100%;
+ overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y;
+ padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(var(--header-height,100px) - var(--br-context-height) + 24px) max(16px,env(safe-area-inset-left));
+ scroll-padding-bottom:calc(var(--header-height,100px) - var(--br-context-height) + 24px);scrollbar-width:none;
+}
+body.home #homeSheetContent::-webkit-scrollbar{display:none}
+body.home #empty #explorerSticky{margin-inline:calc(-1 * max(16px,env(safe-area-inset-left))) calc(-1 * max(16px,env(safe-area-inset-right)));padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+body.br-home header#navigation{left:max(var(--br-dock-edge),env(safe-area-inset-left));right:max(var(--br-dock-edge),env(safe-area-inset-right));margin-inline:auto}
+body.br-home #navigation.nav-hidden{transform:none;pointer-events:auto}
+body.br-home #brContext.nav-hidden{transform:none;visibility:visible;pointer-events:auto}
+#homeSearchToggle[hidden]{display:none!important}
+body.home:not(.br-home-search-open) #empty #albumSearch{display:none!important}
+body.home #empty #albumSearch{margin-bottom:20px}
 #brHomeCollections[hidden]{display:none!important}
-#brHomeCollections{--home-rail-height:clamp(116px,32vw,165px);min-width:0;width:100%;padding:0 0 16px}
-#brHomeCollections .br-home-section{padding:10px 0 17px;margin:0;max-width:none;min-width:0}
-#brHomeCollections .album-section-head{margin:0 0 8px;gap:8px}
-#brHomeCollections .album-section-head h2{color:#f4f4f4;font-size:clamp(17px,2.4vw,20px);line-height:1.25;font-weight:650;letter-spacing:-.02em}
-#brHomeCollections .br-home-rail{align-items:flex-start;gap:9px;padding:2px 2px 9px;margin:0 -2px;scroll-padding-inline:2px;touch-action:pan-x pan-y;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin}
+#brHomeCollections{--home-large:clamp(204px,56vw,300px);--home-small:clamp(154px,40vw,216px);min-width:0;width:100%;padding:0 0 16px}
+#brHomeCollections .br-home-section{padding:10px 0 24px;margin:0;max-width:none;min-width:0}
+#brHomeCollections .album-section-head{margin:0 0 10px;gap:8px;display:flex;align-items:center;justify-content:space-between}
+#brHomeCollections .album-section-head h2{color:#f4f4f4;font-size:clamp(19px,2.4vw,25px);line-height:1.2;font-weight:650;letter-spacing:-.025em;margin:0}
+#brHomeCollections .album-section-head .album-section-link{color:#ccc;font-size:13px;flex:none;min-height:44px;padding:0 2px}
+#brHomeCollections .br-home-rail{align-items:flex-end;gap:12px;padding:5px 16px 8px;margin:0 -16px;scroll-padding-inline:16px;touch-action:pan-x pan-y;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
+#brHomeCollections .br-home-rail::-webkit-scrollbar{display:none}
 #brHomeCollections .br-home-rail:focus-visible{outline:2px solid #fff;outline-offset:-2px;border-radius:12px}
-#brHomeCollections .br-home-card{--br-card-ratio:1.35;flex:0 0 auto;min-width:104px;width:clamp(104px,calc(var(--home-rail-height) * var(--br-card-ratio)),260px);max-width:76%;border-radius:var(--radius-image,12px);background:#292929;text-align:left;overflow:hidden;white-space:normal;scroll-snap-align:start}
-#brHomeCollections .br-home-card-art{display:flex;align-items:center;justify-content:center;width:100%;height:var(--home-rail-height);background:#202020;overflow:hidden}
-#brHomeCollections .br-home-card-art img{width:auto;height:auto;max-height:100%;max-width:100%;object-fit:contain;display:block;background:transparent}
-#brHomeCollections .br-home-placeholder{color:#b6b6b6;background:linear-gradient(155deg,#383838,#242424)}
-#brHomeCollections .br-home-placeholder svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
-#brHomeCollections .album-card-copy{gap:4px;padding:9px 10px 10px;display:grid;min-width:0}
-#brHomeCollections .album-card-copy strong{color:#f4f4f4;font-size:14px;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-#brHomeCollections .album-card-copy small{color:#c3c3c3;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
-#brHomeCollections .br-home-stars{color:#f8e5a9;font-size:12px;letter-spacing:.065em;line-height:1}
+#brHomeCollections .br-home-card{--br-card-ratio:1.35;--br-card-height:var(--home-large);flex:0 0 auto;min-width:112px;width:calc(var(--br-card-height) * var(--br-card-ratio));max-width:79vw;border-radius:12px;background:transparent;text-align:left;overflow:hidden;white-space:normal;scroll-snap-align:start;display:flex;flex-direction:column;gap:0;padding:0;margin:0;box-shadow:none;border:0;align-self:flex-end}
+#brHomeCollections .br-home-card[data-size=small]{--br-card-height:var(--home-small);max-width:60vw}
+#brHomeCollections .br-home-card-art{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:auto;aspect-ratio:var(--br-card-ratio);max-height:var(--br-card-height);background:#222326;overflow:hidden;border-radius:10px;flex:none}
+#brHomeCollections .br-home-card-art img{width:100%;height:100%;max-height:100%;max-width:100%;object-fit:contain;display:block;background:transparent}
+#brHomeCollections .br-home-placeholder{color:#b6b6b6;background:linear-gradient(155deg,#333438,#222327)}
+#brHomeCollections .br-home-placeholder>svg{width:35px;height:35px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+#brHomeCollections .album-card-copy{gap:4px;padding:9px 2px 6px;display:grid;min-width:0;width:100%;min-height:54px}
+#brHomeCollections .album-card-copy strong{color:#f4f4f4;font-size:15px;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+#brHomeCollections .album-card-copy small{color:#b9b9be;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+#brHomeCollections .br-home-stars{color:#f8e5a9;font-size:15px;letter-spacing:.065em;line-height:1}
+#brHomeCollections .br-card-mark{position:absolute;top:8px;right:8px;background:#141518d9;color:#fff;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;backdrop-filter:blur(8px)}
+#brHomeCollections .br-card-mark svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#brHomeCollections [data-kind=favorites] .br-card-mark svg{fill:#fff;stroke:#fff}
+#brHomeCollections .br-home-card:is([data-kind=favorites],[data-kind=shared],[data-kind=new]){background:#292a2e}
+#brHomeCollections .br-home-card:is([data-kind=favorites],[data-kind=shared],[data-kind=new]) .album-card-copy{padding:10px 11px 12px}
+#brHomeCollections [data-kind=shared] .br-card-mark{color:#e1edeb}
+#brHomeCollections .br-home-card[data-kind=activity]{background:linear-gradient(160deg,#293435,#242629 62%);border:1px solid #849f9b36}
+#brHomeCollections .br-home-card[data-kind=activity] .album-card-copy{padding:10px 11px 12px}
+#brHomeCollections [data-kind=activity] .br-card-mark>span{width:9px;height:9px;border-radius:50%;background:#c9e8d7;box-shadow:0 0 0 3px #c9e8d733}
+#brHomeCollections [data-kind=activity] .album-card-copy small{color:#c3dfd2}
+#brHomeCollections .br-home-section[data-kind=tags] .album-section-head h2{border:1px solid #ffffff27;border-radius:999px;padding:6px 13px;font-size:16px;letter-spacing:0}
+#brHomeCollections .br-home-card[data-kind=tags] .br-home-card-art{border-radius:8px}
+#brHomeCollections .br-home-card[data-kind=top] .album-card-copy{gap:5px;padding:10px 2px 6px}
+#brHomeCollections .br-home-card[data-kind=top] .br-home-card-art{border-radius:3px}
+#brHomeCollections .br-home-card[data-kind=forgotten] .album-card-copy small{color:#c0b9ab}
+#brHomeCollections .br-home-card[data-kind=frequent] .br-card-mark{top:auto;bottom:8px}
+#brHomeCollections .br-home-card:active{opacity:.83;transform:scale(.985)}
+@media(min-width:768px){
+ body.home #homeSheetContent{padding-inline: max(clamp(24px,4vw,64px),env(safe-area-inset-left)) max(clamp(24px,4vw,64px),env(safe-area-inset-right))}
+ body.home #empty #explorerSticky{margin-inline:0;padding-inline:0}
+ #brHomeCollections{--home-large:clamp(260px,28vw,390px);--home-small:clamp(194px,20vw,275px)}
+ #brHomeCollections .br-home-card{max-width:min(65vw,650px)}
+ #brHomeCollections .br-home-card[data-size=small]{max-width:min(45vw,430px)}
+ #brHomeCollections .br-home-section{padding-bottom:32px}
+ #brHomeCollections .br-home-rail{gap:18px}
+}
 #brHomeCollections .br-home-empty{padding:6px 0 12px;color:#c5c6c9;display:grid;gap:2px}
 #brHomeCollections .br-home-empty p{margin:0 0 7px;font-size:14px;line-height:1.5}
 #brHomeCollections .br-home-empty button{justify-self:start}
@@ -40,5 +95,5 @@ body.home #empty.stage-home-collections-view #collabHomeEntry{display:none!impor
 /* Four icon targets and an active label fit compactly on phones. */
 @media(max-width:410px){body.br-home #navigation{--br-home-target:46px;--br-home-icon:23px;--br-home-label-pad:7px;--br-home-label-size:12px}}
 @media(max-width:335px){body.br-home #navigation{--br-home-target:44px;--br-home-icon:22px;--br-home-label-size:11px;--br-home-label-pad:5px}}
-@media(min-width:768px){#brHomeCollections{--home-rail-height:136px}#brHomeCollections .br-home-card{max-width:84%}}
+
 @media(prefers-reduced-motion:reduce){#homeSectionOrder li{transition:none}}
