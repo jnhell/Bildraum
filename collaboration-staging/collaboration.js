@@ -83,7 +83,7 @@
  <p id="collabContext"></p>
  <div id="collabConnectPanel" hidden><button type="button" class="primary" id="collabConnect">Mit Google verbinden</button></div>
  <div id="collabSharePanel" hidden>
-  <form id="collabShareForm"><label for="collabEmail">Person hinzufügen</label><input id="collabEmail" type="email" placeholder="E-Mail-Adresse" autocomplete="email" required><p class="collab-role">Kann Sterne, Tags und Momente bearbeiten. Originalfotos bleiben geschützt.</p><p id="collabConsentHint" hidden>Beim ersten Teilen fragt Google nach Zugriff auf deine Drive-Dateien. Bildraum verwendet diese Freigabe hier nur für die Zugriffsverwaltung und Albumdaten.</p><button class="primary collab-full" id="collabInvite" type="submit">Teilen</button></form>
+  <form id="collabShareForm"><label for="collabEmail">Person hinzufügen</label><input id="collabEmail" name="email" type="email" inputmode="email" placeholder="E-Mail-Adresse" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" required><p class="collab-role">Kann Sterne, Tags und Momente bearbeiten. Originalfotos bleiben geschützt.</p><p id="collabConsentHint" hidden>Beim ersten Teilen fragt Google nach Zugriff auf deine Drive-Dateien. Bildraum verwendet diese Freigabe hier nur für die Zugriffsverwaltung und Albumdaten.</p><button class="primary collab-full" id="collabInvite" type="submit">Teilen</button></form>
   <div class="collab-section" id="collabPeople"><h3>Personen mit Zugriff</h3><div id="collabPerms" class="collab-perms"></div></div>
  </div>
  <div id="collabParticipantPanel" hidden><p>Alle sehen und bearbeiten dieselben Sterne, Tags und Momente.</p></div>
@@ -298,7 +298,7 @@
   try{await fn()}catch(e){status(e.message||'Aktion fehlgeschlagen.')}
   finally{busy=false;buttons.forEach(b=>b.disabled=false);showPanels()}
  }
- function show(mode){dialogMode=mode;sourceInfo=null;shareMeta=null;status('');showPanels();if(!dialog.open)dialog.showModal()}
+ function show(mode){dialogMode=mode;sourceInfo=null;shareMeta=null;status('');showPanels();if(!dialog.open)dialog.showModal();fitOpenDialogs()}
  async function renderPerms(){
   const el=$c('collabPerms');el.replaceChildren();if(!shareMeta){el.textContent='Nur du';return}
   const [original,shared]=await Promise.all([permissions(dialogRecord.driveId),permissions(shareMeta)]),ul=document.createElement('ul');
@@ -320,7 +320,7 @@
  async function openShare(){
   dialogRecord=current();if(!dialogRecord?.driveId)return;show('share');$c('collabEmail').value='';
   if(!session())return;
-  await run(async()=>{sourceInfo=await verifySource(dialogRecord.driveId);shareMeta=contexts.get(dialogRecord.id)?.meta||await discover(dialogRecord.driveId);showPanels();if(sourceInfo.ownedByMe)await renderPerms();status('')})
+  await run(async()=>{sourceInfo=await verifySource(dialogRecord.driveId);shareMeta=contexts.get(dialogRecord.id)?.meta||await discover(dialogRecord.driveId);showPanels();if(sourceInfo.ownedByMe&&sourceInfo.capabilities?.canShare){await renderPerms();status('')}else status('Nur der Eigentümer mit Freigaberecht kann weitere Personen einladen.')})
  }
  async function initShared(record){
   const src=await verifySource(record.driveId),root=await get('files/root',{fields:'id'});
