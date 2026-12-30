@@ -1,7 +1,7 @@
 #stageBootstrapStatus{position:fixed;inset:0;display:grid;place-items:center;z-index:99999;background:#171719;color:#fff;padding:24px;text-align:center}
 #collabEntry{display:flex;align-items:center;gap:12px;width:calc(100% - 32px);max-width:760px;margin:12px auto;padding:12px;border:1px solid #444;border-radius:12px;background:#242426;color:#eee;text-align:left}
-#collabEntry[hidden],#collabDetailEntry[hidden]{display:none}
-#collabEntry svg,#collabDetailEntry svg{width:24px;height:24px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.75}
+#collabEntry[hidden]{display:none}
+#collabEntry svg{width:24px;height:24px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.75}
 #collabEntry small{display:block;color:#a8a8ad;font-size:12px;margin-top:3px}
 #collabEntry .collab-arrow{margin-left:auto}
 #collabDialog{width:min(94vw,560px);max-height:88dvh;overflow:auto;background:#202022;color:#eee;border:1px solid #48484a;border-radius:18px;padding:18px;box-sizing:border-box}
@@ -16,14 +16,23 @@
 #collabDialog .collab-row>input{flex:1;min-width:120px}
 #collabDialog .collab-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #collabDialog .collab-section{border-top:1px solid #434346;padding-top:8px;margin-top:14px}
-#collabDialog .collab-stars{display:flex;gap:5px;margin:5px 0}
-#collabDialog .collab-stars button{flex:1;min-width:34px;padding:3px;font-size:25px;border:0;background:#29292c;color:#777}
-#collabDialog .collab-stars button[aria-pressed=true]{color:#fff;background:#3c3c40}
 #collabDialog a{color:#e1e1e5;text-decoration:underline;font-size:13px}
 #collabDialog ul{list-style:none;padding:0;margin:6px 0}
 #collabDialog li{padding:9px 0;border-bottom:1px solid #3c3c40;font-size:13px;overflow-wrap:anywhere}
 #collabDialog #collabStatus{position:sticky;bottom:0;background:#202022;padding:8px 0;margin:8px 0 0;color:#fff}
 #collabDialog .collab-perms{max-height:190px;overflow:auto}
 #collabDialog [hidden]{display:none!important}
-#collabDetailEntry{margin:4px 8px;min-height:42px}
 #albumSpectrum .spectrum-teasers button,#albumSpectrum .spectrum-teasers button.light-tone{background:linear-gradient(180deg,color-mix(in srgb,var(--spectrum-color,#292929) 62%,#292929) 0%,color-mix(in srgb,var(--spectrum-color,#292929) 35%,#292929) 36%,color-mix(in srgb,var(--spectrum-color,#292929) 20%,#292929) 100%)}
+/* Sharing is a single focused task; all photo metadata stays in the normal UI. */
+#collabEntry{width:calc(100% - 32px);max-width:760px;margin:9px auto;padding:10px 12px}
+#collabHomeEntry{display:block;width:100%;margin:12px 0;padding:12px 14px;min-height:44px;background:#28282b;border:1px solid #444;color:#eee;border-radius:10px;text-align:left}
+#collabHomeEntry[hidden],#collabSyncNotice[hidden]{display:none!important}
+#collabDialog{max-width:440px}
+#collabDialog .collab-full{width:100%;margin:4px 0}
+#collabDialog #collabEmail{font-size:16px;min-height:48px}
+#collabDialog .collab-role{margin-top:0;font-size:13px;color:#c5c5c9}
+#collabDialog #collabConsentHint{font-size:12px;color:#a6a6aa}
+#collabDialog #collabPerms li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#collabDialog #collabPerms li button{flex-shrink:0;font-size:12px;min-height:36px}
+#collabDialog .collab-shared-row{display:block;width:100%;text-align:left;margin-bottom:8px}
+#collabSyncNotice{position:fixed;left:50%;bottom:calc(116px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:90;max-width:min(90vw,440px);padding:10px 15px;border-radius:20px;border:1px solid #5f5f64;background:#262629;color:white;font:inherit;font-size:12px;box-shadow:0 3px 14px #0008;white-space:normal;text-align:center}
