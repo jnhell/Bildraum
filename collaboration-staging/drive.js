@@ -841,5 +841,17 @@ async function warmCatalog(rec,signal,budget=8*1024*1024){
  if(valid()){artworkSignature='';queueHomeArtwork()}
  return used;
 }
-window.BildraumDrive={authorizeCollaboration,collaborationReady,collaborationRequest,heroScreen,hasPreview,previewSource,paintPreview,canUpgradeGrid,detailPreview,peekCatalog,resolveCatalogPath,explorerCanWarm:()=>navigator.onLine&&!slowConnection(),inspectCatalog,registerCatalog,openCatalog,connectExplorer,warmCatalog,explorerConnected:connected,explorerOwner:()=>connected()?account:null,xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
+// A dashboard tile may use one small Drive preview. No original downloads.
+async function dashboardCover(record,signal){
+ if(!connected()||!atHome||loading||document.hidden||slowConnection()||record.driveAccount!==account||!validId(record.driveId)||albumHidden(record.id))return null;
+ const owner=account,valid=()=>connected()&&account===owner&&!signal?.aborted&&atHome&&!loading&&!albumHidden(record.id);
+ const rows=await request('files',{q:"'"+record.driveId+"' in parents and trashed = false and mimeType contains 'image/'",fields:'files('+catalogFields+')',pageSize:8,orderBy:'modifiedTime desc'},signal);
+ if(!valid())return null;
+ for(const m of (rows.files||[]).filter(explorerCore.isPhoto).slice(0,3)){
+  if(!valid())return null;
+  const p=asPhoto(m,null,owner),thumb=await remoteThumb({abort:{signal}},p,512*1024);
+  if(thumb?.size&&valid())return {key:p.key,name:p.name,ratio:p.ratio,thumb};
+ }return null
+}
+window.BildraumDrive={dashboardCover,authorizeCollaboration,collaborationReady,collaborationRequest,heroScreen,hasPreview,previewSource,paintPreview,canUpgradeGrid,detailPreview,peekCatalog,resolveCatalogPath,explorerCanWarm:()=>navigator.onLine&&!slowConnection(),inspectCatalog,registerCatalog,openCatalog,connectExplorer,warmCatalog,explorerConnected:connected,explorerOwner:()=>connected()?account:null,xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
 })();
