@@ -29,7 +29,13 @@
 #collabHomeEntry[hidden],#collabSyncNotice[hidden]{display:none!important}
 #collabDialog{max-width:440px}
 #collabDialog .collab-full{width:100%;margin:4px 0}
-#collabDialog #collabEmail{font-size:16px;min-height:48px}
+/* The app deliberately hides generic inputs. Restore the actual email control. */
+#collabDialog #collabEmail:not([hidden]){
+ display:block;visibility:visible;opacity:1;min-width:0;width:100%;min-height:48px;
+ font-size:16px;user-select:text;-webkit-user-select:text;touch-action:manipulation;pointer-events:auto;
+}
+#collabDialog #collabEmail:focus{outline:2px solid #ddd;outline-offset:1px}
+#collabDialog[open]{position:fixed;inset:auto;top:var(--dialog-top,50dvh);left:var(--dialog-left,50vw);transform:translate(-50%,-50%);margin:0;max-height:var(--dialog-max-height,calc(100dvh - 24px));max-width:min(440px,var(--dialog-max-width,calc(100vw - 24px)));overflow-y:auto;overscroll-behavior:contain;scroll-padding:12px}
 #collabDialog .collab-role{margin-top:0;font-size:13px;color:#c5c5c9}
 #collabDialog #collabConsentHint{font-size:12px;color:#a6a6aa}
 #collabDialog #collabPerms li{display:flex;align-items:center;justify-content:space-between;gap:8px}
