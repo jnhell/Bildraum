@@ -95,8 +95,11 @@ const BildraumNavigation=(()=>{
    el('brEdit').disabled=!photos[index];el('brShare').disabled=!photos[index];el('brInfo').disabled=!photos[index];
   }
   context.hidden=!showContext;
-  const obstructed=!menuVisible||!el('filterPanel').hidden;
-  context.classList.toggle('nav-hidden',!menuVisible);
+  el('homeSearchToggle').hidden=!home;
+  const shown=home||menuVisible;
+  const obstructed=!shown||!el('filterPanel').hidden;
+  context.classList.toggle('nav-hidden',!shown);
+  if(home)bar.classList.remove('nav-hidden');
   context.classList.toggle('br-scrolled',window.scrollY>24);
   context.inert=!showContext||obstructed;
   bar.inert=timeline||work||obstructed;
@@ -179,16 +182,9 @@ const BildraumNavigation=(()=>{
   for(const {panel} of docks)observer.observe(panel);
  }
  window.addEventListener('resize',queueIndicators,{passive:true});
- function homeScroller(){return matchMedia('(min-width:768px)').matches?el('homeLower'):el('homeSheetContent');}
- function onHomeScroll(event){
-  if(mode!=='home'||event.currentTarget!==homeScroller()||!el('filterPanel').hidden)return;
-  const target=event.currentTarget,y=Math.max(0,target.scrollTop),max=Math.max(0,target.scrollHeight-target.clientHeight);
-  if(y<=8||y>=max-8){homeAnchor=y;setMenu(true);return;}
-  homeAnchor=menuVisible?Math.min(homeAnchor,y):Math.max(homeAnchor,y);
-  if((menuVisible?y-homeAnchor:homeAnchor-y)>=menuScrollDistance){homeAnchor=y;setMenu(!menuVisible);}
- }
- for(const id of ['homeLower','homeSheetContent'])el(id).addEventListener('scroll',onHomeScroll,{passive:true});
- for(const id of ['homeFavoritesTab','homeDriveTab'])el(id).addEventListener('click',()=>{homeAnchor=homeScroller().scrollTop;setMenu(true);});
+ function homeScroller(){return el('homeSheetContent');}
+ // Both home surfaces keep the floating dock and black utility bar visible.
+ for(const id of ['homeDiscoverTab','homeDriveTab'])el(id).addEventListener('click',()=>setMenu(true));
  window.addEventListener('scroll',()=>{
   if(!context.hidden&&mode==='landing')context.classList.toggle('br-scrolled',window.scrollY>24);
  },{passive:true});
