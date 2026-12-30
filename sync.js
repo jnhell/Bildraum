@@ -59,6 +59,23 @@ function validEntry(k,v,owner){
 }
 function newer(a,b){return !b||a.t>b.t||a.t===b.t&&a.id>b.id;}
 function merge(target,entries,owner){for(const [k,e] of Object.entries(entries||{})){if(!e||!Number.isSafeInteger(e.t)||e.t<0||typeof e.id!=='string'||e.id.length>200||!validEntry(k,e.v,owner))throw Error('Ungültige Synchronisationsdaten');if(newer(e,target[k]))target[k]=e;}return target;}
+// The shared Drive registers are authoritative for shared albums. Keep existing
+// personal registers and checkpoints as a recovery copy, but do not replay or
+// emit deltas/tombstones for those albums (including legacy direct star keys).
+function personalRegisterFilter(inventory,...sources){
+ const folders=inventory?.folders||new Set(),photos=new Set(inventory?.photos||[]);
+ for(const source of sources)for(const [k,value] of Object.entries(source||{})){
+  let parts;try{parts=JSON.parse(k)}catch{continue}
+  const [kind,folder,photo]=parts;
+  if(folders.has(folder)&&['rating','assign','alias'].includes(kind)&&typeof photo==='string'){
+   photos.add(photo);if(kind==='alias'){const v=typeof value==='string'?value:value?.v;if(typeof v==='string')photos.add(v)}
+  }
+ }
+ return source=>Object.fromEntries(Object.entries(source||{}).filter(([k])=>{
+  const [kind,id]=JSON.parse(k);
+  return kind==='direct'?!photos.has(id):!folders.has(id);
+ }));
+}
 function changes(before,after,stamp,id){const out=map();for(const k of new Set([...Object.keys(before||{}),...Object.keys(after)])){if(!own(after,k)){if(own(before||{},k))out[k]={v:null,t:stamp,id};}else if(!own(before||{},k)||!equal(before[k],after[k]))out[k]={v:after[k],t:stamp,id};}return out;}
 // Persist duplicate-tag reconciliation in the existing v1 register format.
 // The newest assignment or removal wins, including removals on the canonical ID.
@@ -236,23 +253,25 @@ async function run(owner){
  session(owner);
  const state=await store(owner)||{base:null,registers:map(),seen:[],clock:0};
  const registers=map();merge(registers,state.registers,owner);
- const initial=snapshot(owner),seen=new Set(state.seen||[]),timelineSeen=new Set(state.timelineSeen||[]);
+ const inventory=await window.BildraumCollab?.personalSyncProtection?.(owner);
+ const rawInitial=snapshot(owner),seen=new Set(state.seen||[]),timelineSeen=new Set(state.timelineSeen||[]);
  say('Synchronisationsdateien werden gesucht …');
  const files=await list(owner);
  const cloud=await readCloud(owner,registers,seen,timelineSeen,files,state.checkpoint);
  session(owner);
  await Metadata.ready();
- const now=snapshot(owner),id=device+'-'+crypto.randomUUID(),maxTime=Object.values(registers).reduce((n,e)=>Math.max(n,e.t),state.clock||0),stamp=Math.max(Date.now(),maxTime+1);
+ const rawNow=snapshot(owner),personal=personalRegisterFilter(inventory,rawInitial,rawNow,state.base,registers),personalSnapshot=()=>personal(snapshot(owner));
+ const initial=personal(rawInitial),now=personal(rawNow),priorBase=state.base===null?null:personal(state.base),id=device+'-'+crypto.randomUUID(),maxTime=Object.values(registers).reduce((n,e)=>Math.max(n,e.t),state.clock||0),stamp=Math.max(Date.now(),maxTime+1);
  // First import is additive: never infer deletions from a device with no prior baseline.
- const seed=state.base===null?changes(map(),initial,0,id):changes(state.base,initial,stamp,id);
+ const seed=priorBase===null?changes(map(),initial,0,id):changes(priorBase,initial,stamp,id);
  const edits=changes(initial,now,stamp,id);Object.assign(seed,edits);
- if(state.base&&Object.keys(seed).some(k=>seed[k].v===null)&&!Object.keys(now).length){
+ if(priorBase&&Object.keys(seed).some(k=>seed[k].v===null)&&!Object.keys(now).length){
   throw Error('Lokale Metadaten fehlen. Automatische Löschung in Drive gestoppt.');
  }
  // A missing local record is not an edit. Let apply() restore it from the
  // saved registers. Explicit removals keep the record and set ratings to 0.
  const protectedRatings=new Set();
- for(const k of Object.keys(state.base||{})){
+ for(const k of Object.keys(priorBase||{})){
   const [kind,folder,photo]=JSON.parse(k);
   if(kind==='rating'&&now[k]===undefined&&now[key('folder',folder)]){
    protectedRatings.add(photo);
@@ -271,23 +290,23 @@ async function run(owner){
   if(seed[k]?.v===null)delete seed[k];
  }
  if(Object.keys(seed).length){say('Lokale Änderungen werden gesichert …');await sendChanges(owner,seed,id,registers,seen,timelineSeen);}
- session(owner);const cleanupId=device+'-'+crypto.randomUUID(),cleanup=normalizeDuplicates(owner,registers,stamp+1,cleanupId);if(Object.keys(cleanup).length)await sendChanges(owner,cleanup,cleanupId,registers,seen,timelineSeen);
+ session(owner);const cleanupId=device+'-'+crypto.randomUUID(),cleanup=normalizeDuplicates(owner,personal(registers),stamp+1,cleanupId);if(Object.keys(cleanup).length)await sendChanges(owner,cleanup,cleanupId,registers,seen,timelineSeen);
  session(owner);
  // Capture any edits made while the network request was running; retry instead of overwriting.
- if(!equal(now,snapshot(owner))){again=true;return;}
+ if(!equal(now,personalSnapshot())){again=true;return;}
  const prior=snapshot(owner);
  // Preserve the first pre-sync state, rather than overwriting the recovery copy each cycle.
  if(state.base===null&&Object.keys(prior).length&&!await store(owner+':recovery'))await store(owner+':recovery',{at:Date.now(),data:prior});
- session(owner);if(!equal(now,snapshot(owner))){again=true;return;}
- say('Metadaten werden übernommen …');const remoteChanged=Object.entries(registers).some(([k,e])=>e.v===null?own(now,k):!equal(now[k],e.v));
+ session(owner);if(!equal(now,personalSnapshot())){again=true;return;}
+ say('Metadaten werden übernommen …');const privateRegisters=personal(registers),remoteChanged=Object.entries(privateRegisters).some(([k,e])=>e.v===null?own(now,k):!equal(now[k],e.v));
  if(remoteChanged){
   if(!await backup('sync'))throw Error('Wiederherstellungspunkt konnte nicht gespeichert werden.');
   await Metadata.ready();
   session(owner);
-  if(!equal(now,snapshot(owner))){again=true;return;}
+  if(!equal(now,personalSnapshot())){again=true;return;}
  }
- const librarySaved=remoteChanged?apply(owner,registers):Promise.resolve(true);
- const base=snapshot(owner);
+ const librarySaved=remoteChanged?apply(owner,privateRegisters):Promise.resolve(true);
+ const base=personalSnapshot();
  await Promise.all([saveQueue,tagQueue,recentQueue]);
  await Metadata.ready();
  if(recentStorage==='none')throw Error('Ordner konnten nicht gespeichert werden');
@@ -302,10 +321,11 @@ async function run(owner){
   catch(e){console.warn('Bildraum checkpoint not saved:',e);}
  }
  await Metadata.ready();
- if(!equal(base,snapshot(owner))){again=true;return;}
+ if(!equal(base,personalSnapshot())){again=true;return;}
  retries=0;lastError='';clearTimeout(retryTimer);say('Alles synchronisiert · '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));
 }
 async function sync(){
+ if(window.BildraumCollab?.shareBusy?.()){schedule(1500);return;}
  if(running){again=true;return;}const s=window.BildraumDrive?.syncSession();if(!s||!s.canAppData||!navigator.onLine){say(status());return;}
  lastOwner=s.owner;running=true;say('Wird synchronisiert …');
  try{if(navigator.locks?.request)await navigator.locks.request('bildraum-sync-'+s.owner,{ifAvailable:true},lock=>{if(!lock)throw Error('Abgleich läuft in einem anderen Fenster.');return run(s.owner);});else await run(s.owner);}
