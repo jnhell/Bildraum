@@ -27,3 +27,10 @@ assert(drive.includes("if(options.method&&options.method!=='GET')throw"));assert
 assert(drive.includes("v.role===(path==='files/'+source+'/permissions'?'reader':'writer')"));assert(!stage.includes('rel="manifest"'));assert(!stage.includes('data-src="./pwa.js"'));
 assert(stage.includes('data-src="./collaboration-staging/drive.js?v=2"'));
 console.log('PASS: shared register merge, concurrent independent ratings/tags/moments, tombstones, legacy migration, account-independent IDs, permission guards, standard UI hooks and isolated staging.');
+
+const css=fs.readFileSync(__dirname+'/collaboration.css','utf8');
+assert.match(css,/#collabDialog #collabEmail:not\(\[hidden\]\)\s*\{[^}]*display:block[^}]*pointer-events:auto/s);
+assert.match(js,/id="collabEmail" name="email" type="email" inputmode="email"/);
+assert(stage.includes('collaboration-staging/collaboration.css?v=3'));
+assert.match(css,/#collabDialog\[open\]\{[^}]*--dialog-max-height/);
+console.log('PASS: email field overrides global input hiding and uses accessible mobile dialog geometry.');
