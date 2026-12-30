@@ -69,7 +69,17 @@
    }
   }return result
  }
- if(typeof module==='object'&&module.exports){module.exports={invitePlan,validId,validEntry,delta,applyDelta,mergeEvents,photoId,localPhotoKey,key};return}
+ function incomingActivity(changed,owned,visited){
+  const ownedBySource=new Map(owned.map(f=>[f.source,f])),counts=new Map();
+  for(const e of changed){
+   const f=ownedBySource.get(e.appProperties?.source),t=Date.parse(e.createdTime);
+   const other=Array.isArray(e.owners)&&e.owners.length?e.owners.every(o=>o.me===false):e.lastModifyingUser?.me===false;
+   if(!f||!e.parents?.includes(f.meta)||!other||!Number.isFinite(t)||t<=(visited[f.id]?.last||0))continue;
+   const prev=counts.get(f.id)||{...f,count:0,latest:0};prev.count++;prev.latest=Math.max(prev.latest,t);counts.set(f.id,prev)
+  }
+  return [...counts.values()].sort((a,b)=>b.latest-a.latest)
+ }
+ if(typeof module==='object'&&module.exports){module.exports={invitePlan,validId,validEntry,delta,applyDelta,mergeEvents,photoId,localPhotoKey,key,incomingActivity};return}
  if(!window.BildraumCollabStage)return;
  const $c=id=>document.getElementById(id),api=()=>window.BildraumDrive,session=()=>api()?.syncSession(), current=()=>currentAlbumRecord();
  const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m8-8a4 4 0 1 0 0 8"/></svg>';
@@ -362,7 +372,7 @@
   }
   const confirmed=invitePlan(await permissions(c.source),who),shared=(await permissions(c.meta)).some(p=>p.type==='user'&&!p.deleted&&email(p.emailAddress)===who&&p.role==='writer');
   if(!confirmed.reader||!shared)throw Error('Google hat beide Freigaben noch nicht bestätigt. Bitte erneut prüfen.');
-  $c('collabEmail').value='';await renderPerms();updateVisibility();status(notified?'Mit '+who+' geteilt. Die Einladung wurde per E-Mail verschickt.':who+' hat bereits Zugriff.');
+  $c('collabEmail').value='';await renderPerms();updateVisibility();window.BildraumHomeCollections?.invalidateRemote();status(notified?'Mit '+who+' geteilt. Die Einladung wurde per E-Mail verschickt.':who+' hat bereits Zugriff.');
  }
  async function sharedAlbums(){
   const rows=await list(markerQuery+" and sharedWithMe = true",'id,name,mimeType,trashed,appProperties,ownedByMe',500),result=[];
@@ -370,6 +380,32 @@
    const id=m.appProperties?.source;if(!validId(id)||!hasMeta(m,id))continue;
    try{const s=await verifySource(id);if(!s.ownedByMe&&!s.capabilities?.canEdit)result.push({source:id,meta:m.id,name:s.name})}catch{}
   }return result
+ }
+ // Read-only dashboard discovery, only for the currently connected account.
+ async function homeShared(visited={}){
+  const owner=session()?.owner;if(!owner)return {folders:[],activity:[]};
+  const rows=await list(markerQuery,'id,name,mimeType,trashed,appProperties,ownedByMe,shared',500);
+  const folders=[];
+  for(let i=0;i<rows.length;i+=6){
+   if(session()?.owner!==owner)throw Error('Google-Konto gewechselt.');
+   const matches=await Promise.all(rows.slice(i,i+6).map(async m=>{
+    const source=m.appProperties?.source;
+    if(!validId(source)||!hasMeta(m,source)||m.ownedByMe&&m.shared!==true)return null;
+    if(albumHidden('drive:'+owner+':'+source))return null;
+    try{const src=await verifySource(source);if(!src.ownedByMe&&src.capabilities?.canEdit)return null;return {id:'drive:'+owner+':'+source,source,meta:m.id,name:src.name,owner,owned:!!src.ownedByMe}}catch{return null}
+   }));folders.push(...matches.filter(Boolean))
+  }
+  const unique=[...new Map(folders.map(f=>[f.id,f])).values()],owned=unique.filter(f=>f.owned);
+  let activity=[],activityError="";
+  if(owned.length)try{
+   // Event files are created once; Drive supplies their authenticated author.
+   // Never infer an author from the payload or count one's own event as new.
+   const since=Math.min(...owned.map(f=>Number(visited[f.id]?.last)||0));
+   const changed=await list("trashed = false and appProperties has { key='bildraumCollabEvent' and value='"+MARK+"' }"+(since?" and createdTime > '"+new Date(since).toISOString()+"'":''),'id,createdTime,parents,appProperties,owners(me),lastModifyingUser(me)',6000);
+   activity=incomingActivity(changed,owned,visited)
+  }catch(e){activityError=e.message||"Aktivitäten konnten nicht geladen werden."}
+  if(session()?.owner!==owner)throw Error('Google-Konto gewechselt.');
+  return {folders:unique,activity,activityError}
  }
  async function renderShared(){
   sharedList=await sharedAlbums();const el=$c('collabSharedList');el.replaceChildren();
@@ -396,9 +432,9 @@
   const r=current(),c=r&&contexts.get(r.id);entry.hidden=!r?.driveId;action.hidden=!r?.driveId;home.hidden=!atHome;
   entry.querySelector('small').textContent=c?'Sterne, Tags und Momente gemeinsam':'Personen einladen';paintNotice()
  }
- function connected(){eventCache.clear();if(invite&&atHome)openJoin();else if(dialogMode==='shared'&&atHome)openShared();else if(dialogMode==='share'&&!atHome&&current()?.driveId)void openShare()}
- function disconnected(){eventCache.clear();if(dialog.open)dialog.close();paintNotice()}
- window.BildraumCollab={albumOpened,connected,disconnected};
+ function connected(){window.BildraumHomeCollections?.invalidateRemote();eventCache.clear();if(invite&&atHome)openJoin();else if(dialogMode==='shared'&&atHome)openShared();else if(dialogMode==='share'&&!atHome&&current()?.driveId)void openShare()}
+ function disconnected(){window.BildraumHomeCollections?.invalidateRemote();eventCache.clear();if(dialog.open)dialog.close();paintNotice()}
+ window.BildraumCollab={albumOpened,connected,disconnected,homeShared,openHomeShared:async item=>{try{await openInvited(item)}catch(e){navNotice(e.message||"Album konnte nicht geöffnet werden.")}}};
  const observe=new MutationObserver(updateVisibility);observe.observe(document.body,{attributes:true,attributeFilter:['class']});observe.observe($c('albumTitle'),{childList:true});
  window.addEventListener('online',()=>{const c=contexts.get(currentFolderId);if(c)void reconcile(c)});
  window.addEventListener('focus',()=>{const c=contexts.get(currentFolderId);if(c&&!document.hidden)void reconcile(c)});
