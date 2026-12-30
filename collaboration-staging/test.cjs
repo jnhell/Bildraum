@@ -25,7 +25,7 @@ assert(!js.includes('collabPickerKey'));assert(!js.includes('collabPersonal'));a
 assert(js.includes('Metadata.write=function'));assert(js.includes('saveLibrary=function'));assert(js.includes('sharedWithMe = true'));assert(js.includes('sendNotificationEmail:false'));assert(js.includes('sendNotificationEmail:true'));
 assert(drive.includes("if(options.method&&options.method!=='GET')throw"));assert(!drive.includes('oauth2.revoke('));assert(!drive.includes("scope:scope+' '+appScope"));
 assert(drive.includes("v.role===(path==='files/'+source+'/permissions'?'reader':'writer')"));assert(!stage.includes('rel="manifest"'));assert(!stage.includes('data-src="./pwa.js"'));
-assert(stage.includes('data-src="./collaboration-staging/drive.js?v=2"'));
+assert(stage.includes('data-src="./collaboration-staging/drive.js?v=4"'));
 console.log('PASS: shared register merge, concurrent independent ratings/tags/moments, tombstones, legacy migration, account-independent IDs, permission guards, standard UI hooks and isolated staging.');
 
 const css=fs.readFileSync(__dirname+'/collaboration.css','utf8');
