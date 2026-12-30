@@ -1,0 +1,29 @@
+#stageBootstrapStatus{position:fixed;inset:0;display:grid;place-items:center;z-index:99999;background:#171719;color:#fff;padding:24px;text-align:center}
+#collabEntry{display:flex;align-items:center;gap:12px;width:calc(100% - 32px);max-width:760px;margin:12px auto;padding:12px;border:1px solid #444;border-radius:12px;background:#242426;color:#eee;text-align:left}
+#collabEntry[hidden],#collabDetailEntry[hidden]{display:none}
+#collabEntry svg,#collabDetailEntry svg{width:24px;height:24px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.75}
+#collabEntry small{display:block;color:#a8a8ad;font-size:12px;margin-top:3px}
+#collabEntry .collab-arrow{margin-left:auto}
+#collabDialog{width:min(94vw,560px);max-height:88dvh;overflow:auto;background:#202022;color:#eee;border:1px solid #48484a;border-radius:18px;padding:18px;box-sizing:border-box}
+#collabDialog::backdrop{background:#000b;backdrop-filter:blur(7px)}
+#collabDialog h2{font-size:21px;margin:0}#collabDialog h3{font-size:16px;margin:18px 0 8px}#collabDialog p{font-size:13px;line-height:1.5;margin:6px 0 12px;color:#b9b9be}
+#collabDialog button,#collabDialog input,#collabDialog select{font:inherit;min-height:44px;box-sizing:border-box;border-radius:9px}
+#collabDialog button{border:1px solid #505054;background:#303033;color:#eee;padding:8px 12px;cursor:pointer}
+#collabDialog button.primary{background:#f0f0f0;color:#171719;border-color:#f0f0f0}#collabDialog button:disabled{opacity:.38;cursor:default}
+#collabDialog input,#collabDialog select{width:100%;margin:4px 0 8px;padding:8px;background:#151517;border:1px solid #4b4b50;color:#eee}
+#collabDialog label{display:block;font-size:12px;color:#c5c5c9}
+#collabDialog .collab-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#collabDialog .collab-row>input{flex:1;min-width:120px}
+#collabDialog .collab-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#collabDialog .collab-section{border-top:1px solid #434346;padding-top:8px;margin-top:14px}
+#collabDialog .collab-stars{display:flex;gap:5px;margin:5px 0}
+#collabDialog .collab-stars button{flex:1;min-width:34px;padding:3px;font-size:25px;border:0;background:#29292c;color:#777}
+#collabDialog .collab-stars button[aria-pressed=true]{color:#fff;background:#3c3c40}
+#collabDialog a{color:#e1e1e5;text-decoration:underline;font-size:13px}
+#collabDialog ul{list-style:none;padding:0;margin:6px 0}
+#collabDialog li{padding:9px 0;border-bottom:1px solid #3c3c40;font-size:13px;overflow-wrap:anywhere}
+#collabDialog #collabStatus{position:sticky;bottom:0;background:#202022;padding:8px 0;margin:8px 0 0;color:#fff}
+#collabDialog .collab-perms{max-height:190px;overflow:auto}
+#collabDialog [hidden]{display:none!important}
+#collabDetailEntry{margin:4px 8px;min-height:42px}
+#albumSpectrum .spectrum-teasers button,#albumSpectrum .spectrum-teasers button.light-tone{background:linear-gradient(180deg,color-mix(in srgb,var(--spectrum-color,#292929) 62%,#292929) 0%,color-mix(in srgb,var(--spectrum-color,#292929) 35%,#292929) 36%,color-mix(in srgb,var(--spectrum-color,#292929) 20%,#292929) 100%)}
