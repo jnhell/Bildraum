@@ -72,14 +72,14 @@ connect.onclick=()=>{
   if(run!==authEpoch)return;if(r.error||!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,scope)){const code=String(r.error||'scope_missing').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);authBusy=false;connect.disabled=false;say('Der Lesezugriff wurde nicht erteilt. (Fehler: '+code+')');return;}
   if(ctx){ctx.abort.abort();ctx.abort=new AbortController();ctx.media.clear();}stopObserving();
   const previous={token,expires,account,canAppData};const restorePrevious=()=>{if(previous.account&&previous.token&&Date.now()<previous.expires){({token,expires,account,canAppData}=previous);}else{token='';expires=0;account='';canAppData=false;}};canAppData=google.accounts.oauth2.hasGrantedAllScopes(r,appScope);token=r.access_token;expires=Date.now()+Math.max(0,Number(r.expires_in||3600)-15)*1000;account='';thumbRetryAt=anonymousRetryAt=0;
-  try{const info=await request('about',{fields:'user(permissionId,emailAddress)'});if(run!==authEpoch)return;if(!validId(info.user?.permissionId))throw Error('Google-Konto konnte nicht identifiziert werden.');const verified=info.user.permissionId;const expected=reconnect?.driveAccount||rememberedOwner;if(expected&&verified!==expected){restorePrevious();chooseAccountNext=true;controls();say('Bitte wähle das bisher verwendete Google-Konto. Deine gespeicherten Bilder bleiben erhalten.');return;}account=verified;chooseAccountNext=false;rememberedOwner=verified;rememberedEmail=typeof info.user.emailAddress==='string'?info.user.emailAddress:'';try{localStorage.setItem(ownerKey,verified);if(rememberedEmail)localStorage.setItem(loginHintKey,rememberedEmail);else localStorage.removeItem(loginHintKey);}catch{}controls();window.BildraumSync?.schedule(0);window.BildraumExplorer?.connected();if(reconnect){const rec=reconnect;if(rec.driveAccount!==account){say('Dieser Ordner gehört zu einem anderen Google-Konto. Bitte das richtige Konto auswählen.');return;}reconnect=null;d.close();if(ctx?.record.id===rec.id){void refresh();}else if(atHome)void openFolder(rec);}else if(explorerAuth){d.close();}}catch(e){if(run!==authEpoch)return;restorePrevious();controls();say(e.message);}finally{if(run===authEpoch){authBusy=false;connect.disabled=false;if(ctx&&online(ctx)){observe();scheduleFill(ctx);scheduleCloud(ctx);}}}
+  try{const info=await request('about',{fields:'user(permissionId,emailAddress)'});if(run!==authEpoch)return;if(!validId(info.user?.permissionId))throw Error('Google-Konto konnte nicht identifiziert werden.');const verified=info.user.permissionId;const expected=reconnect?.driveAccount||rememberedOwner;if(expected&&verified!==expected){restorePrevious();chooseAccountNext=true;controls();say('Bitte wähle das bisher verwendete Google-Konto. Deine gespeicherten Bilder bleiben erhalten.');return;}account=verified;chooseAccountNext=false;rememberedOwner=verified;rememberedEmail=typeof info.user.emailAddress==='string'?info.user.emailAddress:'';try{localStorage.setItem(ownerKey,verified);if(rememberedEmail)localStorage.setItem(loginHintKey,rememberedEmail);else localStorage.removeItem(loginHintKey);}catch{}controls();window.BildraumSync?.schedule(0);window.BildraumExplorer?.connected();window.BildraumCollab?.connected();if(reconnect){const rec=reconnect;if(rec.driveAccount!==account){say('Dieser Ordner gehört zu einem anderen Google-Konto. Bitte das richtige Konto auswählen.');return;}reconnect=null;d.close();if(ctx?.record.id===rec.id){void refresh();}else if(atHome)void openFolder(rec);}else if(explorerAuth){d.close();}}catch(e){if(run!==authEpoch)return;restorePrevious();controls();say(e.message);}finally{if(run===authEpoch){authBusy=false;connect.disabled=false;if(ctx&&online(ctx)){observe();scheduleFill(ctx);scheduleCloud(ctx);}}}
  }});
  const chooseAccount=chooseAccountNext||!rememberedOwner&&!recentFolders.some(r=>r.driveId);
  const loginHint=!chooseAccount&&rememberedOwner&&(!reconnect||reconnect.driveAccount===rememberedOwner)?rememberedEmail:'';
  c.requestAccessToken({prompt:chooseAccount?'select_account':'',...(loginHint?{login_hint:loginHint}:{})});
  }catch(e){fail(e);}
 };
-disconnect.onclick=()=>{filmGrant=null;++authEpoch;++browseEpoch;authBusy=false;const old=token;rememberedEmail='';try{localStorage.removeItem(loginHintKey);}catch{}canAppData=false;token='';expires=0;account='';reconnect=null;connect.disabled=false;controls();stopObserving();if(ctx){ctx.abort.abort();ctx.abort=new AbortController();ctx.media.clear();for(const p of allPhotos){if(!p.stageRemotePreview)continue;delete p.stageRemotePreview;delete p.stageRemoteUntil;const im=tileMap.get(p.key)?.querySelector('img:not(.grid-full)');if(im)paintPreview(im,p);updateAlbumPreview(p,false);}folderStatus('Google Drive getrennt · gespeicherte Vorschauen bleiben verfügbar.');}catalogMemo.clear();catalogRoots.clear();window.BildraumExplorer?.disconnected();if(old&&window.google?.accounts?.oauth2)try{google.accounts.oauth2.revoke(old,()=>{});}catch{}say('Verbindung getrennt. Lokal gespeicherte Bilder, Sterne und Tags bleiben erhalten.');};
+disconnect.onclick=()=>{filmGrant=null;collabGrant=null;++authEpoch;++browseEpoch;authBusy=false;const old=token;rememberedEmail='';try{localStorage.removeItem(loginHintKey);}catch{}canAppData=false;token='';expires=0;account='';reconnect=null;connect.disabled=false;controls();stopObserving();if(ctx){ctx.abort.abort();ctx.abort=new AbortController();ctx.media.clear();for(const p of allPhotos){if(!p.stageRemotePreview)continue;delete p.stageRemotePreview;delete p.stageRemoteUntil;const im=tileMap.get(p.key)?.querySelector('img:not(.grid-full)');if(im)paintPreview(im,p);updateAlbumPreview(p,false);}folderStatus('Google Drive getrennt · gespeicherte Vorschauen bleiben verfügbar.');}catalogMemo.clear();catalogRoots.clear();window.BildraumExplorer?.disconnected();window.BildraumCollab?.disconnected();if(old&&window.google?.accounts?.oauth2)try{google.accounts.oauth2.revoke(old,()=>{});}catch{}say('Verbindung getrennt. Lokal gespeicherte Bilder, Sterne und Tags bleiben erhalten.');};
 $('driveClose').onclick=()=>d.close();d.addEventListener('close',()=>{++browseEpoch;reconnect=null;explorerAuth=false;if(atHome&&!loading&&connected()&&!heroURL){artworkSignature='';queueHomeArtwork();}});
 $('chooseDrive').onclick=()=>connectExplorer();$('driveSettings').onclick=()=>openDialog(ctx?.record||null);
 $('driveUp').onclick=()=>{if(trail.length>1)void browse(trail.slice(0,-1));};
@@ -106,7 +106,7 @@ function restore(items,owner){return items.filter(p=>validId(p.driveId)&&p.key==
 function persist(c){if(!belongs(c)||c.revision!==cacheRevision||!c.ready)return;clearTimeout(c.saveTimer);c.saveTimer=0;const items=allPhotos.map(({key,name,modified,ratio,driveId,driveVersion,driveSize,sha256,takenAt,thumb,rawCompanion,rawPreviewVersion,driveMetadata})=>({key,name,modified,ratio,driveId,driveVersion,driveSize,sha256,takenAt,rawCompanion,rawPreviewVersion,driveMetadata,thumb:thumb instanceof Blob?thumb:null}));const id=c.record.id,rev=c.revision;cacheQueue=cacheQueue.catch(()=>{}).then(async()=>{await cacheReady;if(rev!==cacheRevision||!recentFolders.some(r=>r.id===id))return;try{await cacheRequest('readwrite',s=>s.put({items,bytes:items.reduce((n,p)=>n+(p.thumb?.size||0)+256+p.key.length*2,0)},id));cacheError=false;}catch{cacheError=true;}});}
 function later(c){if(!belongs(c)||c.saveTimer)return;c.saveTimer=setTimeout(()=>persist(c),3000);}
 function publish(c,items,partial=false){if(!belongs(c))return;const old=allPhotos.slice(),nextSet=new Set(items),previous=photos[index],y=window.scrollY;if(active&&(!items.includes(previous)||settling||pointers.size))return false;
- items.forEach((p,i)=>{p.order=i;});allPhotos=BildraumRaw.linkPairs(items);for(const p of allPhotos)if(p.rawPair&&!p.thumb)proxyRawThumb(p);loading=false;atHome=false;c.ready=true;applyFilter(false);refreshOpenTimeTimeline();if(!active)window.scrollTo(0,y);for(const p of old)if(!nextSet.has(p))releasePhotos([p]);if(!partial)updateFolderCount(c.record.id,items.length);updateRefresh();progress(c);if(!partial)persist(c);return true;}
+ items.forEach((p,i)=>{p.order=i;});allPhotos=BildraumRaw.linkPairs(items);for(const p of allPhotos)if(p.rawPair&&!p.thumb)proxyRawThumb(p);loading=false;atHome=false;c.ready=true;applyFilter(false);refreshOpenTimeTimeline();if(!active)window.scrollTo(0,y);for(const p of old)if(!nextSet.has(p))releasePhotos([p]);if(!partial)updateFolderCount(c.record.id,items.length);updateRefresh();progress(c);if(!partial){persist(c);void window.BildraumCollab?.albumOpened(c.record,items);}return true;}
 async function openFolder(rec){if(loading||!atHome)return;const attempt=selectionEpoch;loading=true;pendingFolderId=rec.id;beginProgress('Google Drive wird vorbereitet …');try{const privateItems=await window.BildraumPrivate?.restore(rec.id);const items=privateItems?.length?privateItems:await readCache(rec.id);if(attempt!==selectionEpoch)return;if(!await activateFolder(rec,null,'drive',attempt))return;const c=ctx={record:rec,epoch:selectionEpoch,revision:cacheRevision,abort:new AbortController(),saveTimer:0,ready:false,media:new Map(),busy:false,cloudTimer:0,fillTimer:0,fillRunning:false,dirty:0,savedDirty:-1,cloudLoaded:false,cloudSaving:false,cloudFiles:[],cacheBuilding:false};const cached=restore(items,rec.driveAccount);if(cached.length){publish(c,cached,true);tryOpenHero();folderStatus(online(c)?'Google Drive · Ordner wird geprüft …':'Google Drive · gespeicherte Vorschauen. Über Aktualisieren verbinden.');await paint();}
  else{loading=false;atHome=false;applyFilter(false);}
  if(!belongs(c))return;if(online(c)){if(cacheOn.checked&&!cached.length)await loadCloud(c,true);await sync(c);}else{folderStatus('Google Drive · Über Aktualisieren verbinden.');if(!cached.length&&navigator.onLine)openDialog(rec);else if(!navigator.onLine)folderStatus(cached.length?'Offline · gespeicherte Bilder bleiben verfügbar.':'Offline · dieser Ordner wurde noch nicht gespeichert.');}
@@ -610,6 +610,63 @@ async function filmRequest(path,params={},options={}){
  if(!r.ok){const error=Error('Google Drive: HTTP '+r.status);error.httpStatus=r.status;throw error;}
  return r.status===204?null:r.json()
 }
+// Collaboration uses a separate in-memory token; gallery reads stay read-only.
+const manageScope='https://www.googleapis.com/auth/drive';
+let collabGrant=null,collabAuthPending=false;
+function collaborationReady(manage=false){return !!collabGrant&&connected()&&collabGrant.owner===account&&Date.now()<collabGrant.expires&&(!manage||collabGrant.manage)}
+async function authorizeCollaboration(manage=false){
+ if(collaborationReady(manage))return;
+ if(!connected()||!window.google?.accounts?.oauth2)throw Error('Bitte zuerst Google Drive verbinden.');
+ if(collabAuthPending)throw Error('Google-Freigabe läuft bereits.');
+ const expected=account,requested=manage?manageScope:filmScope;collabAuthPending=true;
+ try{await new Promise((resolve,reject)=>{
+  const fail=()=>reject(Error('Google-Freigabe nicht erteilt. Es wurde nichts geteilt.'));
+  const c=google.accounts.oauth2.initTokenClient({client_id:publicClientId||input.value.trim(),scope:requested,include_granted_scopes:false,error_callback:fail,callback:async r=>{
+   if(r.error||!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,requested)){fail();return}
+   try{
+    const response=await fetch(root+'about?fields=user(permissionId)',{headers:{Authorization:'Bearer '+r.access_token},credentials:'omit',cache:'no-store'});
+    if(!response.ok)throw Error('Google-Konto konnte nicht geprüft werden.');
+    const who=(await response.json()).user?.permissionId;
+    if(who!==expected||account!==expected||!connected())throw Error('Bitte dasselbe Google-Konto verwenden.');
+    collabGrant={token:r.access_token,expires:Date.now()+Math.max(0,Number(r.expires_in||3600)-15)*1000,owner:who,manage};resolve();
+   }catch(e){reject(e)}
+  }});
+  c.requestAccessToken({prompt:'',...(rememberedEmail?{login_hint:rememberedEmail}:{})});
+ })}finally{collabAuthPending=false}
+}
+async function collaborationRequest(path,params={},options={},target={}){
+ const method=options.method||'GET',source=target.source,meta=target.meta;
+ if(!validId(source)||meta&&(!validId(meta)||meta===source))throw Error('Ungültiger gemeinsamer Ordner.');
+ // No mutating calls to original file content, nor arbitrary uploads/ACLs.
+ const marker='bildraum-collab-live-v1';
+ let allowed=false,manage=false;
+ if(method==='GET')allowed=path==='files/'+meta||path==='files/'+source;
+ if(method==='POST'&&path==='files'){
+  const v=JSON.parse(options.body);allowed=v.mimeType==='application/vnd.google-apps.folder'&&v.writersCanShare===false&&!v.parents&&v.appProperties?.bildraumCollab===marker&&v.appProperties?.source===source;
+  manage=true;
+ }
+ if(method==='POST'&&path==='https://www.googleapis.com/upload/drive/v3/files'&&meta){
+  const first=String(options.body).split('\r\n\r\n')[1]?.split('\r\n--')[0];
+  const v=JSON.parse(first||'null');allowed=!!v&&v.mimeType==='application/json'&&v.parents?.length===1&&v.parents[0]===meta&&v.appProperties?.bildraumCollabEvent===marker&&v.appProperties?.source===source;
+ }
+ if(method==='POST'&&(path==='files/'+source+'/permissions'||meta&&path==='files/'+meta+'/permissions')){
+  const v=JSON.parse(options.body);allowed=v.type==='user'&&typeof v.emailAddress==='string'&&v.role===(path==='files/'+source+'/permissions'?'reader':'writer')&&!v.transferOwnership;
+  manage=true;
+ }
+ if(method==='DELETE'){
+  const m=path.match(/^files\/([A-Za-z0-9_-]+)\/permissions\/([A-Za-z0-9_-]+)$/);allowed=!!m&&(m[1]===meta||m[1]===source);
+  manage=true;
+ }
+ if(!allowed)throw Error('Unzulässiger Schreibpfad.');
+ if(!collaborationReady(manage))throw Error('Google-Freigabe abgelaufen. Bitte erneut erlauben.');
+ const grant=collabGrant,u=new URL(path,root);
+ Object.entries(params).forEach(([k,v])=>u.searchParams.set(k,String(v)));
+ const r=await fetch(u,{...options,headers:{Authorization:'Bearer '+grant.token,...options.headers},credentials:'omit',cache:'no-store'});
+ if(collabGrant!==grant||account!==grant.owner)throw Error('Google-Konto wurde gewechselt.');
+ if(r.status===401){collabGrant=null;throw Error('Google-Freigabe abgelaufen. Bitte erneut erlauben.')}
+ if(!r.ok){const e=Error('Google Drive: HTTP '+r.status);e.httpStatus=r.status;try{e.driveReason=(await r.json())?.error?.errors?.[0]?.reason}catch{}throw e;}
+ return r.status===204?null:r.json()
+}
 const filmMarker='bildraum-film-v1';
 async function createFilmFile(){
  const file=await filmRequest('files',{fields:'id,appProperties'}, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Bildraum-Film-'+crypto.randomUUID()+'.bin',mimeType:'application/octet-stream',appProperties:{bildraumFilm:filmMarker}})});
@@ -656,7 +713,7 @@ async function metadataHeader(photo,signal){
  return belongs(c)&&allPhotos.includes(photo)&&!signal?.aborted?blob:null;
 }
 
-const catalogFields='id,name,mimeType,size,sha256Checksum,version,modifiedTime,thumbnailLink,imageMediaMetadata(width,height,rotation,time,cameraMake,cameraModel,aperture,exposureTime,isoSpeed,focalLength,exposureBias,subjectDistance,lens,whiteBalance)';
+const catalogFields='id,name,mimeType,appProperties,size,sha256Checksum,version,modifiedTime,thumbnailLink,imageMediaMetadata(width,height,rotation,time,cameraMake,cameraModel,aperture,exposureTime,isoSpeed,focalLength,exposureBias,subjectDistance,lens,whiteBalance)';
 const explorerCore=window.BildraumExplorerCore;
 const explorerHidden=(owner,id)=>albumHidden(explorerCore.folderKey(owner,id));
 const catalogRoots=new Map();
@@ -703,7 +760,7 @@ async function albumRows(id,signal,fresh=false){
  memoCatalog(key,rows);return rows;
 }
 function catalogValue(folder,owner,resolved,rows){
- const classified=explorerCore.classify(rows,id=>explorerHidden(owner,id));
+ const classified=explorerCore.classify(rows.filter(r=>!r.appProperties?.bildraumCollab),id=>explorerHidden(owner,id));
  const virtual=folder.id==='shared-with-me';
  return {id:resolved.id,name:folder.id==='root'?'Meine Ablage':virtual?'Für mich freigegeben':resolved.name,owner,folders:folder.id==='root'?[...classified.folders,{id:'shared-with-me',name:'Für mich freigegeben',virtual:true}]:classified.folders,pictures:virtual?[]:classified.pictures,length:virtual?0:classified.pictures.length,type:classified.type,virtual};
 }
@@ -793,5 +850,17 @@ async function warmCatalog(rec,signal,budget=8*1024*1024){
  if(valid()){artworkSignature='';queueHomeArtwork()}
  return used;
 }
-window.BildraumDrive={heroScreen,hasPreview,previewSource,paintPreview,canUpgradeGrid,detailPreview,peekCatalog,resolveCatalogPath,explorerCanWarm:()=>navigator.onLine&&!slowConnection(),inspectCatalog,registerCatalog,openCatalog,connectExplorer,warmCatalog,explorerConnected:connected,explorerOwner:()=>connected()?account:null,xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
+// A dashboard tile may use one small Drive preview. No original downloads.
+async function dashboardCover(record,signal){
+ if(!connected()||!atHome||loading||document.hidden||slowConnection()||record.driveAccount!==account||!validId(record.driveId)||albumHidden(record.id))return null;
+ const owner=account,valid=()=>connected()&&account===owner&&!signal?.aborted&&atHome&&!loading&&!albumHidden(record.id);
+ const rows=await request('files',{q:"'"+record.driveId+"' in parents and trashed = false and mimeType contains 'image/'",fields:'files('+catalogFields+')',pageSize:8,orderBy:'modifiedTime desc'},signal);
+ if(!valid())return null;
+ for(const m of (rows.files||[]).filter(explorerCore.isPhoto).slice(0,3)){
+  if(!valid())return null;
+  const p=asPhoto(m,null,owner),thumb=await remoteThumb({abort:{signal}},p,512*1024);
+  if(thumb?.size&&valid())return {key:p.key,name:p.name,ratio:p.ratio,thumb};
+ }return null
+}
+window.BildraumDrive={dashboardCover,authorizeCollaboration,collaborationReady,collaborationRequest,heroScreen,hasPreview,previewSource,paintPreview,canUpgradeGrid,detailPreview,peekCatalog,resolveCatalogPath,explorerCanWarm:()=>navigator.onLine&&!slowConnection(),inspectCatalog,registerCatalog,openCatalog,connectExplorer,warmCatalog,explorerConnected:connected,explorerOwner:()=>connected()?account:null,xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
 })();
