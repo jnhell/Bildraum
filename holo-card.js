@@ -524,7 +524,7 @@
  new MutationObserver(sync).observe(ratingPanel,{attributes:true,attributeFilter:['hidden']});
  const tiltSetting=$('holoTiltEnabled');if(tiltSetting){tiltSetting.checked=choice()!==false;tiltSetting.onchange=async()=>{if(tiltSetting.checked)tiltSetting.checked=await allowMotion();else setChoice(false)};}
  }
- const api={sync,updateSource,photoShown,hide,isOpen:()=>opened};
+ const api={sync,updateSource,photoShown,open,hide,isOpen:()=>opened};
  sync();return api;
  }
  window.BildraumHoloCore={mount,choice,setChoice,allowMotion,motionAuthorized:()=>motionGranted};
