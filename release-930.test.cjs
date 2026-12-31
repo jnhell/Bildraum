@@ -103,3 +103,46 @@ vm.createContext(dctx);vm.runInContext(loader,dctx);
  assert.equal(downloads,1);
  console.log('PASS: display pixel sizing, accessible stage icons, gray fade, card-wide Ambilight, Drive metadata-verified thumbnail and bounded original fallback, account rejection.');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// 9.3.4: Snappy is display-sized independently of the masonry quality gate.
+const imageLoader=fs.readFileSync(__dirname+'/image-loader.js','utf8');
+const feedSizeCode=imageLoader.slice(imageLoader.indexOf('function previewPixels'),imageLoader.indexOf('function observeAlbumPreview'));
+const sizeContext={getComputedStyle:()=>({objectFit:'contain'}),devicePixelRatio:3,Math};
+vm.createContext(sizeContext);vm.runInContext(feedSizeCode,sizeContext);
+assert.equal(vm.runInContext('feedDisplayEdge({getBoundingClientRect:()=>({width:400,height:600})},{ratio:2/3})',sizeContext),1920);
+assert.equal(vm.runInContext('feedDisplayEdge({getBoundingClientRect:()=>({width:400,height:266.6667})},{ratio:1.5})',sizeContext),1280);
+assert.equal(vm.runInContext('feedDisplayEdge({getBoundingClientRect:()=>({width:2000,height:3000})},{ratio:2/3})',sizeContext),4096);
+assert(imageLoader.includes("void (e.feed?loadFeedOriginalNow(tile,e):loadGridOriginalNow(tile,e))"));
+assert(imageLoader.includes("rootMargin:singleColumn?'0px':'160px 0px'"));
+assert(imageLoader.includes("e.feedController?.abort()"));
+assert(driveCode.includes('function canUpgradeGrid(){return false;}'));
+const feedCode=driveCode.slice(driveCode.indexOf('async function feedScreen('),driveCode.indexOf('async function stackPreview('));
+const dimensions=driveCode.slice(driveCode.indexOf('async function homeImageEdge('),driveCode.indexOf('async function homeScreen('));
+const feedPhoto={name:'test.jpg',driveId:'photo',driveVersion:'1:10',thumb:new Blob(['220'])};
+const feedRecord={id:'drive:owner:album',driveId:'album',driveAccount:'owner'};
+let feedNetwork=true,feedCached=1440,feedRemote=1800,feedDownloads=0,feedMeta=0,savedEdges=[],painted=[],abortAtThumbnail=false,sessionAbort=new AbortController();
+const feedCtx={Blob,Number,Math,URL,AbortController,document:{hidden:false},singleColumn:true,albumLanding:false,active:false,atHome:false,cacheRevision:0,ctx:{record:feedRecord,revision:0,abort:new AbortController()},allPhotos:[feedPhoto],belongs:()=>true,online:()=>feedNetwork,validId:()=>true,
+ window:{BildraumMedia:{resize:async(_,edge)=>new Blob([String(edge)]),put:async(_,p,b)=>savedEdges.push(Number(await b.text()))},BildraumPrivate:{get:async()=>null}},
+ BildraumRaw:{isRaw:()=>false,display:async b=>b},
+ cachePreview:async()=>feedCached?new Blob([String(feedCached)]):null,
+ createImageBitmap:async b=>({width:Number(await b.text()),height:Math.round(Number(await b.text())*0.67),close(){}}),
+ thumbnailURL:m=>m.thumbnailLink,
+ remoteThumb:async()=>{if(abortAtThumbnail)sessionAbort.abort();return new Blob([String(feedRemote)])},
+ request:async(path,params)=>{if(params.alt){feedDownloads++;return new Blob(['0123456789'])}feedMeta++;return {id:'photo',parents:['album'],version:'1',size:'10',mimeType:'image/jpeg',thumbnailLink:'https://lh3.googleusercontent.com/a=s220'}},
+ paint:async b=>{painted.push(Number(await b.text()));return true},makeThumb:async()=>{},pump(){},scheduleFill(){},setTimeout,clearTimeout,photo:feedPhoto,console};
+vm.createContext(feedCtx);vm.runInContext(dimensions+feedCode,feedCtx);
+(async()=>{
+ await vm.runInContext('feedScreen(photo,1800,null,paint,220)',feedCtx);
+ assert.deepEqual(painted,[1440,1800]);assert.equal(feedDownloads,0);assert.equal(feedMeta,1);
+ painted=[];feedRemote=240;await vm.runInContext('feedScreen(photo,2400,null,paint,220)',feedCtx);
+ assert.deepEqual(painted,[1440,2400]);assert.equal(feedDownloads,1);
+ painted=[];feedNetwork=false;await vm.runInContext('feedScreen(photo,2400,null,paint,220)',feedCtx);
+ assert.deepEqual(painted,[1440]);assert.equal(feedDownloads,1);
+ painted=[];feedNetwork=true;feedCached=2400;await vm.runInContext('feedScreen(photo,2400,null,paint,220)',feedCtx);
+ assert.deepEqual(painted,[2400]);assert.equal(feedMeta,2);
+ painted=[];feedCached=220;abortAtThumbnail=true;feedCtx.signal=sessionAbort.signal;await vm.runInContext('feedScreen(photo,2400,signal,paint,220)',feedCtx);
+ assert.deepEqual(painted,[]);assert.equal(feedDownloads,1);
+ feedCtx.singleColumn=false;await vm.runInContext('feedScreen(photo,2400,null,paint,220)',feedCtx);
+ assert.equal(feedMeta,3);
+ console.log('PASS: independent Snappy display pixels, cached image first, sharper Drive thumbnail, original fallback, offline cache, sufficient cache avoiding network, aborted swipe, masonry unchanged.');
+})().catch(e=>{console.error(e);process.exitCode=1});
