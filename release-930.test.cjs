@@ -38,3 +38,31 @@ async function run(){
  console.log('PASS: 50 greetings, time buckets, landscape-only welcome, section rhythm, new settings migration, gallery/Holo/game surfaces, nested folder traversal, full path, save and skip without touching hidden folders.');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
+
+// 9.3.1: more than one album must contribute to a capped gallery.
+const crowded=[...Array.from({length:40},(_,i)=>({folderId:'first',key:'a'+i})),{folderId:'second',key:'b'},{folderId:'third',key:'c'}];
+assert.deepEqual(home.fairRated(crowded,4).map(p=>p.key),['a0','b','c','a1']);
+assert.equal(home.fairRated(crowded).length,16);
+assert(html.indexOf('id="brWelcomeMeta"')>html.indexOf('id="brWelcomeImage"'));
+const driveCode=fs.readFileSync(__dirname+'/drive.js','utf8');
+const profileCode=driveCode.slice(driveCode.indexOf('function profileURL('),driveCode.indexOf('const say='));
+const navImage={hidden:true,src:'',getAttribute(){return this.src||null},removeAttribute(){this.src=''}};
+const largeImage={...navImage},profileName={textContent:''},profileNodes={brNavProfile:navImage,brSettingsProfileImage:largeImage,brSettingsProfileName:profileName};
+let live=true;const profileContext={URL,$:id=>profileNodes[id],connected:()=>live,account:'account',profile:{owner:'account',name:'Test User',photo:'https://lh3.googleusercontent.com/a/test'},profileTimer:0,expires:Date.now()+10000,Date,clearTimeout(){},setTimeout(){return 1},updateAccount(){}};
+vm.createContext(profileContext);vm.runInContext(profileCode,profileContext);
+assert.equal(vm.runInContext("profileURL('https://lh3.googleusercontent.com/a/test')",profileContext),'https://lh3.googleusercontent.com/a/test');
+assert.equal(vm.runInContext("profileURL('https://example.com/avatar')",profileContext),'');
+assert.equal(vm.runInContext("profileURL('https://lh3.googleusercontent.com.example.com/a/test')",profileContext),'');
+vm.runInContext('renderProfile()',profileContext);assert.equal(profileName.textContent,'Test User');assert.equal(navImage.hidden,true);navImage.onload();largeImage.onload();assert.equal(navImage.hidden,false);assert.equal(largeImage.hidden,false);
+navImage.onerror();assert.equal(navImage.hidden,true);live=false;vm.runInContext('renderProfile()',profileContext);assert.equal(largeImage.hidden,true);assert.equal(largeImage.src,'');assert.equal(profileName.textContent,'Google-Konto');
+assert(driveCode.includes("fields:'user(permissionId,emailAddress,displayName,photoLink)'"));
+assert(html.indexOf('id="brSettingsProfile"')<html.indexOf('id="accountSettings"'));assert(html.indexOf('id="accountSettings"')<html.indexOf('id="brSettingsDivider"'));assert(html.includes('id="brGlobalSettings" open'));assert(html.includes('id="brAlbumSettings"'));
+const cats=[{open:false},{open:false}];const categoryNodes={brNoAlbumSettings:{},gallerySettingsLabel:{}};let settingOrder;
+const categoryContext={settingsCategories:cats,categoryState:[],atHome:true,currentFolderId:null,$:id=>categoryNodes[id],settingsScroll:{insertBefore(a,b){settingOrder=[cats.indexOf(a),cats.indexOf(b)]}},albumName:r=>r.name,currentAlbumRecord:()=>({name:'Testalbum'})};
+vm.createContext(categoryContext);
+const resetCode=html.slice(html.indexOf('function resetSettingsCategories()'),html.indexOf('// Animate an inert, ID-free copy'));
+vm.runInContext(resetCode+';resetSettingsCategories()',categoryContext);
+assert.deepEqual([...categoryContext.categoryState],[true,false]);assert.deepEqual(settingOrder,[0,1]);assert.equal(categoryNodes.brNoAlbumSettings.hidden,false);
+categoryContext.atHome=false;categoryContext.currentFolderId='album';vm.runInContext('resetSettingsCategories()',categoryContext);
+assert.deepEqual([...categoryContext.categoryState],[false,true]);assert.deepEqual(settingOrder,[1,0]);assert.equal(categoryNodes.brNoAlbumSettings.hidden,true);assert.equal(categoryNodes.gallerySettingsLabel.textContent,'Testalbum');
+console.log('PASS: album-balanced 5-star sampling, profile URL allowlist, image fallback/logout, contextual settings defaults, control order and unchanged OAuth scopes.');
