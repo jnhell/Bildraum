@@ -12,11 +12,11 @@
  const portrait=p=>Number(p?.ratio)<.99;
  const pick=(items,previous,random=Math.random)=>{const rest=items.filter(x=>x.key!==previous);const options=rest.length?rest:items;return options[Math.floor(random()*options.length)]||null};
  if(typeof module==='object'&&module.exports){module.exports={GREETINGS,period,landscape,portrait,pick};return}
- const el=id=>document.getElementById(id),root=el('brWelcome'),frame=el('brWelcomePhoto'),img=el('brWelcomeImage'),headline=el('brWelcomeGreeting'),shuffle=el('brWelcomeShuffle'),open=el('brWelcomeOpen'),name=el('brWelcomeAlbum');
+ const el=id=>document.getElementById(id),root=el('brWelcome'),frame=el('brWelcomePhoto'),meta=el('brWelcomeMeta'),img=el('brWelcomeImage'),headline=el('brWelcomeGreeting'),shuffle=el('brWelcomeShuffle'),open=el('brWelcomeOpen'),name=el('brWelcomeAlbum');
  if(!root)return;
  let greetingPeriod=-1,current=null,pool=[],source='',job=0,controller=null,showing=false,currentRecord=null,openPhoto=null;
  function greeting(){const n=period(new Date().getHours());if(n===greetingPeriod&&headline.textContent)return;greetingPeriod=n;headline.textContent=GREETINGS[n][Math.floor(Math.random()*GREETINGS[n].length)]}
- function revoke(){if(source){URL.revokeObjectURL(source);source=''}img.removeAttribute('src');frame.hidden=true}
+ function revoke(){if(source){URL.revokeObjectURL(source);source=''}img.removeAttribute('src');frame.hidden=true;meta.hidden=true}
  function clear(){job++;controller?.abort();controller=null;current=null;currentRecord=null;pool=[];revoke();shuffle.disabled=false}
  function show(value){
   if(showing&&!value){greetingPeriod=-1;job++;controller?.abort();controller=null;shuffle.disabled=false}
@@ -30,7 +30,7 @@
  }
  function display(result,candidate){
   const old=source;source=result.url;current=candidate;currentRecord=candidate.record;img.src=source;img.alt=candidate.photo.name||'Deine Erinnerung';
-  frame.style.setProperty('--br-welcome-ratio',String(result.ratio));name.textContent=candidate.record.label||candidate.record.name;frame.hidden=false;
+  frame.style.setProperty('--br-welcome-ratio',String(result.ratio));name.textContent=candidate.record.label||candidate.record.name;frame.hidden=false;meta.hidden=false;
   if(old)URL.revokeObjectURL(old);open.disabled=false;
  }
  async function select(random=false){
