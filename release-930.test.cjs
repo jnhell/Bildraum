@@ -71,3 +71,35 @@ assert(welcome.eligiblePhoto({ratio:1}));assert(welcome.eligiblePhoto({ratio:.66
 assert.deepEqual(home.arrangeSections(['top','recent','favorites','tags','new','top','forgotten'].map(kind=>({kind}))).map(s=>s.kind),['recent','favorites','tags','top','new','top','forgotten']);
 assert.deepEqual(home.arrangeSections(['top','recent','favorites'].map(kind=>({kind}))).map(s=>s.kind),['recent','favorites','top']);
 assert.equal(home.AREAS.some(x=>['game','holo'].includes(x[0])),false);assert(!html.includes('src="./home-folder-tag-game.js"'));assert(html.includes('src="./holo-card.js"'));assert(html.includes('id="brWelcomeAlbum"></button>'));console.log('PASS: square welcome selection, album-first sections with interleaved photo rails, no home game or Holo shortcut; original Holo detail retained.');
+
+// 9.3.3: display-sized, progressive welcome artwork and bounded Drive upgrades.
+assert.equal(welcome.displayEdge(400,400,1,2),896);
+assert.equal(welcome.displayEdge(400,400,1.5,2),1280);
+assert.equal(welcome.displayEdge(400,400,2/3,2),1280);
+assert.equal(welcome.displayEdge(2000,1000,1.5,3),3200);
+assert(html.includes('id="brWelcomeShuffle" aria-label="Zufälliges neues Bild" title="Neues Zufallsbild" data-ui-icon="shuffle"'));
+assert(html.includes('Ansehen <svg viewBox="0 0 24 24"'));
+const homeCSS=fs.readFileSync(__dirname+'/home-collections.css','utf8');
+assert(homeCSS.includes('#16171bee 92%,#16171b 100%'));
+assert(homeCSS.includes('.br-home-card[data-ambient]>img.br-home-card-glow'));
+const loader=driveCode.slice(driveCode.indexOf('function canHomeScreen('),driveCode.indexOf('async function stackPreview('));
+const photo={driveId:'photo',driveVersion:'1:10',name:'test.jpg'},record={id:'drive:owner:album',driveId:'album',driveAccount:'owner'};
+let downloads=0,mode='thumbnail',receivedEdge=0;
+const dctx={Blob,Number,Math,URL,AbortController,document:{hidden:false},navigator:{onLine:true},atHome:true,loading:false,account:'owner',cacheRevision:0,recentFolders:[record],connected:()=>true,validId:s=>typeof s==='string'&&/^[\w-]+$/.test(s),albumExcluded:()=>false,slowConnection:()=>false,thumbnailURL:m=>m.thumbnailLink,
+ BildraumRaw:{isRaw:()=>false,display:async b=>b},
+ window:{BildraumMedia:{resize:async(_,edge)=>new Blob([String(edge)])}},
+ createImageBitmap:async b=>({width:Number(await b.text()),height:400,close(){}}),
+ remoteThumb:async(_,p)=>{receivedEdge=Number(p.thumbnailLink.split('=s')[1]);return new Blob([mode==='thumbnail'?'1800':'240'])},
+ request:async(path,params)=>{if(params.alt){downloads++;return new Blob(['0123456789'])}return {id:'photo',parents:['album'],version:'1',size:'10',mimeType:'image/jpeg',thumbnailLink:'https://lh3.googleusercontent.com/a=s220'}},
+ record,photo,console};
+vm.createContext(dctx);vm.runInContext(loader,dctx);
+(async()=>{
+ assert.equal(vm.runInContext('canHomeScreen(record,photo)',dctx),false);
+ assert.equal(vm.runInContext('canHomeScreen(record,photo,1800)',dctx),true);
+ assert.equal(await (await vm.runInContext('homeScreen(record,photo,null,1800,220)',dctx)).text(),'1800');
+ assert.equal(receivedEdge,1800);assert.equal(downloads,0);
+ mode='original';assert.equal(await (await vm.runInContext('homeScreen(record,photo,null,1800,220)',dctx)).text(),'1800');assert.equal(downloads,1);
+ dctx.account='other';assert.equal(await vm.runInContext('homeScreen(record,photo,null,1800,220)',dctx),null);
+ assert.equal(downloads,1);
+ console.log('PASS: display pixel sizing, accessible stage icons, gray fade, card-wide Ambilight, Drive metadata-verified thumbnail and bounded original fallback, account rejection.');
+})().catch(e=>{console.error(e);process.exitCode=1});
