@@ -5,12 +5,12 @@ assert.equal(welcome.GREETINGS.length,5);for(const entries of welcome.GREETINGS)
 assert.deepEqual([0,5,11,15,18,23].map(welcome.period),[0,1,2,3,4,0]);assert(welcome.landscape({ratio:1.5}));assert(!welcome.landscape({ratio:.66}));assert(!welcome.landscape({ratio:1}));
 assert.equal(welcome.pick([{key:'a'},{key:'b'}],'a',()=>0).key,'b');
 assert.equal(home.railFormat(0,['landscape','portrait']),'landscape');assert.equal(home.railFormat(1,['landscape','portrait']),'portrait');assert.equal(home.railFormat(1,['landscape']),'landscape');assert.equal(home.railFormat(0,['square']),'square');
-assert.deepEqual(home.prefs({order:['recent','favorites','top','frequent']}).order.slice(0,6),['recent','favorites','top','holo','game','frequent']);
+assert.deepEqual(home.prefs({order:['recent','favorites','top','holo','game','frequent']}).order.slice(0,4),['recent','favorites','top','frequent']);
 assert.deepEqual(game.children({folders:[{id:'a',name:'A'},{id:'seen',name:'Seen'},{id:'private',name:'Private'},{id:'cache',name:'.Bildraum-Cache'}]},['Parent'],'owner',new Set(['seen']),id=>id.endsWith(':private')),[{id:'a',name:'A',path:['Parent','A']}]);
 assert.equal(game.dates([{imageMediaMetadata:{time:'2024:07:04 12:00:00'}},{imageMediaMetadata:{time:'2025:04:01 15:00:00'}},{}]).known,2);
 assert.equal(game.dates([{}]),null);
 const html=fs.readFileSync(__dirname+'/index.html','utf8'),sw=fs.readFileSync(__dirname+'/sw.js','utf8');
-assert(html.includes('id="brWelcomeGreeting"'));assert(html.includes('id="brWelcomeShuffle"'));assert(html.includes('id="brFolderTagGame"'));assert(html.indexOf('id="homeSearchToggle"')<html.indexOf('id="brContext"'));assert(sw.includes("'home-welcome.js'"));assert(sw.includes("'home-folder-tag-game.js'"));
+assert(html.includes('id="brWelcomeGreeting"'));assert(html.includes('id="brWelcomeShuffle"'));assert(!html.includes('id="brFolderTagGame"'));assert(html.indexOf('id="homeSearchToggle"')<html.indexOf('id="brContext"'));assert(sw.includes("'home-welcome.js'"));assert(!sw.includes("'home-folder-tag-game.js'"));
 class Elem{
  constructor(id){this.id=id;this.children=[];this.hidden=false;this.open=false;this.dataset={};this.textContent='';this.value=''}
  append(...x){this.children.push(...x)} replaceChildren(...x){this.children=x} setAttribute(k,v){this[k]=v} addEventListener(){} focus(){} showModal(){this.open=true} close(){this.open=false}
@@ -35,7 +35,7 @@ async function run(){
  assert.deepEqual(saved,[['drive:owner:a',['Urlaube']]]);assert.equal(get('brTagGameName').textContent,'002');
  get('brTagGameSkip').onclick();for(let i=0;i<20&&!get('brTagGameStatus').textContent.includes('Geschafft');i++)await new Promise(r=>setTimeout(r,5));
  assert(get('brTagGameStatus').textContent.includes('1 bearbeitet · 1 übersprungen'));assert(!visited.includes('hidden'));
- console.log('PASS: 50 greetings, time buckets, landscape-only welcome, section rhythm, new settings migration, gallery/Holo/game surfaces, nested folder traversal, full path, save and skip without touching hidden folders.');
+ console.log('PASS: 50 greetings, time buckets, time greetings, section rhythm, retired home game kept as dormant code, nested folder traversal, full path, save and skip without touching hidden folders.');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
 
@@ -66,3 +66,8 @@ assert.deepEqual([...categoryContext.categoryState],[true,false]);assert.deepEqu
 categoryContext.atHome=false;categoryContext.currentFolderId='album';vm.runInContext('resetSettingsCategories()',categoryContext);
 assert.deepEqual([...categoryContext.categoryState],[false,true]);assert.deepEqual(settingOrder,[1,0]);assert.equal(categoryNodes.brNoAlbumSettings.hidden,true);assert.equal(categoryNodes.gallerySettingsLabel.textContent,'Testalbum');
 console.log('PASS: album-balanced 5-star sampling, profile URL allowlist, image fallback/logout, contextual settings defaults, control order and unchanged OAuth scopes.');
+
+assert(welcome.eligiblePhoto({ratio:1}));assert(welcome.eligiblePhoto({ratio:.66}));assert(welcome.eligiblePhoto({ratio:1.5}));assert(!welcome.eligiblePhoto({ratio:0}));assert(!welcome.eligiblePhoto({ratio:Infinity}));
+assert.deepEqual(home.arrangeSections(['top','recent','favorites','tags','new','top','forgotten'].map(kind=>({kind}))).map(s=>s.kind),['recent','favorites','tags','top','new','top','forgotten']);
+assert.deepEqual(home.arrangeSections(['top','recent','favorites'].map(kind=>({kind}))).map(s=>s.kind),['recent','favorites','top']);
+assert.equal(home.AREAS.some(x=>['game','holo'].includes(x[0])),false);assert(!html.includes('src="./home-folder-tag-game.js"'));assert(html.includes('src="./holo-card.js"'));assert(html.includes('id="brWelcomeAlbum"></button>'));console.log('PASS: square welcome selection, album-first sections with interleaved photo rails, no home game or Holo shortcut; original Holo detail retained.');
