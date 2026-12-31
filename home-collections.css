@@ -98,22 +98,9 @@ body.home #empty.stage-home-collections-view #collabHomeEntry{display:none!impor
 
 @media(prefers-reduced-motion:reduce){#homeSectionOrder li{transition:none}}
 
-/* 9.3 — the welcome photo is part of the scroll, never a background or a sheet. */
-#brWelcome[hidden],#brWelcomePhoto[hidden]{display:none!important}
-#brWelcome{width:100%;margin:0 0 24px;min-width:0}
-#brWelcomePhoto{position:relative;display:grid;place-items:center;isolation:isolate;width:min(100%,1120px,calc(var(--br-welcome-ratio,1.5) * min(56dvh,590px)));max-width:1120px;aspect-ratio:var(--br-welcome-ratio,1.5);max-height:min(56dvh,590px);margin:0 auto 15px;overflow:hidden;border-radius:12px;background:#111214}
-#brWelcomeImage{display:block;width:100%;height:100%;min-height:0;max-height:100%;object-fit:contain}
-.br-welcome-overlay{position:absolute;inset:auto 0 0;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:24px 12px 10px;background:linear-gradient(transparent,#000b);color:white;min-width:0}
-.br-welcome-album{flex:1;font-size:clamp(14px,2vw,20px);font-weight:600;line-height:1.15;overflow-wrap:anywhere;min-width:0;text-shadow:0 1px 5px #000}
-.br-welcome-actions{display:flex;align-items:center;gap:6px;flex:none}
-#empty .br-welcome-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;min-width:44px;min-height:44px;height:44px;margin:0;padding:0 9px;border:1px solid #ffffff22;border-radius:999px;background:#15151598;color:#fff;box-shadow:none;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:12px;white-space:nowrap}
-#empty .br-welcome-actions button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#empty #brWelcomeShuffle{padding:0;width:44px}
-#empty #brWelcomeGreeting{font-size:clamp(27px,6vw,48px);font-weight:600;letter-spacing:-.04em;line-height:1.13;color:#f5f4f1;margin:20px 0 0;max-width:960px;overflow-wrap:anywhere}
-body.home #empty #brWelcomeGreeting{margin-bottom:15px}
+/* The welcome stage is part of the scroll, never a background or a sheet. */
+#brWelcome[hidden],#brWelcomePhoto[hidden],#brWelcomeMeta[hidden]{display:none!important}
 body.home.br-home-search-open #brWelcome,body.home.br-home-search-open #brHomeCollections{display:none!important}
-@media(min-width:768px){#brWelcome{margin-bottom:32px}#brWelcomePhoto{margin-inline:auto}.br-welcome-overlay{padding:32px 18px 16px}}
-@media(max-width:365px){#empty .br-welcome-actions button{font-size:11px;padding-inline:7px}.br-welcome-overlay{padding-inline:7px}.br-welcome-album{font-size:13px}}
 /* Four destinations form one compact dock. Search has its own independent bubble. */
 body.br-home #navigation #homeSearchToggle{display:grid;place-items:center;flex:0 0 calc(var(--br-home-target,48px) + 6px);width:calc(var(--br-home-target,48px) + 6px);height:calc(var(--br-home-target,48px) + 6px);min-height:44px;min-width:44px;padding:0;border-radius:50%;background:var(--br-nav-surface);border:1px solid #ffffff20;box-shadow:0 3px 12px #0004,inset 0 1px 0 #ffffff0b;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 body.br-home #navigation #homeSearchToggle svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -138,61 +125,23 @@ body.br-home #navigation #homeSearchToggle[aria-expanded=true]{background:#50515
 #brHomeCollections .br-home-card[data-kind=top] .album-card-copy{padding:12px 3px 6px}
 #brHomeCollections .br-home-card[data-kind=top] .album-card-copy strong{font-weight:500;font-size:13px}
 #brHomeCollections .br-home-section[data-kind=top] .br-home-rail{gap:clamp(22px,6vw,56px);padding-top:12px;padding-bottom:19px}
-#brHomeCollections .br-home-card[data-kind=holo]{position:relative;isolation:isolate;width:clamp(172px,46vw,265px);max-width:64vw;padding:12px 11px 9px;border:1px solid #e9f4ffa0;border-radius:14px;box-shadow:inset 0 0 0 3px #ffffff72,0 6px 14px #0007;color:#27303b;background:linear-gradient(135deg,#78828e,#f7f9ff 17%,#aab8ca 29%,#e0c8ff 38%,#bee9ec 48%,#eeeef1 55%,#89939e 62%,#ffe4d5 79%,#b1bbc8 88%,#f3f5fa)}
-#brHomeCollections .br-home-card[data-kind=holo]::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;background:repeating-linear-gradient(117deg,#fff7 0 1px,transparent 1px 6px,#45556f44 7px,transparent 8px);mix-blend-mode:overlay}
-#brHomeCollections .br-home-card[data-kind=holo][data-foil=prism]::before{background:conic-gradient(from 25deg,#fff8 0deg 35deg,#4446 35deg 70deg,transparent 70deg 120deg,#fff7 120deg 160deg,#4446 160deg 205deg,transparent 205deg 280deg,#fff6 280deg 360deg);background-size:22px 22px}
-#brHomeCollections .br-home-card[data-kind=holo][data-foil=diamond]::before{background:repeating-linear-gradient(45deg,#fff9 0 1px,transparent 1px 10px),repeating-linear-gradient(-45deg,#3335 0 1px,transparent 1px 10px)}
-#brHomeCollections .br-home-card[data-kind=holo]:is([data-foil=rings],[data-foil=waves])::before{background:repeating-radial-gradient(ellipse at center,#fff9 0 1px,transparent 2px 6px);background-size:30px 30px}
-#brHomeCollections .br-home-card[data-kind=holo][data-tone=gold]{background:linear-gradient(135deg,#6e5932,#fff1b7 20%,#c9a556 35%,#fff5cd 49%,#b88e44 65%,#f1dd9b 85%,#fff8dd)}
-#brHomeCollections .br-home-card[data-kind=holo][data-tone=custom]{background:linear-gradient(135deg,color-mix(in srgb,var(--br-holo-tint) 78%,#121212),color-mix(in srgb,var(--br-holo-tint) 18%,#fff) 20%,var(--br-holo-tint) 50%,#eee 70%,color-mix(in srgb,var(--br-holo-tint) 38%,#fff))}
-#brHomeCollections .br-home-card[data-kind=holo] .br-home-card-art{height:clamp(138px,36vw,190px);max-height:none;aspect-ratio:auto;border-radius:7px;border:1px solid #242b34;box-shadow:inset 0 1px 6px #0009;background:#17171b}
-#brHomeCollections .br-holo-title{width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-align:left;min-height:32px;padding:0 2px 6px;font-size:14px;font-weight:700;line-height:1.2;color:#25303b;text-shadow:0 1px 1px #fff9}
-#brHomeCollections .br-home-card[data-kind=holo] .album-card-copy{min-height:43px;padding:8px 2px 0;gap:4px}
-#brHomeCollections .br-home-card[data-kind=holo] .br-home-stars{color:#4b4c58;text-align:center;letter-spacing:.13em;text-shadow:0 1px 1px #fff9}
-#brHomeCollections .br-home-card[data-kind=holo] .album-card-copy small{color:#27303b;text-align:center;font-weight:600}
-#brHomeCollections .br-home-section[data-kind=holo] .br-home-rail{gap:16px;padding-top:10px;padding-bottom:14px}
-#empty #brHomeCollections .br-home-game-card{display:flex;align-items:center;gap:15px;text-align:left;width:100%;max-width:490px;padding:19px;min-height:100px;border:1px solid #ffffff19;border-radius:13px;background:linear-gradient(135deg,#333438,#242528);margin:0;box-shadow:none}
-.br-game-icon{width:57px;height:57px;flex:none;display:grid;place-items:center;background:#ffffff0b;border-radius:12px}
-.br-game-icon svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
-.br-home-game-card>span:last-child{display:grid;gap:5px;min-width:0}.br-home-game-card strong{font-size:17px}.br-home-game-card small{font-size:13px;color:#c5c6cb;overflow-wrap:anywhere}
 @media(min-width:768px){#brHomeCollections .br-home-card[data-format=landscape][data-size=large]{max-width:min(65vw,650px)}#brHomeCollections .br-home-card[data-format=landscape][data-size=small]{max-width:min(45vw,430px)}#brHomeCollections .br-home-card[data-format=portrait]{max-width:280px}#brHomeCollections .br-home-card[data-format=portrait][data-size=small]{max-width:220px}#brHomeCollections .br-home-rail{gap:20px}}
-/* Recursive folder tagging game: real folder context, previews and reusable tag chips. */
-#brFolderTagGame{box-sizing:border-box;width:min(94vw,590px);max-height:min(90dvh,var(--dialog-max-height,90dvh));padding:0;border:1px solid #ffffff24;background:#1a1b1f;color:#eee;border-radius:20px;overflow:auto;overscroll-behavior:contain}
-#brFolderTagGame::backdrop{background:#000a;backdrop-filter:blur(7px)}
-#brFolderTagGame .br-tg-shell{display:flex;flex-direction:column;gap:12px;padding:16px}
-#brFolderTagGame .br-tg-head{display:flex;justify-content:space-between;align-items:center;gap:6px}
-#brFolderTagGame .br-tg-head h2{font-size:19px;font-weight:600;line-height:1.2;margin:0}
-#brTagGameClose{display:grid;place-items:center;width:44px;height:44px;padding:0;min-height:44px;flex:none;background:none;border:0}
-#brTagGameClose svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-#brTagGameStatus{margin:0;color:#b9bac2;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
-#brTagGameBody{display:grid;gap:10px;min-width:0}
-#brTagGameBody[hidden],#brFolderTagGame button[hidden]{display:none!important}
-#brTagGamePath{color:#a7a9b0;font-size:12px;margin:0;overflow-wrap:anywhere;line-height:1.45}
-#brTagGameName{font-size:25px;line-height:1.14;margin:0;overflow-wrap:anywhere}
-#brTagGameDate{margin:0;font-size:13px;color:#c2c2c8}
-#brTagGamePreviews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:7px;background:#131416;border-radius:10px;padding:8px;min-height:60px}
-#brTagGamePreviews img{display:block;width:100%;height:auto;max-height:min(22dvh,210px);object-fit:contain;border-radius:5px}
-#brTagGamePreviews p{font-size:13px;grid-column:1/-1;margin:0;overflow-wrap:anywhere}
-#brTagGameTags{display:flex;flex-wrap:wrap;gap:6px;max-height:35dvh;overflow-y:auto}
-#brTagGameTags .album-tag-chip[aria-pressed=true]{background:#fff;color:#16171b;border-color:#fff}
-#brTagGameNew{display:flex;align-items:center;gap:7px}
-#brTagGameInput{display:block!important;min-height:44px;flex:1;min-width:0;width:100%;border:1px solid #fff3;border-radius:9px;background:#242529;color:#fff;padding:9px 10px;font:inherit;font-size:16px}
-#brTagGameNew button{width:44px;height:44px;min-height:44px;background:#323336;border-radius:9px;padding:0;font-size:23px;flex:none}
-#brFolderTagGame .br-tg-footer{position:sticky;bottom:-16px;display:flex;gap:7px;background:#1a1b1f;padding:9px 0 4px;z-index:2}
-#brFolderTagGame .br-tg-footer button{min-height:46px;flex:1;padding:8px 12px;border-radius:10px;background:#303135;font-size:14px}
-#brTagGameSave{background:#efefef!important;color:#16171b;font-weight:600}
-#brTagGameSave:disabled{opacity:.5}
-
-/* 9.3.1 — full-width, uncropped welcome photograph with its controls below. */
+/* 9.3.2 — a full-width square photo on phones, with text actions on a black fade. */
 body.home #homeSheetContent{--br-home-inset-left:max(16px,env(safe-area-inset-left));--br-home-inset-right:max(16px,env(safe-area-inset-right))}
-#brWelcomePhoto{width:calc(100% + var(--br-home-inset-left) + var(--br-home-inset-right));max-width:none;max-height:none;aspect-ratio:auto;margin:0 calc(-1 * var(--br-home-inset-right)) 0 calc(-1 * var(--br-home-inset-left));border-radius:0;display:block;background:transparent}
-#brWelcomeImage{width:100%;height:auto;max-height:none;object-fit:contain}
-.br-welcome-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0 15px;min-width:0}
-.br-welcome-meta[hidden]{display:none!important}
-.br-welcome-meta .br-welcome-album{color:#d7d7da;text-shadow:none;font-size:14px;font-weight:500;overflow-wrap:anywhere}
-#empty .br-welcome-meta .br-welcome-actions button{background:#28292d;backdrop-filter:none;-webkit-backdrop-filter:none}
-@media(min-width:768px){body.home #homeSheetContent{--br-home-inset-left:max(clamp(24px,4vw,64px),env(safe-area-inset-left));--br-home-inset-right:max(clamp(24px,4vw,64px),env(safe-area-inset-right))}}
-
+#brWelcome{position:relative;isolation:isolate;width:100%;margin:0 0 20px;min-width:0;padding-bottom:24px}
+#brWelcome:has(#brWelcomePhoto:not([hidden]))::before{content:'';position:absolute;inset:0 calc(-1 * var(--br-home-inset-right)) 0 calc(-1 * var(--br-home-inset-left));z-index:-1;background:linear-gradient(to bottom,#000 0%,#000 calc(100% - 24px),#16171b 100%);pointer-events:none}
+#brWelcomePhoto{position:relative;isolation:isolate;display:block;width:calc(100% + var(--br-home-inset-left) + var(--br-home-inset-right));height:auto;max-width:none;aspect-ratio:1/1;max-height:80dvh;margin:0 calc(-1 * var(--br-home-inset-right)) 0 calc(-1 * var(--br-home-inset-left));border-radius:0;overflow:hidden;background:#000}
+#brWelcomeImage{position:absolute;inset:0;display:block;width:100%;height:100%;max-height:none;object-fit:cover;object-position:center}
+#brWelcomePhoto::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,transparent 40%,#0001 53%,#0008 72%,#000e 92%,#000 100%)}
+.br-welcome-meta{position:absolute;z-index:2;inset:auto var(--br-home-inset-right) 5px var(--br-home-inset-left);display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.br-welcome-actions{display:flex;align-items:center;gap:12px;flex:none}
+#empty .br-welcome-meta button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;width:auto;min-width:44px;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:#fff;box-shadow:none;text-shadow:0 1px 5px #000;backdrop-filter:none;-webkit-backdrop-filter:none;font-size:14px;font-weight:500;line-height:1.2}
+#empty .br-welcome-meta .br-welcome-album{display:block;flex:1;min-width:0;max-width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650;font-size:clamp(15px,3.8vw,20px)}
+#empty .br-welcome-actions button:disabled{opacity:.55}
+#empty .br-welcome-meta button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#empty #brWelcomeGreeting{font-size:clamp(34px,9vw,66px);font-weight:750;line-height:1.04;letter-spacing:-.043em;color:#fff;margin:14px 0 0;max-width:1000px;overflow-wrap:anywhere}
+@media(min-width:768px){body.home #homeSheetContent{--br-home-inset-left:max(clamp(24px,4vw,64px),env(safe-area-inset-left));--br-home-inset-right:max(clamp(24px,4vw,64px),env(safe-area-inset-right))}#brWelcomePhoto{max-height:min(74dvh,780px)}#brWelcomeGreeting{margin-top:22px}#brWelcome{margin-bottom:28px}}
+@media(max-width:350px){.br-welcome-meta,.br-welcome-actions{gap:9px}#empty .br-welcome-actions button{font-size:13px}}
 /* A portrait photograph defines the card width, not the other way around. */
 #brHomeCollections .br-home-card[data-format=portrait]{--br-card-height:clamp(290px,82vw,410px);min-width:0;max-width:76vw}
 #brHomeCollections .br-home-card[data-format=portrait][data-size=small]{--br-card-height:clamp(245px,68vw,340px);max-width:64vw}
