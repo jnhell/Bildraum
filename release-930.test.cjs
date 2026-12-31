@@ -76,7 +76,7 @@ assert.equal(home.AREAS.some(x=>['game','holo'].includes(x[0])),false);assert(!h
 assert.equal(welcome.displayEdge(400,400,1,2),896);
 assert.equal(welcome.displayEdge(400,400,1.5,2),1280);
 assert.equal(welcome.displayEdge(400,400,2/3,2),1280);
-assert.equal(welcome.displayEdge(2000,1000,1.5,3),3200);
+assert.equal(welcome.displayEdge(2000,1000,1.5,3),4096);
 assert(html.includes('id="brWelcomeShuffle" aria-label="Zufälliges neues Bild" title="Neues Zufallsbild" data-ui-icon="shuffle"'));
 assert(html.includes('Ansehen <svg viewBox="0 0 24 24"'));
 const homeCSS=fs.readFileSync(__dirname+'/home-collections.css','utf8');
@@ -85,7 +85,7 @@ assert(homeCSS.includes('.br-home-card[data-ambient]>img.br-home-card-glow'));
 const loader=driveCode.slice(driveCode.indexOf('function canHomeScreen('),driveCode.indexOf('async function stackPreview('));
 const photo={driveId:'photo',driveVersion:'1:10',name:'test.jpg'},record={id:'drive:owner:album',driveId:'album',driveAccount:'owner'};
 let downloads=0,mode='thumbnail',receivedEdge=0;
-const dctx={Blob,Number,Math,URL,AbortController,document:{hidden:false},navigator:{onLine:true},atHome:true,loading:false,account:'owner',cacheRevision:0,recentFolders:[record],connected:()=>true,validId:s=>typeof s==='string'&&/^[\w-]+$/.test(s),albumExcluded:()=>false,slowConnection:()=>false,thumbnailURL:m=>m.thumbnailLink,
+const dctx={Blob,Number,Math,URL,AbortController,setTimeout,clearTimeout,document:{hidden:false},navigator:{onLine:true},atHome:true,loading:false,account:'owner',cacheRevision:0,recentFolders:[record],connected:()=>true,validId:s=>typeof s==='string'&&/^[\w-]+$/.test(s),albumExcluded:()=>false,slowConnection:()=>false,thumbnailURL:m=>m.thumbnailLink,
  BildraumRaw:{isRaw:()=>false,display:async b=>b},
  window:{BildraumMedia:{resize:async(_,edge)=>new Blob([String(edge)])}},
  createImageBitmap:async b=>({width:Number(await b.text()),height:400,close(){}}),
@@ -145,4 +145,47 @@ vm.createContext(feedCtx);vm.runInContext(dimensions+feedCode,feedCtx);
  feedCtx.singleColumn=false;await vm.runInContext('feedScreen(photo,2400,null,paint,220)',feedCtx);
  assert.equal(feedMeta,3);
  console.log('PASS: independent Snappy display pixels, cached image first, sharper Drive thumbnail, original fallback, offline cache, sufficient cache avoiding network, aborted swipe, masonry unchanged.');
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+// 9.3.5: every visible home teaser uses physical display pixels, not card padding.
+assert.equal(welcome.cardDisplayEdge(320,200,1.6,3),1024);
+assert.equal(welcome.cardDisplayEdge(240,360,2/3,3),1152);
+assert.equal(welcome.cardDisplayEdge(400,200,1,2),512);
+assert.equal(welcome.cardDisplayEdge(400,200,1,2,true),896);
+assert.equal(welcome.cardDisplayEdge(0,200,1,3),0);
+assert.equal(welcome.cardDisplayEdge(2400,1600,1.5,3),4096);
+const homeSource=fs.readFileSync(__dirname+'/home-collections.js','utf8'),welcomeSource=fs.readFileSync(__dirname+'/home-welcome.js','utf8');
+assert(homeSource.includes("qualityTargets.set(image,{id,r,p:data})"));
+assert(homeSource.includes("root:null,rootMargin:'0px'"));
+assert(homeSource.includes("if(!keep.has(id)){job.abort();qualityJobs.delete(id)}"));
+assert(homeSource.includes("if(qualityJobs.size)return"));
+assert(homeSource.includes("qualityCache.get(photoQualityKey(r,data))"));
+assert(welcomeSource.includes("if(!cache||edge<1440)return"));
+assert(driveCode.includes("homeCoverGrants.set(p,{owner:account,folder:record.driveId,revision:cacheRevision})"));
+const grantCtx={Number,WeakMap,document:{hidden:false},navigator:{onLine:true},atHome:true,loading:false,account:'owner',cacheRevision:2,recentFolders:[],connected:()=>true,validId:()=>true,albumHidden:()=>false,albumExcluded:()=>false,
+ record:{id:'drive:owner:new',driveId:'new',driveAccount:'owner'},photo:{driveId:'photo',driveVersion:'1:10'},homeCoverGrants:new WeakMap()};
+vm.createContext(grantCtx);vm.runInContext(driveCode.slice(driveCode.indexOf('function canHomeScreen('),driveCode.indexOf('async function homeImageEdge(')),grantCtx);
+assert.equal(vm.runInContext("canHomeScreen(record,photo,1024,'card')",grantCtx),false);
+grantCtx.homeCoverGrants.set(grantCtx.photo,{owner:'owner',folder:'new',revision:2});
+assert.equal(vm.runInContext("canHomeScreen(record,photo,1024,'card')",grantCtx),true);
+assert.equal(vm.runInContext("canHomeScreen(record,photo,1024)",grantCtx),false);
+grantCtx.cacheRevision=3;assert.equal(vm.runInContext("canHomeScreen(record,photo,1024,'card')",grantCtx),false);
+const qualityCode=welcomeSource.slice(welcomeSource.indexOf('const saves=new Map()'),welcomeSource.indexOf('function display(result,candidate)'));
+let qualityReads=0,qualityRemote=0,qualityPaints=[],qualityStored=480,qualityWrites=[];
+const qctx={Blob,Map,Promise,JSON,cacheRevision:0,albumHidden:()=>false,albumExcluded:()=>false,cardDisplayEdge:welcome.cardDisplayEdge,
+ URL:{revokeObjectURL(){}},checkedImage:async(blob,valid)=>{if(!blob||!valid())return null;const edge=Number(await blob.text());return {url:'blob:test',edge,ratio:1.5}},
+ window:{BildraumMedia:{get:async()=>{qualityReads++;return new Blob([String(qualityStored)])},resize:async(_,edge)=>new Blob([String(edge)]),put:async(_,p,b)=>{qualityStored=Number(await b.text());qualityWrites.push(qualityStored)}},
+ BildraumPrivate:{get:async()=>null},BildraumDrive:{canHomeScreen:()=>true,homeScreen:async(_,p,sig,edge)=>{qualityRemote++;return new Blob([String(edge)])}}},
+ rec:{id:'drive:owner:new',driveId:'new'},photo:{key:'photo',driveId:'photo',ratio:1.5},valid:()=>true,paint:(b,edge)=>{qualityPaints.push(edge);return true},console};
+vm.createContext(qctx);vm.runInContext(qualityCode,qctx);
+(async()=>{
+ assert.equal(await vm.runInContext("upgradeHomePhoto(rec,photo,1024,null,valid,paint,220,'card')",qctx),1024);
+ assert.deepEqual(qualityPaints,[480,1024]);assert.equal(qualityRemote,1);assert.deepEqual(qualityWrites,[]);
+ qualityPaints=[];qualityStored=1440;
+ assert.equal(await vm.runInContext("upgradeHomePhoto(rec,photo,1024,null,valid,paint,220,'card')",qctx),1440);
+ assert.deepEqual(qualityPaints,[1440]);assert.equal(qualityRemote,1);
+ qualityPaints=[];qctx.rec={id:'local'};qctx.photo={key:'localphoto',ratio:1.5,file:new Blob(['2400'])};
+ assert.equal(await vm.runInContext("upgradeHomePhoto(rec,photo,1920,null,valid,paint,220,'card')",qctx),1920);
+ await new Promise(r=>setTimeout(r,5));assert.deepEqual(qualityWrites,[1920]);assert.deepEqual(qualityPaints,[1440,1920]);
+ console.log('PASS: all home rail image sizing, contain and cover, verified remote album grants, progressive cached and Drive/local sources, no sub-screen pollution of detail cache.');
 })().catch(e=>{console.error(e);process.exitCode=1});
