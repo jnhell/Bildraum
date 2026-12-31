@@ -138,6 +138,16 @@ window.BildraumAlbumTags=(()=>{
    if(atHome)refresh();
   }finally{saving=false;el('albumTagSave').disabled=false;el('albumTagName').disabled=false;}
  }
+ async function saveForAlbum(id,values){
+  if(saving||!id||albumHidden(id)||!recentFolders.some(r=>r.id===id))return false;
+  const old=library.albums[id],oldCatalog=library.albumTagCatalog,assigned=clean(values),next={...old,albumTags:assigned};
+  saving=true;library.albums[id]=next;library.albumTagCatalog=clean([...allTags(),...assigned],500);
+  try{
+   if(!await saveLibrary()){if(library.albums[id]===next){if(old)library.albums[id]=old;else delete library.albums[id];library.albumTagCatalog=oldCatalog}return false}
+   if(atHome)refresh();return true
+  }catch{if(library.albums[id]===next){if(old)library.albums[id]=old;else delete library.albums[id];library.albumTagCatalog=oldCatalog}return false}
+  finally{saving=false}
+ }
  // The central taxonomy is changed in one library transaction.  A rename
  // updates every assignment, even in albums that are currently hidden.
  function planGlobalChange(kind,from,to){
@@ -230,5 +240,5 @@ window.BildraumAlbumTags=(()=>{
   };
  }
  document.addEventListener('DOMContentLoaded',init,{once:true});
- return {clean,tags,active,refreshSearch,renderResults,renderLanding,open,clear,rememberNames,forgetNames,matchText,renderManage};
+ return {clean,tags,allTags,saveForAlbum,active,refreshSearch,renderResults,renderLanding,open,clear,rememberNames,forgetNames,matchText,renderManage};
 })();
