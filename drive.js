@@ -558,17 +558,45 @@ window.addEventListener('pagehide',()=>{if(ctx)persist(ctx);});
 function resume(){const c=ctx;if(!online(c)||document.hidden)return;for(const p of allPhotos){p.previewFailed=false;p.retryCount=0;p.stageNeedsOriginal=false;}c.offlineBlocked=false;c.offlineCursor=0;c.offlineRetries=0;c.cloudRetry=0;if(!c.synced&&!c.busy)void sync(c);else{observe();scheduleFill(c);scheduleCloud(c);}}
 window.addEventListener('online',resume);navigator.connection?.addEventListener?.('change',()=>{if(ctx&&online(ctx)){pump();scheduleFill(ctx);scheduleCloud(ctx);}});
 window.addEventListener('focus',updateAccount);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateAccount();});
-// Home artwork uses a verified cached record, never the active-folder context.
-function canHomeScreen(){return false;}
-async function homeScreen(rec,p,signal){
- if(!canHomeScreen(rec,p)||signal?.aborted)return null;
- const owner=account,rev=cacheRevision,valid=()=>!signal?.aborted&&atHome&&!loading&&cacheRevision===rev&&connected()&&account===owner&&recentFolders.some(r=>r.id===rec.id);
- try{const m=await request('files/'+p.driveId,{fields:'id,parents,version,modifiedTime,size,mimeType,trashed'},signal);
- if(!valid()||m.trashed||!m.parents?.includes(rec.driveId)||!m.mimeType?.startsWith('image/')&&!BildraumRaw.isRaw(p.name)||!Number(m.size)||Number(m.size)>8*1048576||String(m.version||m.modifiedTime||'')+':'+String(m.size||'')!==p.driveVersion)return null;
- const original=await request('files/'+p.driveId,{alt:'media'},signal,true);if(!valid()||!original.size||original.size>8*1048576)return null;
- const blob=window.BildraumHeic?.isHeic(p.name,original)?await window.BildraumHeic.display(original,p.name,1440,signal):await window.BildraumMedia?.resize(await BildraumRaw.display(original,p.name));if(!blob||!valid())return null;
- await window.BildraumMedia.put(rec.id,p,blob);return valid()?blob:null;
- }catch{return null;}
+// Only the explicitly sized, visible welcome image can fetch a larger preview.
+// The old background-art requests (without an edge) remain disabled.
+function canHomeScreen(rec,p,edge){
+ return Number.isFinite(edge)&&edge>=720&&edge<=3200&&connected()&&atHome&&!loading&&!document.hidden&&navigator.onLine&&rec?.driveAccount===account&&validId(rec.driveId)&&validId(p?.driveId)&&typeof p.driveVersion==='string'&&!albumExcluded(rec.id)&&recentFolders.some(r=>r.id===rec.id&&r.driveAccount===account&&r.driveId===rec.driveId);
+}
+async function homeImageEdge(blob){
+ if(!(blob instanceof Blob)||!blob.size)return 0;
+ let bitmap,url;
+ try{if(typeof createImageBitmap==='function'){try{bitmap=await createImageBitmap(blob);return Math.max(bitmap.width,bitmap.height)}catch{}}
+  url=URL.createObjectURL(blob);const img=new Image();img.src=url;await img.decode();return Math.max(img.naturalWidth,img.naturalHeight);
+ }catch{return 0}finally{bitmap?.close?.();if(url)URL.revokeObjectURL(url)}
+}
+async function homeScreen(rec,p,signal,edge,minEdge=0){
+ if(!canHomeScreen(rec,p,edge)||signal?.aborted)return null;
+ const owner=account,rev=cacheRevision,valid=()=>!signal?.aborted&&cacheRevision===rev&&account===owner&&canHomeScreen(rec,p,edge);
+ let best=null,bestEdge=minEdge;
+ try{const m=await request('files/'+p.driveId,{fields:'id,parents,version,modifiedTime,size,mimeType,trashed,thumbnailLink'},signal);
+  if(!valid()||m.trashed||m.id!==p.driveId||!m.parents?.includes(rec.driveId)||!m.mimeType?.startsWith('image/')&&!BildraumRaw.isRaw(p.name)||String(m.version||m.modifiedTime||'')+':'+String(m.size||'')!==p.driveVersion)return null;
+  // Prefer a display-sized Google thumbnail; confirm decoded pixels, not bytes.
+  const link=thumbnailURL(m);
+  if(link&&/=(?:s\d+|w\d+(?:-h\d+)?)(?:-[a-zA-Z0-9-]+)?$/.test(link)&&!slowConnection()){
+   const large=link.replace(/=(?:s\d+|w\d+(?:-h\d+)?)(?:-[a-zA-Z0-9-]+)?$/,'=s'+edge);
+   const blob=await remoteThumb({abort:{signal}},{...p,thumbnailLink:large},4*1048576);
+   const pixels=await homeImageEdge(blob);if(!valid())return null;
+   if(pixels>bestEdge){best=blob;bestEdge=pixels}
+   if(bestEdge>=edge*.95)return best;
+  }
+  // One bounded original fallback, never an entire album. Leave smaller cached
+  // images in place on slow connections, or when the source is too large.
+  const size=Number(m.size),cap=32*1048576;
+  if(!valid()||slowConnection()||!Number.isSafeInteger(size)||size<=0||size>cap)return valid()?best:null;
+  const original=await request('files/'+p.driveId,{alt:'media'},signal,true,{maxBytes:size+1});
+  if(!valid()||original?.size!==size)return valid()?best:null;
+  const typed=new Blob([original],{type:m.mimeType});
+  const blob=window.BildraumHeic?.isHeic(p.name,typed)?await window.BildraumHeic.display(typed,p.name,edge,signal):await window.BildraumMedia?.resize(await BildraumRaw.display(typed,p.name),edge);
+  const pixels=await homeImageEdge(blob);
+  if(valid()&&pixels>bestEdge)best=blob;
+ }catch{}
+ return valid()?best:null;
 }
 async function stackPreview(photo){
  const c=ctx;
