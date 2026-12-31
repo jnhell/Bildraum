@@ -184,7 +184,7 @@ const BildraumNavigation=(()=>{
  window.addEventListener('resize',queueIndicators,{passive:true});
  function homeScroller(){return el('homeSheetContent');}
  // Both home surfaces keep the floating dock and black utility bar visible.
- for(const id of ['homeDiscoverTab','homeDriveTab'])el(id).addEventListener('click',()=>setMenu(true));
+ for(const id of ['homeDiscoverTab','homeFavoritesTab','homeDriveTab'])el(id).addEventListener('click',()=>setMenu(true));
  window.addEventListener('scroll',()=>{
   if(!context.hidden&&mode==='landing')context.classList.toggle('br-scrolled',window.scrollY>24);
  },{passive:true});
