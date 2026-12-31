@@ -1,13 +1,15 @@
 'use strict';
 function nextPreview(queue){
- let first,checked=0;
+ // Snappy loads the image closest to the screen center before its neighbors.
+ let feed=null,distance=Infinity,first,checked=0;
  for(const pair of queue){
-  if(checked++===12)break;
   first??=pair;
-  const rect=pair[0].getBoundingClientRect();
-  if(rect.bottom>0&&rect.top<innerHeight&&rect.right>0&&rect.left<innerWidth)return pair;
+  if(pair[1].feed){const r=pair[0].getBoundingClientRect(),visible=r.bottom>0&&r.top<innerHeight;
+   const d=Math.abs((r.top+r.bottom)/2-innerHeight/2)+(visible?0:innerHeight*2);
+   if(d<distance){distance=d;feed=pair}
+  }else if(!feed&&checked++<12){const r=pair[0].getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth)return pair;}
  }
- return first;
+ return feed||first;
 }
 function fullURL(p){if(!p)return '';if(!p.fullUrl&&p.file instanceof Blob&&!window.BildraumRaw?.isRaw(p.name)&&!window.BildraumHeic?.isHeic(p.name,p.file)){p.fullUrl=URL.createObjectURL(p.file);fullURLPhotos.add(p);}return p.fullUrl||'';}
 async function displayURL(p){
@@ -39,8 +41,14 @@ function previewPixels(image,photo){
  const width=getComputedStyle(image).objectFit==='cover'?Math.max(viewport.width,viewport.height*ratio):Math.min(viewport.width,viewport.height*ratio);
  return Math.max(width,width/ratio)*Math.min(devicePixelRatio||1,3);
 }
+// Physical display pixels, preserving the original photo's aspect ratio.
+function feedDisplayEdge(image,photo){
+ return Math.max(480,Math.min(4096,Math.ceil(previewPixels(image,photo)/128)*128));
+}
+function feedTarget(entry){const edge=feedDisplayEdge(entry.im,entry.p);return entry.p.feedNativeEdge?Math.min(edge,entry.p.feedNativeEdge):edge}
+function feedVisible(tile){const r=tile.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth}
 function needsLargerPreview(entry){
- if(entry.feed)return true;
+ if(entry.feed)return feedTarget(entry)>Math.max(entry.original?.naturalWidth||0,entry.original?.naturalHeight||0,entry.im.naturalWidth||0,entry.im.naturalHeight||0);
  const pixels=previewPixels(entry.im,entry.p);
  return pixels>520&&pixels>1.15*Math.max(entry.im.naturalWidth,entry.im.naturalHeight);
 }
@@ -66,6 +74,11 @@ function removeAlbumPreviews(container){
  pruneFull();
 }
 function loadGridOriginal(tile,e,defer=false){
+ if(e.feed){
+  if(e.full&&e.original?.classList.contains('ready')&&!e.feedController&&needsLargerPreview(e)&&(feedTarget(e)>e.edge||Date.now()>=(e.retryAt||0))){unloadGridOriginal(e);e.retryAt=0;}
+  if(e.full||gridOriginalPending.has(tile)||!needsLargerPreview(e)||Date.now()<(e.retryAt||0))return;
+  gridOriginalPending.set(tile,e);if(!defer)pumpGridOriginals();return;
+ }
  if(BildraumRaw.isRaw(e.p.name))return;
  if(e.full&&e.album&&e.edge===1440&&previewPixels(e.im,e.p)>1440&&needsLargerPreview(e))unloadGridOriginal(e);
  // The grid must paint its cheap preview first; never race it with a full Drive download.
@@ -79,10 +92,61 @@ function pumpGridOriginals(){
  while(gridOriginalRunning<(sourceMode==='drive'?1:2)&&gridOriginalPending.size&&!active&&!atHome&&!document.hidden){
   const [tile,e]=nextPreview(gridOriginalPending);
   gridOriginalPending.delete(tile);
-  if(gridOriginals.get(tile)!==e||e.full)continue;
-  if(e.p.driveId&&!window.BildraumDrive?.canUpgradeGrid())continue;
+  if(gridOriginals.get(tile)!==e||e.full||e.feed&&!feedVisible(tile))continue;
+  if(!e.feed&&e.p.driveId&&!window.BildraumDrive?.canUpgradeGrid())continue;
   gridOriginalRunning++;
-  void loadGridOriginalNow(tile,e).finally(()=>{gridOriginalRunning--;pumpGridOriginals();});
+  void (e.feed?loadFeedOriginalNow(tile,e):loadGridOriginalNow(tile,e)).finally(()=>{gridOriginalRunning--;pumpGridOriginals();});
+ }
+}
+async function loadFeedOriginalNow(tile,e){
+ const ctrl=e.feedController=new AbortController(),edge=e.edge=feedTarget(e);
+ e.full=true;livePreviews.add(e);
+ const current=()=>!active&&!atHome&&!albumLanding&&singleColumn&&!ctrl.signal.aborted&&gridOriginals.get(tile)===e&&e.feedController===ctrl;
+ let best=Math.max(e.im.naturalWidth||0,e.im.naturalHeight||0);
+ // Keep the small image visible until a larger image is actually decoded.
+ async function paintFeed(blob){
+  if(!current()||!(blob instanceof Blob)||!blob.size)return false;
+  const url=URL.createObjectURL(blob),im=new Image();im.className='grid-full';im.alt='';im.decoding='async';im.src=url;
+  try{
+   await decodeOriginal(im);
+   const pixels=Math.max(im.naturalWidth,im.naturalHeight);
+   if(!current()||pixels<=Math.max(best,e.im.naturalWidth||0,e.im.naturalHeight||0))return false;
+   const old=e.original,oldUrl=e.localPreview;best=pixels;e.original=im;e.localPreview=url;
+   im.classList.add('ready');tile.append(im);old?.remove();if(oldUrl)URL.revokeObjectURL(oldUrl);
+   return true;
+  }catch{return false}finally{if(e.localPreview!==url)URL.revokeObjectURL(url)}
+ }
+ try{
+  if(e.p.driveId){
+   await window.BildraumDrive?.feedScreen(e.p,edge,ctrl.signal,paintFeed,best);
+  }else{
+   const p=e.p,cache=window.BildraumMedia;
+   if(cache)await paintFeed(await cache.get(currentFolderId,p));
+   if(!current()||best>=edge)return;
+   // Read a verified local/private original without fetching a blob URL.
+   let blob=p.file instanceof Blob?p.file:await window.BildraumPrivate?.get(currentFolderId,p);
+   if(!blob&&folderHandle&&sourceMode==='live'&&current()){
+    try{const file=await (await folderHandle.getFileHandle(p.name)).getFile();if(fileKey(file)===p.key)blob=file}catch{}
+   }
+   if(!current()||!blob)return;
+   const heic=window.BildraumHeic?.isHeic(p.name,blob);
+   const decoded=heic?await window.BildraumHeic.display(blob,p.name,edge,ctrl.signal):await BildraumRaw.display(blob,p.name);
+   if(!current()||!decoded)return;
+   const resized=await cache?.resize(decoded,edge)||decoded;
+   if(current()&&await paintFeed(resized)&&current()){
+    if(best<edge)p.feedNativeEdge=best;
+    void cache?.put(currentFolderId,p,resized);
+   }
+  }
+ }catch{}finally{
+  if(e.feedController===ctrl){
+   e.feedController=null;e.retryAt=Date.now()+8000;
+   if(ctrl.signal.aborted||!e.original?.classList.contains('ready')){
+    // Avoid a retry storm when a source is disconnected or unavailable.
+    unloadGridOriginal(e);e.retryAt=Date.now()+8000;
+   }
+  }
+  pruneFull();
  }
 }
 async function loadGridOriginalNow(tile,e){
@@ -125,6 +189,7 @@ async function loadGridOriginalNow(tile,e){
 }
 function decodeOriginal(im){return new Promise((resolve,reject)=>{let done=false;const finish=ok=>{if(done)return;done=true;clearTimeout(timer);im.onload=im.onerror=null;ok?resolve():reject(Error('Image unavailable'));};const timer=setTimeout(()=>finish(false),18000);if(im.decode)im.decode().then(()=>finish(true),()=>finish(false));else if(im.complete)finish(!!im.naturalWidth);else{im.onload=()=>finish(true);im.onerror=()=>finish(false);}});}
 function unloadGridOriginal(e){
+ e.feedController?.abort();e.feedController=null;
  livePreviews.delete(e);
  e.full=false;
  if(e.album&&e.original?.classList.contains('ready'))albumPreview(e.im,e.p,true);
@@ -134,10 +199,11 @@ function unloadGridOriginal(e){
  e.localPreview=null;
 }
 function stageDrainGridUpgrades(){
- if(active||atHome||document.hidden||sourceMode!=='drive'||!window.BildraumDrive?.canUpgradeGrid())return;
- if(albumLanding)renderAlbumHero();
+ if(active||atHome||document.hidden||sourceMode!=='drive')return;
+ const gridUpgrade=window.BildraumDrive?.canUpgradeGrid();if(!singleColumn&&!gridUpgrade)return;
+ if(albumLanding&&gridUpgrade)renderAlbumHero();
  for(const tile of stageVisibleGrid){
-  const e=gridOriginals.get(tile);if(!e||e.full||!e.p.thumb)continue;
+  const e=gridOriginals.get(tile);if(!e||e.full||!e.feed&&!e.p.thumb)continue;
   const r=e.im.getBoundingClientRect();
   if(r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth)loadGridOriginal(tile,e,true);
  }
@@ -158,13 +224,13 @@ function startGridObserver(){
    if(!e)continue;
    if(entry.isIntersecting){stageVisibleGrid.add(entry.target);loadGridOriginal(entry.target,e,true)}
    else{stageVisibleGrid.delete(entry.target);
-    gridOriginalPending.delete(entry.target);
+    gridOriginalPending.delete(entry.target);e.retryAt=0;
     if(e.full)unloadGridOriginal(e);
    }
   }
   pumpGridOriginals();
   pruneFull();
- },{rootMargin:'160px 0px'});
+ },{rootMargin:singleColumn?'0px':'160px 0px'});
  gridObserver=observer;
  for(const tile of gridOriginals.keys())observer.observe(tile);
 }
@@ -176,7 +242,13 @@ async function yieldToDetail(){while(active&&performance.now()<detailPriorityUnt
 async function processQuietly(batch,alive){const result=[];for(const p of batch){await yieldToDetail();if(!alive())return result;try{result.push(await thumbnail(p));}catch{result.push(false);}}return result;}
 let preloadEpoch=0;
 function preload(){clearTimeout(preloadTimer);const run=++preloadEpoch;if(sourceMode==='drive'&&!window.BildraumDrive?.canUpgradeGrid())return;if(!active||document.hidden)return;const current=photos[index];if(!current||!large.classList.contains('is-sharp'))return;const neighbors=[photos[index+1],photos[index-1]].filter(p=>p&&!BildraumRaw.isRaw(p.name));for(const p of preloaded.keys())if(!neighbors.includes(p))forgetDecoded(p);pruneFull();preloadTimer=setTimeout(async()=>{const valid=()=>run===preloadEpoch&&active&&!document.hidden&&photos[index]===current&&!settling&&!pointers.size;for(const neighbor of neighbors){if(!valid())return;if(preloaded.has(neighbor))continue;const src=await resolveScreen(neighbor);if(!valid()||!src){pruneFull();if(!valid())return;continue;}const im=new Image();im.decoding='async';im.src=src;rememberDecoded(neighbor,im);try{await decodeOriginal(im);}catch{if(preloaded.get(neighbor)===im)forgetDecoded(neighbor);}if(!valid()){if(preloaded.get(neighbor)===im)forgetDecoded(neighbor);pruneFull();return;}pruneFull();}},180);}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(preloadTimer);++preloadEpoch;clearDecoded();pruneFull();}else if(active)preload();else pumpGridOriginals();});
+function retryFeedQuality(){
+ if(!singleColumn||active||atHome||albumLanding)return;
+ for(const [tile,e] of gridOriginals){if(!e.feed||!feedVisible(tile))continue;e.retryAt=0;if(!e.feedController&&e.full&&needsLargerPreview(e))unloadGridOriginal(e);if(!e.full){stageVisibleGrid.add(tile);loadGridOriginal(tile,e,true)}}
+ pumpGridOriginals();
+}
+window.addEventListener('online',retryFeedQuality);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(preloadTimer);++preloadEpoch;clearDecoded();for(const e of livePreviews)if(e.feedController)unloadGridOriginal(e);pruneFull();}else if(active)preload();else{retryFeedQuality();pumpGridOriginals()}});
 
 function previewFor(img){return img===large?$('basePreview'):$('nextPreview');}
 function clearDisplay(img){displayJobs.delete(img);img.classList.remove('is-sharp');img.removeAttribute('src');const preview=previewFor(img);preview.hidden=true;preview.removeAttribute('src');setGlowSource(img,'');}
