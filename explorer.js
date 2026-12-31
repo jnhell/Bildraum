@@ -42,7 +42,7 @@
   $('firstUseHint').hidden=loading||tab!=='favorites'||searching||recentFolders.some(r=>!albumHidden(r.id)&&isFavorite(r));
   host.hidden=loading||!showDrive||searching;
   $('albumSearch').hidden=loading;
-  for(const [id,value] of [['homeDiscoverTab','home'],['homeDriveTab','drive']]){const b=$(id);if((showDrive?'drive':'home')===value)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
+  for(const [id,value] of [['homeDiscoverTab','home'],['homeFavoritesTab','favorites'],['homeDriveTab','drive']]){const b=$(id);if(tab===value)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
   const watch=document.getElementById('homeWatchFolder');if(watch)watch.hidden=!showDrive||!drive.explorerConnected()||!current||current.virtual;
 
  }
@@ -275,10 +275,10 @@
  function albumOpening(){abortWarm();abortRequest()}
  rootButton.onclick=()=>drive.connectExplorer();
  const searchToggle=$('homeSearchToggle');
- function closeSearch(){document.body.classList.remove('br-home-search-open');searchToggle.setAttribute('aria-expanded','false');BildraumAlbumTags.clear()}
- function toggleSearch(){const open=!document.body.classList.contains('br-home-search-open');if(!open){closeSearch();return}document.body.classList.add('br-home-search-open');searchToggle.setAttribute('aria-expanded','true');scroller().scrollTop=0;$('albumSearchInput').focus({preventScroll:true})}
+ function closeSearch(){document.body.classList.remove('br-home-search-open');searchToggle.setAttribute('aria-expanded','false');BildraumAlbumTags.clear();window.BildraumHomeCollections?.queue()}
+ function toggleSearch(){const open=!document.body.classList.contains('br-home-search-open');if(!open){closeSearch();return}document.body.classList.add('br-home-search-open');searchToggle.setAttribute('aria-expanded','true');window.BildraumHomeCollections?.queue();scroller().scrollTop=0;$('albumSearchInput').focus({preventScroll:true})}
  searchToggle.onclick=toggleSearch;
- $('homeDiscoverTab').onclick=()=>{closeSearch();chooseHome()};$('homeDriveTab').onclick=()=>{closeSearch();chooseDrive()};
+ $('homeDiscoverTab').onclick=()=>{closeSearch();chooseHome()};$('homeFavoritesTab').onclick=()=>{closeSearch();chooseFavorites()};$('homeDriveTab').onclick=()=>{closeSearch();chooseDrive()};
  $('explorerBack').innerHTML=backIcon;$('explorerBack').onclick=()=>{saveScroll();const parent=routeParents.get(screen());if(parent&&BildraumHistory.close(screen(),()=>void show(parent)))return;jump(path.length-2)};
  folderFav.innerHTML=star;folderFav.onclick=()=>current&&toggleFolder(current);
  refresh.onclick=()=>{saveScroll();void show(snapshot(),{fresh:true})};
