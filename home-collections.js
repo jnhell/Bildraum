@@ -2,15 +2,13 @@
 (()=>{
  const AREAS=[
   ['recent','Zuletzt angesehen'],['favorites','Favoriten'],['tags','Ausgewählte Tags'],['shared','Geteilte Ordner'],['activity','Neue Aktivitäten'],
-  ['top','Fünf-Sterne-Galerie'],['holo','Holo-Sammelkarten'],['game','Ordner taggen'],['forgotten','Lange nicht geöffnet'],['new','Neue Unterordner'],['frequent','Häufig besucht']
+  ['top','Fünf-Sterne-Galerie'],['forgotten','Lange nicht geöffnet'],['new','Neue Unterordner'],['frequent','Häufig besucht']
  ];
  const DAY=86400000,MAX=16,IDS=AREAS.map(a=>a[0]);
  const fold=s=>String(s??'').normalize('NFC').trim().toLocaleLowerCase('de');
  const order=values=>{
   const saved=Array.isArray(values)?[...new Set(values.filter(id=>IDS.includes(id)))]:[];
   if(saved.length&&!saved.includes('favorites'))saved.splice(saved.indexOf('recent')+1,0,'favorites');
-  if(saved.length&&!saved.includes('holo'))saved.splice(saved.indexOf('top')+1,0,'holo');
-  if(saved.length&&!saved.includes('game'))saved.splice(saved.indexOf('holo')+1,0,'game');
   return [...new Set([...saved,...IDS])]
  };
  const prefs=raw=>({order:order(raw?.order),hidden:Array.isArray(raw?.hidden)?[...new Set(raw.hidden.filter(id=>IDS.includes(id)))]:[],tags:Array.isArray(raw?.tags)?[...new Set(raw.tags.filter(x=>typeof x==='string'&&x.trim()).map(fold))].slice(0,24):[],parent:raw?.parent&&/^[\w-]{1,200}$/.test(raw.parent.id)&&/^[\w-]{1,200}$/.test(raw.parent.owner)&&typeof raw.parent.name==='string'?{id:raw.parent.id,owner:raw.parent.owner,name:raw.parent.name.slice(0,200)}:null});
@@ -18,6 +16,18 @@
  function railFormat(index,available){
   const wanted=index%2===0?'landscape':'portrait',other=wanted==='landscape'?'portrait':'landscape';
   return available.includes(wanted)?wanted:available.includes(other)?other:available.includes('square')?'square':wanted;
+ }
+ function arrangeSections(sections){
+  const albums=sections.filter(s=>s.kind!=='top'),photos=sections.filter(s=>s.kind==='top');
+  if(!albums.length||!photos.length)return sections;
+  const before=sections.findIndex(s=>s.kind==='top');
+  // At least three album rails when available; leave room for a later album rail.
+  const lower=Math.min(3,albums.length>2?albums.length-1:albums.length);
+  const upper=albums.length>2?albums.length-1:albums.length;
+  const first=Math.max(lower,Math.min(before,upper));
+  const result=albums.slice(0,first),tail=albums.slice(first);
+  for(const photo of photos){result.push(photo);if(tail.length)result.push(tail.shift())}
+  return result.concat(tail);
  }
  function recordVisit(visits,id,now){const old=visits[id];visits[id]={last:now,count:Math.max(0,Number(old?.count)||0)+1};return visits[id]}
  function collections(records,visits,settings,now=Date.now()){
@@ -33,7 +43,7 @@
  }
  function ratingFor(p,record,ratings){const key=record?.identity?.aliases?.[p.key]||p.key;return record?.identity&&Object.hasOwn(record.ratingStates||{},key)?record.ratingStates[key]:ratings[key]||0}
  function remoteActivity(rows,visits){return rows.filter(r=>r.latest>(visits[r.id]?.last||0))}
- if(typeof module==='object'&&module.exports){module.exports={AREAS,DAY,prefs,recordVisit,collections,ratingFor,remoteActivity,orientation,railFormat,fairRated};return}
+ if(typeof module==='object'&&module.exports){module.exports={AREAS,DAY,prefs,recordVisit,collections,ratingFor,remoteActivity,orientation,railFormat,fairRated,arrangeSections};return}
  if(window.BildraumCollabStage)return;
  const el=id=>document.getElementById(id),host=el('brHomeCollections'),key='bildraum.home.collections.v1',visitKey='bildraum.home.visits.v1';
  function read(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}}
@@ -91,7 +101,7 @@
    button.style.setProperty('--br-card-ratio',String(Math.max(.15,Math.min(7,Number(data.ratio)||1))));
    image.onerror=()=>{image.remove();art.innerHTML=icon;art.classList.add('br-home-placeholder')};
    if(button.dataset.ambient){const glow=document.createElement('img');glow.className='br-home-card-glow';glow.alt='';glow.setAttribute('aria-hidden','true');glow.src=url;glow.loading='lazy';glow.decoding='async';glow.draggable=false;art.append(glow)}
-   art.append(image);image.onload=()=>{if(image.naturalWidth&&image.naturalHeight){const ratio=image.naturalWidth/image.naturalHeight;if(kind!=='holo'&&orientation(ratio)!==format){image.remove();art.innerHTML=icon;art.classList.add('br-home-placeholder');return}button.style.setProperty('--br-card-ratio',String(ratio))}}
+   art.append(image);image.onload=()=>{if(image.naturalWidth&&image.naturalHeight){const ratio=image.naturalWidth/image.naturalHeight;if(orientation(ratio)!==format){image.remove();art.innerHTML=icon;art.classList.add('br-home-placeholder');return}button.style.setProperty('--br-card-ratio',String(ratio))}}
   }else{art.classList.add('br-home-placeholder');art.innerHTML=icon}
   const copy=document.createElement('span');copy.className='album-card-copy';
   if(kind==='favorites'||kind==='shared'||kind==='activity'||kind==='new'||kind==='frequent'){
@@ -102,14 +112,7 @@
   const title=document.createElement('strong');title.textContent=photo?photo.name:r.label||r.name;copy.append(title);
   if(meta){const small=document.createElement('small');small.textContent=meta;copy.append(small)}
   if(photo){const stars=document.createElement('span');stars.className='br-home-stars';stars.textContent='★★★★★';stars.setAttribute('aria-label','5 Sterne');copy.prepend(stars)}
-  if(kind==='holo'&&photo){
-   const design=window.BildraumCardDesign.clean(library.albums[r.id]?.cardDesigns?.[photo.key]);
-   button.dataset.foil=design.pattern==='auto'?'prism':design.pattern;button.dataset.tone=design.color==='gold'?'gold':design.color==='silver'?'silver':'custom';
-   if(design.color.startsWith('#'))button.style.setProperty('--br-holo-tint',design.color);
-   title.textContent=(design.emoji?design.emoji+' ':'')+window.BildraumCardDesign.title(design,photo);
-   const name=document.createElement('span');name.className='br-holo-title';name.textContent=title.textContent;title.remove();button.append(name,art,copy);
-  }else button.append(art,copy);
-  button.onclick=()=>choose(r,photo,kind==='holo'?'holo':'detail');return button
+  button.append(art,copy);button.onclick=()=>choose(r,photo);return button
  }
  function paint(){
   if(!visible())return;
@@ -120,17 +123,13 @@
    shared:[{title:'Geteilte Ordner',items:remoteData.folders.filter(eligible).slice(0,MAX).map(recordFrom).map(r=>[r,r.owned?'Von dir geteilt':'Mit dir geteilt'])}],
    activity:[{title:'Neue Aktivitäten',items:remoteActivity(remoteData.activity,visits).filter(eligible).slice(0,MAX).map(recordFrom).map(r=>[r,'Neue gemeinsame Änderungen · '+dateLabel(r.latest)])}],
    top:['landscape','portrait','square'].map(format=>({format,title:'Fünf-Sterne-Galerie',items:best.filter(p=>byId.has(p.folderId)&&orientation(p.ratio)===format).map(p=>[byId.get(p.folderId),byId.get(p.folderId).label,p])})).filter(g=>g.items.length).map((g,index,all)=>({...g,title:all.length>1?g.title+' · '+({landscape:'Querformat',portrait:'Hochformat',square:'Quadrat'})[g.format]:g.title})),
-   holo:[{title:'Holo-Sammelkarten',items:best.filter(p=>byId.has(p.folderId)&&library.albums[p.folderId]?.holoEnabled!==false).map(p=>[byId.get(p.folderId),byId.get(p.folderId).label,p])}],
-   game:[{title:'Ordner taggen',items:[],game:true}],
    forgotten:[{title:'Lange nicht geöffnet',items:groups.forgotten.map(r=>[r,'Zuletzt '+dateLabel(visits[r.id].last)])}],
    new:[{title:'Neue Unterordner',items:remoteData.children.filter(eligible).slice(0,MAX).map(recordFrom).map(r=>[r,dateLabel(r.created)])}],
    frequent:[{title:'Häufig besucht',items:groups.frequent.map(r=>[r,visits[r.id].count+' Besuche'])}]
   };
-  const display=config.order.filter(id=>!config.hidden.includes(id)).flatMap(id=>(sets[id]||[]).filter(g=>g.items.length||g.game).map(g=>({...g,kind:id,id:id==='tags'?'tag:'+fold(g.title):id==='top'?'top:'+g.format:id})));
+  const display=arrangeSections(config.order.filter(id=>!config.hidden.includes(id)).flatMap(id=>(sets[id]||[]).filter(g=>g.items.length).map(g=>({...g,kind:id,id:id==='tags'?'tag:'+fold(g.title):id==='top'?'top:'+g.format:id}))));
   let rhythm=0;
   for(const g of display){
-   if(g.game)continue;
-   if(g.kind==='holo'){g.format='holo';g.size='small';const selected=fairRated(g.items.map((row)=>row[2]));g.items=selected.map(p=>g.items.find(row=>row[2]===p));continue}
    const available=g.items.flatMap(([r,,p])=>p?[orientation(p.ratio)]:['landscape','portrait','square'].filter(f=>coverData(r,f)));
    g.format=g.format||railFormat(rhythm,available);g.size=rhythm++%2===0?'large':'small';
    if(g.kind==='top')g.items=g.items.slice(0,MAX);
@@ -145,12 +144,6 @@
    const heading=document.createElement('h2');heading.textContent=g.title;head.append(heading);
    if(g.kind==='favorites'){const all=document.createElement('button');all.type='button';all.className='album-section-link';all.textContent='Alle Favoriten';all.onclick=()=>window.BildraumExplorer?.chooseFavorites();head.append(all)}
    section.append(head);
-   if(g.game){
-    const game=document.createElement('button');game.type='button';game.className='br-home-game-card';
-    const mark=document.createElement('span');mark.className='br-game-icon';mark.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h6l2 2h10v13H3zM12 10l5 5-4 4-5-5v-4z"/><circle cx="10.5" cy="12.5" r=".6"/></svg>';
-    const copy=document.createElement('span');const title=document.createElement('strong');title.textContent=config.parent?'Erinnerungen ordnen':'Überordner auswählen';const sub=document.createElement('small');sub.textContent=config.parent?config.parent.name+' · Globale Tags setzen':'Wähle einen Google-Drive-Ordner für das Spiel.';copy.append(title,sub);game.append(mark,copy);
-    game.onclick=()=>{if(config.parent&&account()===config.parent.owner)window.BildraumFolderTagGame?.start(config.parent);else{setSettings(true);openSettingsPage(el('homeCollectionSettings'))}};section.append(game);fragment.append(section);continue
-   }
    const rail=document.createElement('div');rail.className='album-rail br-home-rail';rail.dataset.section=g.id;rail.tabIndex=0;rail.setAttribute('aria-label',g.title);
    for(const [r,m,p] of g.items)rail.append(card(r,m,p,g.kind,g.size,g.format));section.append(rail);fragment.append(section)
   }
@@ -163,7 +156,7 @@
   host.replaceChildren(fragment);
   for(const rail of host.querySelectorAll('.br-home-rail'))rail.scrollLeft=positions.get(rail.dataset.section)||0;
   for(const [blob,url] of oldUrls)if(!used.has(blob)){URL.revokeObjectURL(url);urls.delete(blob)}
-  if(scanFinished)window.BildraumWelcome?.offerRemote(records.filter(r=>!albumExcluded(r.id)&&coverData(r,'landscape')).map(r=>{const p=coverData(r,'landscape');return {record:r,photo:p,key:JSON.stringify([r.id,p.key])}}),choose);
+  if(scanFinished)window.BildraumWelcome?.offerRemote(records.filter(r=>!albumExcluded(r.id)&&coverData(r)).flatMap(r=>['square','landscape','portrait'].map(f=>coverData(r,f)).filter(Boolean).map(p=>({record:r,photo:p,key:JSON.stringify([r.id,p.key])}))),choose);
   const needed=new Map();for(const section of display)for(const [r,,p] of section.items)if(!p&&!coverData(r,section.format)&&r.driveId)needed.set(r.id+'/'+section.format,{r,format:section.format});
   void warmVisible(needed)
  }
@@ -177,7 +170,7 @@
   const alive=()=>visible()&&serial===scanSerial,scored=[],welcome=[];let seen=0,processed=0;scanFinished=false;
   const selected=collections(records,visits,config);
   const needed=new Set([...selected.favorites,...selected.recent,...selected.frequent,...selected.forgotten,...selected.tags.flatMap(t=>t.items),...remoteData.folders,...remoteData.children].map(r=>r.id));
-  const ratingsEnabled=(!config.hidden.includes('top')||!config.hidden.includes('holo'))&&(Object.keys(ratings).length>0||Object.values(folderTags).some(r=>Object.values(r.ratingStates||{}).includes(5)));
+  const ratingsEnabled=!config.hidden.includes('top')&&(Object.keys(ratings).length>0||Object.values(folderTags).some(r=>Object.values(r.ratingStates||{}).includes(5)));
   const candidates=records;
   candidates.sort((a,b)=>Number(needed.has(b.id))-Number(needed.has(a.id))||(visits[b.id]?.last||0)-(visits[a.id]?.last||0));
   for(const r of candidates){
@@ -191,8 +184,8 @@
      if(pick&&addCover(r,photoData(pick)))paintVersion++;
     }
     if(!albumExcluded(r.id))for(const p of thumbs){
-     if(orientation(p.ratio)!=='landscape')continue;
-     // Uniform bounded reservoir over available landscape photographs.
+     if(!Number.isFinite(Number(p.ratio))||Number(p.ratio)<=0)continue;
+     // Uniform bounded reservoir across available photographs of any orientation.
      const candidate={key:JSON.stringify([r.id,p.key]),record:r,photo:p};seen++;
      if(welcome.length<48)welcome.push(candidate);else{const j=Math.floor(Math.random()*seen);if(j<48)welcome[j]=candidate}
     }
