@@ -11,8 +11,13 @@
  const landscape=p=>Number(p?.ratio)>1.01;
  const portrait=p=>Number(p?.ratio)<.99;
  const eligiblePhoto=p=>Number.isFinite(Number(p?.ratio))&&Number(p.ratio)>0;
+ // Object-fit:cover requires both axes in physical display pixels.
+ const displayEdge=(width,height,ratio,dpr=1)=>{
+  const w=Math.max(1,width||1),h=Math.max(1,height||1),r=Math.max(.05,Math.min(20,Number(ratio)||1));
+  return Math.min(3200,Math.max(720,Math.ceil(Math.max(w,h*r,h,w/r)*Math.max(1,Math.min(3,dpr||1))/128)*128));
+ };
  const pick=(items,previous,random=Math.random)=>{const rest=items.filter(x=>x.key!==previous);const options=rest.length?rest:items;return options[Math.floor(random()*options.length)]||null};
- if(typeof module==='object'&&module.exports){module.exports={GREETINGS,period,landscape,portrait,eligiblePhoto,pick};return}
+ if(typeof module==='object'&&module.exports){module.exports={GREETINGS,period,landscape,portrait,eligiblePhoto,pick,displayEdge};return}
  const el=id=>document.getElementById(id),root=el('brWelcome'),frame=el('brWelcomePhoto'),meta=el('brWelcomeMeta'),img=el('brWelcomeImage'),headline=el('brWelcomeGreeting'),shuffle=el('brWelcomeShuffle'),open=el('brWelcomeOpen'),name=el('brWelcomeAlbum');
  if(!root)return;
  let greetingPeriod=-1,current=null,pool=[],source='',job=0,controller=null,showing=false,currentRecord=null,openPhoto=null;
@@ -26,7 +31,7 @@
  async function checkedImage(blob,valid){
   if(!(blob instanceof Blob)||!blob.size)return null;
   const url=URL.createObjectURL(blob),probe=new Image();probe.src=url;
-  try{await probe.decode();if(valid()&&probe.naturalWidth>0&&probe.naturalHeight>0)return {url,ratio:probe.naturalWidth/probe.naturalHeight}}catch{}
+  try{await probe.decode();if(valid()&&probe.naturalWidth>0&&probe.naturalHeight>0)return {url,ratio:probe.naturalWidth/probe.naturalHeight,edge:Math.max(probe.naturalWidth,probe.naturalHeight)}}catch{}
   URL.revokeObjectURL(url);return null;
  }
  function display(result,candidate){
@@ -39,23 +44,37 @@
   if(random&&current&&!pool.some(x=>x.key!==current.key&&!albumExcluded(x.record.id))){navNotice('Kein weiteres Bild verfügbar.');return}
   controller?.abort();const ctrl=controller=new AbortController(),serial=++job,valid=()=>showing&&serial===job&&!ctrl.signal.aborted;
   shuffle.disabled=true;
-  const options=pool.filter(x=>!albumExcluded(x.record.id)),remaining=options.slice();let candidate=null;
+  const options=pool.filter(x=>!albumExcluded(x.record.id)),remaining=options.slice();let candidate=null,bestEdge=0,ratio=1;
   try{
    while(remaining.length&&valid()){
     const item=pick(remaining,random?current?.key:null);if(!item)break;remaining.splice(remaining.indexOf(item),1);
     const result=await checkedImage(item.photo.thumb,valid);if(!result)continue;
     if(!valid()){URL.revokeObjectURL(result.url);return}
-    candidate=item;display(result,item);break
+    candidate=item;bestEdge=result.edge;ratio=result.ratio;display(result,item);shuffle.disabled=false;break
    }
    if(!candidate){if(random&&valid())navNotice('Kein weiteres Bild verfügbar.');return}
-   // Reuse the established screen-quality cache/Drive loader, without delaying the preview.
-   const p=candidate.photo,r=candidate.record;
-   let blob=p.file instanceof Blob?p.file:await window.BildraumMedia?.get?.(r.id,p);
-   if(!(blob instanceof Blob)&&r.handle?.getFileHandle){try{if(!r.handle.queryPermission||await r.handle.queryPermission({mode:'read'})==='granted'){const f=await (await r.handle.getFileHandle(p.name)).getFile();if(fileKey(f)===p.key)blob=f}}catch{}}
-   if(!(blob instanceof Blob)&&valid()&&r.driveId&&window.BildraumDrive?.canHomeScreen?.(r,p)){try{blob=await window.BildraumDrive.homeScreen(r,p,ctrl.signal)}catch{}}
-   if(valid()&&blob instanceof Blob&&blob.size>p.thumb.size){
-    if(blob.size>2*1024*1024){const resized=await window.BildraumMedia?.resize?.(blob,1440);if(resized instanceof Blob)blob=resized}
-    const checked=await checkedImage(blob,valid);if(checked){if(valid())display(checked,candidate);else URL.revokeObjectURL(checked.url)}
+   // Paint the small preview first; upgrade only to a genuinely larger decoded image.
+   const p=candidate.photo,r=candidate.record,rect=frame.getBoundingClientRect(),
+    edge=displayEdge(rect.width,rect.height,ratio,window.devicePixelRatio);
+   const upgrade=async(blob,save=false)=>{
+    if(!valid()||!(blob instanceof Blob))return;
+    const checked=await checkedImage(blob,valid);if(!checked)return;
+    if(!valid()||checked.edge<=bestEdge){URL.revokeObjectURL(checked.url);return}
+    bestEdge=checked.edge;display(checked,candidate);
+    if(save&&valid())void window.BildraumMedia?.put?.(r.id,p,blob);
+   };
+   if(bestEdge>=edge)return;
+   await upgrade(await window.BildraumMedia?.get?.(r.id,p));
+   if(!valid()||bestEdge>=edge)return;
+   let blob=p.file instanceof Blob?p.file:null;
+   if(!blob&&r.handle?.getFileHandle){try{if(!r.handle.queryPermission||await r.handle.queryPermission({mode:'read'})==='granted'){const f=await (await r.handle.getFileHandle(p.name)).getFile();if(fileKey(f)===p.key)blob=f}}catch{}}
+   if(blob&&valid()){
+    if(window.BildraumHeic?.isHeic(p.name,blob))blob=await window.BildraumHeic.display(blob,p.name,edge,ctrl.signal);
+    else if(window.BildraumRaw?.isRaw(p.name))blob=await window.BildraumRaw.display(blob,p.name);
+    if(valid())await upgrade(await window.BildraumMedia?.resize?.(blob,edge),true);
+   }
+   if(valid()&&bestEdge<edge&&r.driveId&&window.BildraumDrive?.canHomeScreen?.(r,p,edge)){
+    try{await upgrade(await window.BildraumDrive.homeScreen(r,p,ctrl.signal,edge,bestEdge),true)}catch{}
    }
   }catch{}finally{if(serial===job)shuffle.disabled=false}
  }
