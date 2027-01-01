@@ -354,3 +354,15 @@ body.home header#navigation{background:#16171b;backdrop-filter:none;-webkit-back
 #albumPathDialog .library-dialog-head,#albumActionsDialog .library-dialog-head,#albumRenameDialog .library-dialog-head{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center}
 #albumPathClose,#albumActionsClose,#albumRenameClose{display:grid;place-items:center;box-sizing:border-box;width:44px;min-width:44px;max-width:44px;height:44px;min-height:44px;padding:0;margin:0;color:#ddd;background:transparent;border:0;border-radius:var(--radius-button,12px);box-shadow:none}
 #albumPathClose svg,#albumActionsClose svg,#albumRenameClose svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+
+/* Drive rename: retain native dialog layout and compact, accessible controls. */
+#driveRenameDialog .library-dialog-head{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center}
+#driveRenameDialog .library-dialog-head button{width:44px;height:44px;padding:0;display:grid;place-items:center;background:transparent;border:0;color:inherit}
+#driveRenameDialog .library-dialog-head svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round}
+#driveRenameDialog #driveRenameInput{display:block;width:100%;min-width:0;min-height:48px;visibility:visible;opacity:1;touch-action:manipulation;user-select:text}
+#driveRenameDialog #driveRenameInput:focus-visible{outline:2px solid #ddd;outline-offset:1px}
+#driveRenameDialog .subtle{font-size:13px;line-height:1.45;margin:4px 0;overflow-wrap:anywhere}
+#driveRenameDialog .drive-rename-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;flex-wrap:wrap}
+#driveRenameDialog .drive-rename-actions button{min-height:44px;border-radius:9px;padding:10px 14px;font:inherit;background:#ffffff12;color:#eee;border:0}
+#driveRenameDialog .drive-rename-actions .library-primary{background:#eee;color:#171717;font-weight:600}
+#driveRenameDialog button:disabled{opacity:.42}

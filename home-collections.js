@@ -342,5 +342,6 @@
  window.addEventListener('online',()=>{remoteAt=0;qualityAttempts.clear();qualityQueue();queue()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){remoteAt=0;qualityAttempts.clear();observeQuality();queue()}else{stopQuality();remoteCoverAbort?.abort()}});
  setInterval(()=>{if(visible()&&!document.hidden)queue()},30000);
- window.BildraumHomeCollections={queue,screenChanged,renderSettings,watchParent,invalidateRemote};
+ function folderRenamed(f){if(config.parent?.owner===f.owner&&config.parent.id===f.id){config.parent={...config.parent,name:f.name};saveConfig();renderSettings()}invalidateRemote();queue()}
+ window.BildraumHomeCollections={folderRenamed,queue,screenChanged,renderSettings,watchParent,invalidateRemote};
 })();

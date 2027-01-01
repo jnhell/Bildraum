@@ -6,12 +6,40 @@
  const folder='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
  const image='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg>';
  const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+ const renameIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1 12-12-4-4L5 15z"/></svg>';
  const backIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>';
  const rootEntry={id:'root',name:'Meine Ablage'},favKey='bildraum.explorer.favorites.v1',wide=matchMedia('(min-width:768px)');
  let pins=null,tab='home',path=[rootEntry],current=null,controller=null,request=0,waiting=false,error='',failedTarget=null,ready=false;
  let warmTimer=0,warmAbort=null,warmed=new Set(),warmBudget=12*1024*1024,albumReturn=null,albumCrumbTarget=null,restoreFrame=0;
  let albumPathState=null,albumPathController=null,albumNavPath=null;
- const scrolls=new Map(),routeParents=new Map();
+ const scrolls=new Map(),routeParents=new Map(),renamed=new Map();
+ const renameDialog=$('driveRenameDialog'),renameInput=$('driveRenameInput'),renameSave=$('driveRenameSave'),renameStatus=$('driveRenameStatus'),renameClose=$('driveRenameClose'),renameCancel=$('driveRenameCancel');
+ let renameState=null;
+ const renameKey=(owner,id)=>C.folderKey(owner,id);
+ function namedPath(items){const owner=drive.explorerOwner();return items.map(f=>{const name=renamed.get(renameKey(owner,f.id));return name?{...f,name}:f})}
+ function refreshRenameSubmit(){renameSave.disabled=!renameState?.info?.canRename||renameState.busy||!renameInput.value.trim()||renameInput.value.trim()===renameState.info.name;}
+ function dismissRename(){if(!renameState?.busy&&renameDialog.open)renameDialog.close()}
+ renameClose.onclick=renameCancel.onclick=dismissRename;renameDialog.addEventListener('cancel',e=>{if(renameState?.busy)e.preventDefault()});renameDialog.addEventListener('close',()=>{if(!renameDialog.open)renameState=null});
+ renameInput.oninput=refreshRenameSubmit;
+ async function openRename(target){
+  if(renameState?.busy||renameDialog.open)return;
+  if(!drive.explorerConnected()||target?.owner!==drive.explorerOwner()||!navigator.onLine){navNotice('Verbinde zuerst das Google-Konto dieses Ordners.');return}
+  const state=renameState={target,info:null,busy:false};renameInput.value=target.name||'';renameInput.disabled=true;renameSave.disabled=true;renameClose.disabled=renameCancel.disabled=false;renameStatus.textContent='Berechtigung wird geprüft …';$('driveRenamePath').textContent='Google Drive';renameDialog.showModal();fitOpenDialogs();
+  try{const info=await drive.folderRenameInfo(target);if(renameState!==state||!renameDialog.open)return;state.info=info;renameInput.value=info.name;renameStatus.textContent=info.canRename?'':'Du hast keine Berechtigung, diesen Ordner umzubenennen.';renameInput.disabled=!info.canRename;refreshRenameSubmit();if(info.canRename){renameInput.focus({preventScroll:true});renameInput.select()}
+   void drive.resolveCatalogPath({driveId:info.id,driveAccount:info.owner}).then(p=>{if(renameState===state&&renameDialog.open&&p)$('driveRenamePath').textContent='Google Drive · '+p.map(f=>f.name).join(' / ')}).catch(()=>{});
+  }catch(e){if(renameState===state)renameStatus.textContent=e.message||'Ordner konnte nicht geprüft werden.';}
+ }
+ $('driveRenameForm').onsubmit=async e=>{e.preventDefault();const state=renameState;if(!state?.info?.canRename||state.busy||renameSave.disabled)return;const value=renameInput.value.trim();state.busy=true;renameInput.disabled=renameClose.disabled=renameCancel.disabled=true;refreshRenameSubmit();renameStatus.textContent='Ordner wird in Google Drive umbenannt …';
+  try{await drive.renameFolder(state.target,state.info.name,value);if(renameState===state){state.busy=false;renameDialog.close();navNotice('Ordner in Google Drive umbenannt.')}}
+  catch(err){if(renameState!==state)return;renameStatus.textContent=err.message||'Umbenennung fehlgeschlagen.';state.busy=false;renameClose.disabled=renameCancel.disabled=false;renameInput.disabled=false;refreshRenameSubmit();}
+ };
+ function folderRenamed(f){
+  if(f.owner!==drive.explorerOwner())return;renamed.set(renameKey(f.owner,f.id),f.name);if(renamed.size>200)renamed.delete(renamed.keys().next().value);
+  path=namedPath(path);if(albumReturn)albumReturn={...albumReturn,path:namedPath(albumReturn.path)};if(albumCrumbTarget)albumCrumbTarget={...albumCrumbTarget,path:namedPath(albumCrumbTarget.path)};for(const [k,v] of routeParents)routeParents.set(k,{...v,path:namedPath(v.path)});
+  if(current?.owner===f.owner){if(current.id===f.id)current={...current,name:f.name};current={...current,folders:current.folders.map(x=>x.id===f.id?{...x,name:f.name}:x).sort((a,b)=>Number(!!a.virtual)-Number(!!b.virtual)||a.name.localeCompare(b.name,'de',{numeric:true,sensitivity:'base'}))};}
+  clearAlbumPath();if(atHome&&tab==='drive'&&!loading){render();void show(snapshot(),{fresh:true})}else if(!atHome&&currentFolderId)renderAlbumBreadcrumb();
+ }
+
  function button(cls,text,onClick,icon=''){
   const b=document.createElement('button');b.type='button';b.className=cls;
   if(icon)b.innerHTML=icon;
@@ -78,7 +106,7 @@
  function setStatus(s){status.textContent=s;status.hidden=!s}
  function abortWarm(){clearTimeout(warmTimer);warmAbort?.abort();warmAbort=null}
  function abortRequest(){++request;controller?.abort();controller=null;waiting=false;failedTarget=null}
- function disconnected(){clearAlbumPath();abortRequest();abortWarm();current=null;error='';warmed.clear();render()}
+ function disconnected(){renamed.clear();clearAlbumPath();abortRequest();abortWarm();current=null;error='';warmed.clear();render()}
  function connected(){if(!ready)return;error='';if(tab==='drive')void show(snapshot(),{fresh:true});else{render();queueWarm()}}
  function animate(direction){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -101,7 +129,7 @@
   })}
   crumb.hidden=isRoot;list.replaceChildren();photosBox.replaceChildren();
   host.setAttribute('aria-busy',String(waiting));retry.hidden=!error||!online;
-  folderFav.hidden=isRoot||!current||current.virtual||!online;folderFav.disabled=waiting;
+  folderFav.hidden=isRoot||!current||current.virtual||!online;folderFav.disabled=waiting;folderRename.hidden=isRoot||!current||current.virtual||!online;folderRename.disabled=waiting||!navigator.onLine;
   if(!folderFav.hidden){
    const f=current,selected=pins?.has(C.folderKey(f.owner,f.id))===true;
    folderFav.classList.toggle('is-favorite',selected);folderFav.setAttribute('aria-pressed',String(selected));
@@ -128,7 +156,7 @@
    const pin=button('explorer-pin','',()=>toggleFolder({...f,owner,length:null}),star);
    const selected=pins?.has(C.folderKey(owner,f.id))===true;
    pin.classList.toggle('is-favorite',selected);pin.setAttribute('aria-pressed',String(selected));pin.setAttribute('aria-label',(selected?'Favorit entfernen: ':'Favorisieren: ')+f.name);
-   row.append(open);if(!f.virtual)row.append(pin);list.append(row);
+   row.append(open);if(!f.virtual){const rename=button('explorer-pin explorer-rename','',()=>openRename({...f,owner}),renameIcon);rename.title='In Google Drive umbenennen';rename.setAttribute('aria-label','In Google Drive umbenennen: '+f.name);rename.disabled=waiting||!navigator.onLine;row.append(pin,rename)}list.append(row);
   }
   setStatus(error||(waiting?'Ordner wird aktualisiert …':list.children.length||current.length?'':'Keine Fotos oder weiteren Ordner in diesem Ordner.'));
  }
@@ -136,7 +164,7 @@
   if(!ready||!atHome||loading)return;
   const old=screen(),direction=next.path.length>=path.length?1:-1;
   if(old!==screen(next))saveScroll();
-  abortRequest();abortWarm();tab=next.tab;path=next.path.slice();error='';
+  abortRequest();abortWarm();tab=next.tab;path=namedPath(next.path);error='';
   if(tab!=='drive'){current=null;renderRecents();render();if(old!==screen()&&!matchMedia('(prefers-reduced-motion: reduce)').matches){$('recentSection').getAnimations?.().forEach(a=>a.cancel());$('recentSection').animate?.([{opacity:0,transform:'translateX(-8px)'},{opacity:1,transform:'translateX(0)'}],{duration:180,easing:'cubic-bezier(.2,.7,.2,1)'});}restoreScroll(next);queueWarm();return}
   const target=path.at(-1),cached=drive.peekCatalog(target);
   current=cached?.value||null;
@@ -181,7 +209,7 @@
    if(signal.aborted||n!==request||!atHome||loading)return;
    waiting=false;render();
    if(target.type==='album'){await drive.openCatalog(target);return}
-   const resolved={tab:'drive',path:[...next.slice(0,-1),{id:target.id,name:target.name}]};
+   const resolved={tab:'drive',path:namedPath([...next.slice(0,-1),{id:target.id,name:target.name}])};
    // A favorite branch is one history step from Favorites, not an implicit parent.
    C.remember(routeParents,screen(resolved),old);BildraumHistory.enter(screen(resolved),()=>void show(old),()=>void show(resolved));
    tab='drive';path=resolved.path;current=target;render();animate(1);restoreScroll(resolved);queueWarm();
@@ -281,6 +309,7 @@
  $('homeDiscoverTab').onclick=()=>{closeSearch();chooseHome()};$('homeFavoritesTab').onclick=()=>{closeSearch();chooseFavorites()};$('homeDriveTab').onclick=()=>{closeSearch();chooseDrive()};
  $('explorerBack').innerHTML=backIcon;$('explorerBack').onclick=()=>{saveScroll();const parent=routeParents.get(screen());if(parent&&BildraumHistory.close(screen(),()=>void show(parent)))return;jump(path.length-2)};
  folderFav.innerHTML=star;folderFav.onclick=()=>current&&toggleFolder(current);
+ const folderRename=button('explorer-icon','',()=>current&&openRename(current),renameIcon);folderRename.hidden=true;folderRename.title='Ordner in Google Drive umbenennen';folderRename.setAttribute('aria-label',folderRename.title);folderFav.after(folderRename);
  refresh.onclick=()=>{saveScroll();void show(snapshot(),{fresh:true})};
  retry.onclick=()=>{if(failedTarget){const {f,next}=failedTarget;void openTarget(f,next)}else{saveScroll();void show(snapshot(),{fresh:true})}};
  $('homeVersion').addEventListener('click',()=>{if(hiddenExpanded&&tab!=='favorites'){const wasHidden=hiddenExpanded;chooseFavorites();if(wasHidden)renderRecents()}});
@@ -289,6 +318,6 @@
  navigator.connection?.addEventListener?.('change',()=>{if(!drive.explorerCanWarm())abortWarm();else queueWarm()});
  window.addEventListener('offline',()=>{abortWarm();abortRequest();error='Offline · zuletzt geladener Stand';render()});
  const watch=document.createElement('button');watch.type='button';watch.id='homeWatchFolder';watch.className='explorer-icon';watch.hidden=true;watch.title='Neue Unterordner auf Startseite zeigen';watch.setAttribute('aria-label',watch.title);watch.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h6l2 2h10v13H3zM12 10v7m-3-3.5h6"/></svg>';refresh.after(watch);watch.onclick=()=>{if(current&&!current.virtual)window.BildraumHomeCollections?.watchParent({id:current.id,name:current.name,owner:current.owner});};
- window.BildraumExplorer={view:()=>tab,chooseHome,chooseDrive,chooseFavorites,adoptCloudFavorites,isFavorite,toggleRecord,connected,disconnected,onHome,albumOpening,beforeAlbum,openFavorite,openFavoriteFolder,resetRoot,render,syncVisibility,albumCrumbs,albumPathPending,albumPathIncomplete,openAlbumCrumb,isDriveView:()=>tab==='drive',returnScreen:()=>albumReturn?screen(albumReturn):screen()};
+ window.BildraumExplorer={openRename,folderRenamed,view:()=>tab,chooseHome,chooseDrive,chooseFavorites,adoptCloudFavorites,isFavorite,toggleRecord,connected,disconnected,onHome,albumOpening,beforeAlbum,openFavorite,openFavoriteFolder,resetRoot,render,syncVisibility,albumCrumbs,albumPathPending,albumPathIncomplete,openAlbumCrumb,isDriveView:()=>tab==='drive',returnScreen:()=>albumReturn?screen(albumReturn):screen()};
  void recentReady.then(()=>{initPins();ready=true;artworkSignature='';renderRecents();render();if(drive.explorerConnected())connected()});
 })();

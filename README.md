@@ -9,7 +9,7 @@ Bildraum ist eine installierbare, serverlose Progressive Web App für lokale Fot
 ## Benutzung
 
 - Über Album erstellen einzelne Bilder, einen lokalen Ordner oder Google Drive auswählen.
-- Alben über das Dreipunktmenü umbenennen, in eigene Bibliotheksordner verschieben oder entfernen. Diese Namen und Gruppen sind lokale Organisationsdaten und werden in der manuellen JSON-Sicherung mitgeführt. Die Quellordner werden nicht umbenannt oder verschoben.
+- Alben über das Dreipunktmenü umbenennen, in eigene Bibliotheksordner verschieben oder entfernen. Diese Namen und Gruppen sind lokale Organisationsdaten und werden in der manuellen JSON-Sicherung mitgeführt. Ein Anzeigename in Bildraum ändert den Quellordner nicht. Über „Ordner in Google Drive umbenennen“ kann der tatsächliche Drive-Ordner nach bewusster Bestätigung und mit entsprechender Google-Berechtigung umbenannt werden. Originalbilder und Ordnerinhalte werden dabei nicht verändert oder verschoben.
 - Einzelbild-Alben behalten ihre gespeicherten Vorschauen; nach einem Neustart können Originaldateien eine erneute Auswahl erfordern.
 - Die Galerie als Masonry-Grid, einspaltig oder in der Detailansicht betrachten.
 - In der Detailansicht wischen, zum Bewerten oder Taggen auf das Bild tippen, zum Vergrößern zoomen.

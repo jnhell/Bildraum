@@ -117,8 +117,9 @@ function publish(c,items,partial=false){if(!belongs(c))return;const old=allPhoto
  items.forEach((p,i)=>{p.order=i;});allPhotos=BildraumRaw.linkPairs(items);for(const p of allPhotos)if(p.rawPair&&!p.thumb)proxyRawThumb(p);loading=false;atHome=false;c.ready=true;applyFilter(false);refreshOpenTimeTimeline();if(!active)window.scrollTo(0,y);for(const p of old)if(!nextSet.has(p))releasePhotos([p]);if(!partial)updateFolderCount(c.record.id,items.length);updateRefresh();progress(c);if(!partial){persist(c);void window.BildraumCollab?.albumOpened(c.record,items);}return true;}
 async function openFolder(rec){if(loading||!atHome)return;const attempt=selectionEpoch;loading=true;pendingFolderId=rec.id;beginProgress('Google Drive wird vorbereitet …');try{const privateItems=await window.BildraumPrivate?.restore(rec.id);const items=privateItems?.length?privateItems:await readCache(rec.id);if(attempt!==selectionEpoch)return;if(!await activateFolder(rec,null,'drive',attempt))return;const c=ctx={record:rec,epoch:selectionEpoch,revision:cacheRevision,abort:new AbortController(),saveTimer:0,ready:false,media:new Map(),busy:false,cloudTimer:0,fillTimer:0,fillRunning:false,dirty:0,savedDirty:-1,cloudLoaded:false,cloudSaving:false,cloudFiles:[],cacheBuilding:false};const cached=restore(items,rec.driveAccount);if(cached.length){publish(c,cached,true);tryOpenHero();folderStatus(online(c)?'Google Drive · Ordner wird geprüft …':'Google Drive · gespeicherte Vorschauen. Über Aktualisieren verbinden.');await paint();}
  else{loading=false;atHome=false;applyFilter(false);}
- if(!belongs(c))return;if(online(c)){if(cacheOn.checked&&!cached.length)await loadCloud(c,true);await sync(c);}else{folderStatus('Google Drive · Über Aktualisieren verbinden.');if(!cached.length&&navigator.onLine)openDialog(rec);else if(!navigator.onLine)folderStatus(cached.length?'Offline · gespeicherte Bilder bleiben verfügbar.':'Offline · dieser Ordner wurde noch nicht gespeichert.');}
+ if(!belongs(c))return;if(online(c)){void refreshDriveFolderName(c);if(cacheOn.checked&&!cached.length)await loadCloud(c,true);await sync(c);}else{folderStatus('Google Drive · Über Aktualisieren verbinden.');if(!cached.length&&navigator.onLine)openDialog(rec);else if(!navigator.onLine)folderStatus(cached.length?'Offline · gespeicherte Bilder bleiben verfügbar.':'Offline · dieser Ordner wurde noch nicht gespeichert.');}
  }catch(e){if(attempt===selectionEpoch){loading=false;atHome=true;syncScreen();$('message').textContent='Drive-Ordner konnte nicht geöffnet werden.';}else if(ctx?.record.id===rec.id){loading=false;atHome=false;syncScreen();folderStatus(e.message);}}}
+async function refreshDriveFolderName(c){const previous=c.record.name;try{const f=await request('files/'+c.record.driveId,{fields:'id,name,mimeType,trashed',supportsAllDrives:'true'},c.abort.signal);if(!online(c)||f.id!==c.record.driveId||f.mimeType!=='application/vnd.google-apps.folder'||f.trashed||typeof f.name!=='string'||!f.name.trim())return;const rec=recentFolders.find(r=>r.id===c.record.id);if(!rec||rec.name!==previous||rec.name===f.name)return;c.record.name=rec.name=f.name;void persistRecents();renderRecents();if(!atHome&&currentFolderId===rec.id)renderAlbumLanding()}catch{}}
 async function sync(c){if(!online(c)||c.busy||c.cloudSaving||c.cacheBuilding)return;c.synced=false;c.busy=true;syncing=true;updateRefresh();folderStatus('Google Drive · Metadaten werden geladen …');try{const rows=await albumRows(c.record.driveId,c.abort.signal);if(!online(c))return;const before=new Map(allPhotos.map(p=>[p.key,p])),unique=new Map();for(const {primary:m,raw} of BildraumRaw.expandPairs(rows.filter(m=>validId(m.id)&&typeof m.name==='string'&&(BildraumExplorerCore.isPhoto(m))))){const key=JSON.stringify(['drive:'+c.record.driveAccount+':'+m.id,0,0]);unique.set(key,BildraumRaw.attach(asPhoto(m,before.get(key),c.record.driveAccount),raw));}const items=[...unique.values()];while(online(c)&&active)await new Promise(r=>setTimeout(r,200));if(!online(c))return;if(!publish(c,items))return;c.synced=true;finishHero();c.offlineComplete=false;c.offlineBlocked=false;c.offlineCursor=0;void window.BildraumMedia?.reconcile(c.record.id,items);folderStatus(items.length?'':'Keine Bilder in diesem Drive-Ordner.');startGridObserver();if(cacheOn.checked){await loadCloud(c);scheduleCloud(c);}}catch(e){if(belongs(c)&&e.name!=='AbortError')folderStatus(e.message+' · Cache bleibt erhalten.');}finally{c.busy=false;if(belongs(c)){syncing=false;loading=false;syncScreen();updateRefresh();cacheControls();scheduleFill(c);scheduleCloud(c);}}}
 function refresh(userInitiated=false){const c=ctx;if(c&&userInitiated===true)catalogMemo.delete(account+':'+c.record.driveId);if(!belongs(c))return;if(!online(c)){if(!navigator.onLine){folderStatus('Offline · gespeicherte Bilder bleiben verfügbar.');return;}openDialog(c.record);if(userInitiated===true&&window.google?.accounts?.oauth2&&!authBusy)connect.click();return;}c.revision=cacheRevision;void sync(c);}
 function leave(){clearTimeout(offlineUITimer);offlineUITimer=0;++offlineUIRun;const c=ctx;if(c){persist(c);c.abort.abort();clearTimeout(c.saveTimer);clearTimeout(c.cloudTimer);clearTimeout(c.fillTimer);}ctx=null;stopObserving();$('driveCacheProgress').hidden=true;$('offlineFolderSettings').hidden=true;cacheControls();cacheSay('Öffne einen Drive-Ordner, um den Cache zu verwalten.');}
@@ -724,7 +725,7 @@ async function authorizeCollaboration(manage=false){
  if(collabAuthPending)throw Error('Google-Freigabe läuft bereits.');
  const expected=account,requested=manage?manageScope:filmScope;collabAuthPending=true;
  try{await new Promise((resolve,reject)=>{
-  const fail=()=>reject(Error('Google-Freigabe nicht erteilt. Es wurde nichts geteilt.'));
+  const fail=()=>reject(Error('Google-Freigabe nicht erteilt. Es wurden keine Änderungen vorgenommen.'));
   const c=google.accounts.oauth2.initTokenClient({client_id:publicClientId||input.value.trim(),scope:requested,include_granted_scopes:false,error_callback:fail,callback:async r=>{
    if(r.error||!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,requested)){fail();return}
    try{
@@ -737,6 +738,49 @@ async function authorizeCollaboration(manage=false){
   }});
   c.requestAccessToken({prompt:'',...(rememberedEmail?{login_hint:rememberedEmail}:{})});
  })}finally{collabAuthPending=false}
+}
+// Rename a real Drive folder only. The gallery and ordinary queries retain read-only access.
+const renameFields='id,name,mimeType,trashed,appProperties,capabilities(canRename)';
+function renameTarget(target){
+ if(!connected()||!navigator.onLine||target?.owner!==account||!validId(target.id)||target.virtual||['root','shared-with-me'].includes(target.id)||albumHidden('drive:'+account+':'+target.id))throw Error('Dieser Ordner ist nicht verfügbar. Bitte Google Drive verbinden.');
+ return {id:target.id,owner:account,epoch:authEpoch};
+}
+function renameActive(t){return connected()&&navigator.onLine&&account===t.owner&&authEpoch===t.epoch&&!albumHidden('drive:'+t.owner+':'+t.id)}
+function allowedRenameFolder(f,t){return f?.id===t.id&&f.mimeType==='application/vnd.google-apps.folder'&&!f.trashed&&typeof f.name==='string'&&!f.appProperties?.bildraumCollab&&!f.name.startsWith('.Bildraum-Cache')&&!f.name.startsWith('.Bildraum-Album');}
+function cleanFolderRename(name){if(typeof name!=='string')throw Error('Bitte gib einen Ordnernamen ein.');const n=name.trim();if(!n||n.length>255||/[\u0000-\u001f\u007f]/.test(n)||n.startsWith('.Bildraum-Cache')||n.startsWith('.Bildraum-Album'))throw Error('Bitte gib einen gültigen Ordnernamen ein (max. 255 Zeichen).');return n;}
+async function folderRenameInfo(target){
+ const t=renameTarget(target),f=await request('files/'+t.id,{fields:renameFields,supportsAllDrives:'true'});
+ if(!renameActive(t)||!allowedRenameFolder(f,t))throw Error('Dieser Ordner kann nicht umbenannt werden.');
+ return {id:t.id,owner:t.owner,name:f.name,canRename:f.capabilities?.canRename===true};
+}
+async function renameFolder(target,oldName,newName){
+ const t=renameTarget(target),name=cleanFolderRename(newName);
+ if(typeof oldName!=='string'||name===oldName)throw Error('Bitte gib einen neuen Namen ein.');
+ // This call is invoked directly in the submit gesture, so Google's permission popup can open.
+ await authorizeCollaboration(true);
+ if(!renameActive(t)||!collaborationReady(true))throw Error('Google-Verbindung geändert. Bitte erneut versuchen.');
+ const grant=collabGrant,u=new URL('files/'+t.id,root);u.searchParams.set('fields',renameFields);u.searchParams.set('supportsAllDrives','true');
+ const active=()=>renameActive(t)&&collabGrant===grant&&collaborationReady(true);
+ const headers={Authorization:'Bearer '+grant.token};
+ const read=async()=>{if(!active())throw Error('Google-Verbindung geändert.');const r=await fetch(u,{headers,credentials:'omit',cache:'no-store'});if(!active())throw Error('Google-Verbindung geändert.');if(!r.ok){if(r.status===401)collabGrant=null;throw Error(r.status===403?'Du darfst diesen Ordner nicht umbenennen.':'Ordner konnte nicht geprüft werden (HTTP '+r.status+').')}const f=await r.json();if(!active()||!allowedRenameFolder(f,t))throw Error('Dieser Ordner kann nicht umbenannt werden.');return f;};
+ const before=await read();if(before.capabilities?.canRename!==true)throw Error('Du darfst diesen Ordner nicht umbenennen.');
+ if(before.name!==oldName)throw Error('Der Ordnername wurde zwischenzeitlich geändert. Bitte öffne den Dialog erneut.');
+ if(!active())throw Error('Google-Verbindung geändert.');
+ let response,ok=false;
+ try{response=await fetch(u,{method:'PATCH',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({name}),credentials:'omit',cache:'no-store'});if(response.status===401&&collabGrant===grant)collabGrant=null;if(!active())throw Error('Google-Verbindung geändert.');if(response.ok){const f=await response.json();ok=active()&&allowedRenameFolder(f,t)&&f.name===name;}}
+ catch(e){if(!active())throw Error('Verbindung geändert. Bitte prüfe den Ordnernamen in Google Drive.');}
+ if(!ok){if(response?.status===403)throw Error('Google hat die Umbenennung verweigert.');if(!active())throw Error('Google-Verbindung geändert. Bitte prüfe den Ordnernamen in Google Drive.');try{ok=(await read()).name===name}catch{}if(!ok)throw Error('Die Umbenennung konnte nicht bestätigt werden. Bitte prüfe den aktuellen Namen und versuche es erneut.');}
+ if(!active())throw Error('Google-Verbindung geändert. Bitte prüfe den Ordnernamen in Google Drive.');
+ // Only the source name changes. IDs, aliases, ratings, tags, caches and images are preserved.
+ const id='drive:'+t.owner+':'+t.id,rec=recentFolders.find(r=>r.id===id);
+ if(rec){rec.name=name;void persistRecents();}if(ctx?.record?.id===id)ctx.record.name=name;
+ for(const key of catalogMemo.keys())if(key.startsWith(t.owner+':'))catalogMemo.delete(key);
+ for(const key of catalogPathMemo.keys())if(key.startsWith(t.owner+':'))catalogPathMemo.delete(key);
+ trail=trail.map(f=>f.id===t.id?{...f,name}:f);browseRows=browseRows.map(f=>f.id===t.id?{...f,name}:f);
+ window.BildraumExplorer?.folderRenamed({id:t.id,owner:t.owner,name});
+ window.BildraumHomeCollections?.folderRenamed({id:t.id,owner:t.owner,name});
+ renderRecents();if(currentFolderId===id&&!atHome)renderAlbumLanding();
+ return {id:t.id,owner:t.owner,name};
 }
 async function collaborationRequest(path,params={},options={},target={}){
  const method=options.method||'GET',source=target.source,meta=target.meta;
@@ -901,7 +945,7 @@ async function registerCatalog(folder){
  const id=explorerCore.folderKey(account,folder.id);
  if(Array.isArray(folder.pictures))BildraumAlbumTags.rememberNames(id,folder.pictures.map(p=>p.name));
  const existing=recentFolders.find(r=>r.id===id);
- if(existing)return existing;
+ if(existing){if(existing.name!==folder.name){existing.name=folder.name;void persistRecents();renderRecents()}return existing;}
  const rec={id,name:folder.name,driveId:folder.id,driveAccount:account,handle:null,prefs:null,count:folder.length??null};
  recentFolders=[rec,...recentFolders];void persistRecents();return rec;
 }
@@ -977,5 +1021,5 @@ async function dashboardCover(record,signal,orientation=null){
  if(p&&!signal?.aborted&&record.driveAccount===account&&connected()&&atHome&&!loading&&!albumHidden(record.id))homeCoverGrants.set(p,{owner:account,folder:record.driveId,revision:cacheRevision});
  return p
 }
-window.BildraumDrive={dashboardCover,dashboardPreviews,authorizeCollaboration,collaborationReady,collaborationRequest,heroScreen,hasPreview,previewSource,paintPreview,canUpgradeGrid,detailPreview,peekCatalog,resolveCatalogPath,explorerCanWarm:()=>navigator.onLine&&!slowConnection(),inspectCatalog,registerCatalog,openCatalog,connectExplorer,warmCatalog,explorerConnected:connected,explorerOwner:()=>connected()?account:null,xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,feedScreen,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
+window.BildraumDrive={folderRenameInfo,renameFolder,dashboardCover,dashboardPreviews,authorizeCollaboration,collaborationReady,collaborationRequest,heroScreen,hasPreview,previewSource,paintPreview,canUpgradeGrid,detailPreview,peekCatalog,resolveCatalogPath,explorerCanWarm:()=>navigator.onLine&&!slowConnection(),inspectCatalog,registerCatalog,openCatalog,connectExplorer,warmCatalog,explorerConnected:connected,explorerOwner:()=>connected()?account:null,xmpFiles,rawMetadataPreview:(p,signal)=>!signal?.aborted&&online(ctx)&&allPhotos.includes(p)?displayMedia(ctx,p):null,rawOriginal,rawPreview:(p,signal)=>rawPreview(ctx,p,signal),metadataHeader,filmReady,prepareFilmAuth,authorizeFilm,createFilmFile,publishFilmFile,revokeFilmFile,privateOriginal:p=>{if(!online(ctx)||!allPhotos.includes(p))throw Error('Google Drive bitte erneut verbinden.');return media(ctx,p);},stackPreview,open:openFolder,refresh,leave,observe,stopObserving,prioritizePreviews,original,screen,largePreview,feedScreen,canHomeScreen,homeScreen,updateOffline:()=>updateOffline(ctx),updateAccount,syncSession:()=>connected()?{owner:account,canAppData}:null,syncRequest:request};
 })();
